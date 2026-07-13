@@ -1,0 +1,20 @@
+{"id": "i-01", "query": "Mennyi pénzt fizettünk összesen számlákra ebben a hónapban?", "expectedIntent": "Aggregate"}
+{"id": "i-02", "query": "Összesen mennyi forintot fizettünk rezsire idén?", "expectedIntent": "Aggregate"}
+{"id": "i-03", "query": "Hányszor fizettünk orvosi vizsgálatért idén?", "expectedIntent": "Aggregate"}
+{"id": "i-04", "query": "Átlagosan mennyi a havi költségünk gázra?", "expectedIntent": "Aggregate"}
+{"id": "i-05", "query": "Mutasd az összes aktív emlékeztetőt", "expectedIntent": "Filter"}
+{"id": "i-06", "query": "Listázd az összes dokumentumot kategória szerint", "expectedIntent": "Filter"}
+{"id": "i-07", "query": "Minden határidőt szeretnék látni egy listában", "expectedIntent": "Filter"}
+{"id": "i-08", "query": "Mutasd az összes garancialevelet", "expectedIntent": "Filter"}
+{"id": "i-09", "query": "Mikor jár le a mosógép garanciája?", "expectedIntent": "Lookup"}
+{"id": "i-10", "query": "Hány nap van hátra a beiratkozásig?", "expectedIntent": "Lookup"}
+{"id": "i-11", "query": "Melyik dátum a következő orvosi kontroll?", "expectedIntent": "Lookup"}
+{"id": "i-12", "query": "Mikor jár le a lakásbiztosítás?", "expectedIntent": "Lookup"}
+{"id": "i-13", "query": "Hol van a mosógép garancialevele?", "expectedIntent": "Find"}
+{"id": "i-14", "query": "Keress rá a biztosítási kötvényre", "expectedIntent": "Find"}
+{"id": "i-15", "query": "Hol találom a fogorvosi leletet?", "expectedIntent": "Find"}
+{"id": "i-16", "query": "Találj egy dokumentumot a klímáról", "expectedIntent": "Find"}
+{"id": "i-17", "query": "Foglald össze a heti e-maileket", "expectedIntent": "Summarize"}
+{"id": "i-18", "query": "Mit döntöttünk a nyári szabadságról?", "expectedIntent": "Summarize"}
+{"id": "i-19", "query": "Röviden mit lehet tudni a biztosításokról?", "expectedIntent": "Summarize"}
+{"id": "i-20", "query": "Adj egy összefoglalást a gyerek egészségügyi állapotáról", "expectedIntent": "Summarize"}

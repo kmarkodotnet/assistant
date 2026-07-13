@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/FamilyOs.Domain/FamilyOs.Domain.csproj" />
+    <ProjectReference Include="../../src/FamilyOs.Application/FamilyOs.Application.csproj" />
+    <ProjectReference Include="../../src/FamilyOs.Infrastructure/FamilyOs.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/FamilyOs.Infrastructure.Ai/FamilyOs.Infrastructure.Ai.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- eval/ datasets live at the repo root, not under this project — copy them next to the
+       test binaries so relative-path loading works regardless of the working directory
+       `dotnet test` is invoked from. -->
+  <ItemGroup>
+    <None Include="../../eval/**/*" LinkBase="eval" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,15 @@
+{"id": "email-01", "importance": "High", "category": "Szamla", "hasDeadlineHint": true}
+{"id": "email-02", "importance": "High", "category": "Egeszseg", "hasDeadlineHint": false}
+{"id": "email-03", "importance": "Low", "category": "Hirlevel", "hasDeadlineHint": false}
+{"id": "email-04", "importance": "Medium", "category": "Iskola", "hasDeadlineHint": true}
+{"id": "email-05", "importance": "Low", "category": "Reklam", "hasDeadlineHint": false}
+{"id": "email-06", "importance": "High", "category": "Biztositas", "hasDeadlineHint": true}
+{"id": "email-07", "importance": "Low", "category": "Egyeb", "hasDeadlineHint": false}
+{"id": "email-08", "importance": "High", "category": "Gepjarmu", "hasDeadlineHint": true}
+{"id": "email-09", "importance": "Low", "category": "Reklam", "hasDeadlineHint": false}
+{"id": "email-10", "importance": "High", "category": "Egeszseg", "hasDeadlineHint": false}
+{"id": "email-11", "importance": "Medium", "category": "Penzugy", "hasDeadlineHint": false}
+{"id": "email-12", "importance": "Low", "category": "Kozosseg", "hasDeadlineHint": false}
+{"id": "email-13", "importance": "High", "category": "Iskola", "hasDeadlineHint": true}
+{"id": "email-14", "importance": "Low", "category": "Hirlevel", "hasDeadlineHint": false}
+{"id": "email-15", "importance": "Medium", "category": "Egeszseg", "hasDeadlineHint": true}
