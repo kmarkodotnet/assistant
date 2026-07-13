@@ -27,6 +27,17 @@ public sealed class FakeGoogleTokenValidator : IGoogleTokenValidator
                 Name: "Not Allowlisted"));
         }
 
+        // An allowlisted, non-admin user — no PendingInvite/BootstrapAdmin match, so
+        // LoginGoogleCommandHandler defaults it to role=Child. Lets tests exercise
+        // "authenticated but not admin" (403) without touching the admin account.
+        if (idToken == "nonadmin-token")
+        {
+            return Task.FromResult(new GoogleClaimsResult(
+                Email: "nonadmin@test.local",
+                GoogleSubject: "google_nonadmin_456",
+                Name: "Non Admin"));
+        }
+
         throw new ForbiddenException("Érvénytelen azonosítási token.");
     }
 }

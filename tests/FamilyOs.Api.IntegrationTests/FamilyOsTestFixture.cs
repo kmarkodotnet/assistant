@@ -44,6 +44,7 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
                 builder.UseSetting("Auth:GoogleClientId", "test-client-id");
                 builder.UseSetting("Auth:BootstrapAdmin", "admin@test.com");
                 builder.UseSetting("Auth:AllowedEmails:0", "admin@test.com");
+                builder.UseSetting("Auth:AllowedEmails:1", "nonadmin@test.local");
                 // Off by default: many tests share this one fixture/user within the same
                 // fixed 1-minute window, so a real limit would make the suite flaky. Tests
                 // that specifically exercise rate limiting use CreateClientWithRateLimiting.

@@ -218,10 +218,13 @@ app.MapGet("/api/v1/system/version", () =>
     return Results.Ok(new { version, commit });
 }).RequireAuthorization("RequireAuthenticated");
 
+// Stable OpenAPI JSON route (code-review-teendok C-A8), admin-only in every environment —
+// frontend gen:api points here. Swagger UI itself stays Development-only.
+app.MapSwagger("/openapi/{documentName}.json").RequireAuthorization("RequireAdmin");
+
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Family OS API v1"));
 }
 
 await app.RunAsync();
