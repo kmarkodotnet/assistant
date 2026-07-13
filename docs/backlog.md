@@ -237,3 +237,35 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
   1 hibaút" elve alól továbbra is hiányzik: notifications, family, users,
   tags, topics, dashboard, audit-log, ai-jobs, ai-providers, sources,
   settings.
+
+## E2E-automatizálási adósság (03-doksik-vs-tesztek TD6)
+
+A `docs/qa/ui-test-scenarios.md`-ban 📋-jelölésű (dokumentált, de nem
+automatizált) forgatókönyvek priorizálva. Egyik sincs megírva ebben a
+kártyában — ez csak a lista rögzítése. A legtöbb érintett oldalon nincs
+`data-testid` sem (lásd `ui-test-scenarios.md` 5. szakasz szelektor-
+hiánylistája: Notes, Topics, Suggestions, Dashboard, Admin, Settings-
+Integrations/AI-providers/Backup) — az automatizálás előtt/közben ezt is
+pótolni kell, különben szöveg/role-alapú, törékeny lokátorokra épülne.
+
+- **P2 — Jegyzet CRUD golden path (`QA-H1-01..03`):** létrehozás,
+  megtekintés/szerkesztés, törlés natív `confirm()`-mal. (`QA-H1-04`, a
+  Child jogosultsági eset, már automatizálva: `e2e/notes/notes-security.spec.ts`,
+  TD4 — nem ismételendő.) Data-testid pótlás szükséges a Notes oldalon.
+- **P2 — SignalR valós idejű frissítés (`QA-D11-01`):** mockolt Playwright
+  route-tal nem szimulálható értelmesen; a full-stack (`full_tests/`)
+  rétegbe való, amíg az nincs CI-ba kötve (lásd TD5 döntés), backlogon marad.
+- **P3 — Topics (`QA-I2-01..03`):** témafa megjelenítés behúzással, új
+  gyökértéma létrehozása, altéma törlése hiba esetén. Data-testid pótlás
+  szükséges.
+- **P3 — Admin szűrés/export (`QA-J1-01..J3-01`):** audit log szűrés
+  dátum/esemény szerint, audit log CSV export, AI jobs admin szűrés
+  státusz szerint. Data-testid pótlás szükséges az Admin al-oldalakon.
+- **P3 — Gmail-integrations UI (`QA-K1-01..02`):** kapcsolat-állapot
+  megjelenítés, szinkronizálás/leválasztás. Data-testid pótlás szükséges a
+  Settings-Integrations oldalon.
+- **P3 — Dashboard üres állapotok és navigáció (`QA-L1-02..03`):** üres
+  állapot megjelenítés, widget-linkekről navigáció. Data-testid pótlás
+  szükséges.
+- **P3 — Toast/offline (`QA-A4-01`, `QA-A5-01`):** globális hiba toast,
+  offline állapot overlay.

@@ -100,7 +100,7 @@ ténylegesen **nem** automatizált, csak a hozzá tartozó oldal létezik.
 | UC-02 | Természetes nyelvű kérdés a családi adatokra | ✅ `e2e/search/search-flow.spec.ts` (UI-mechanika; a válasz AI-minősége nem UI-réteg tesztfelelősség) |
 | UC-03 | Garancia/szerződés gyors megtalálása | 🚫 közvetett — a warranty facet-PATCH 501-stub (7.10. szakasz), explicit spec backlogon |
 | UC-04 | Közelgő határidők dashboardja | ✅ `e2e/deadlines/deadlines-flow.spec.ts` + `e2e/dashboard/dashboard-flow.spec.ts` |
-| UC-05 | Manuális jegyzet rögzítése és kereshetővé tétele | 📋 **nincs automatizálva** — a jegyzet-CRUD golden path (QA-H1-01..04) dokumentált, de nem spec-elt (lásd `docs/backlog.md` E2E-automatizálási adósság) |
+| UC-05 | Manuális jegyzet rögzítése és kereshetővé tétele | 🟡 részleges — a golden path (QA-H1-01..03) dokumentált, de nem spec-elt (lásd `docs/backlog.md` E2E-automatizálási adósság); a Child jogosultsági eset (QA-H1-04) automatizálva: `e2e/notes/notes-security.spec.ts` |
 | UC-06 | Feladat családtaghoz rendelése | 📋 **nincs automatizálva** — `tasks-flow.spec.ts` létezik, de a mockja szándékosan üres family-member listával fut; hozzárendelés-specifikus forgatókönyv nincs |
 | UC-07 | Egészségügyi rekord rögzítése | 🚫 feature 501-stub (`medical-record` PATCH), nem tesztelhető |
 | UC-08 | Gmail-ből származó értesítés befogadása | 🚫 feature-függő, a 04-es doksi (Gmail CR-ek) állapotához kötve |
@@ -486,11 +486,12 @@ mélyebbre mennek, külön kártya.
   `ui-confirm-dialog` komponensével — érdemes egységesíteni egy backlog-item
   erejéig.
 
-**QA-H1-04 — Child szerepkör nem lát szerkesztő gombokat 📋**
+**QA-H1-04 — Child szerepkör nem lát szerkesztő gombokat ✅**
 - **Given** `childUser` be van jelentkezve
 - **When** megnyitja a `/notes` oldalt
 - **Then** az "+ Új feljegyzés" gomb és a Szerk./Törl. linkek nem
   jelennek meg (csak olvasás)
+- *Automatizálva:* `e2e/notes/notes-security.spec.ts` (`@security`, TD4)
 
 ### Epic I — Tag-ek és Topic-ok
 
