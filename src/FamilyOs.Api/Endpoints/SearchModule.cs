@@ -14,7 +14,8 @@ public static class SearchModule
     {
         var group = app.MapGroup("/api/v1/search").RequireAuthorization("RequireAuthenticated");
 
-        // POST /api/v1/search
+        // POST /api/v1/search — Ollama-backed (both Qa and Command mode), hence the stricter
+        // "ai" rate-limit partition (security-privacy.md §9.7).
         group.MapPost("/", async (
             SearchRequest req,
             ISender sender,
@@ -31,7 +32,7 @@ public static class SearchModule
             var command = new SearchCommand(req, userAccessor.UserAccountId, userAccessor.FamilyMemberId, userAccessor.Role);
             var result = await sender.Send(command, ct);
             return Results.Ok(result);
-        });
+        }).RequireRateLimiting("ai");
 
         // GET /api/v1/search/saved
         group.MapGet("/saved", async (
