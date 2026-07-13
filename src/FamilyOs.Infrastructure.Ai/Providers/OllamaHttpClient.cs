@@ -30,6 +30,7 @@ public sealed class OllamaHttpClient
         string model,
         string systemPrompt,
         string userPrompt,
+        OllamaInferenceOptions inferenceOpts,
         CancellationToken ct = default)
     {
         var request = new OllamaChatRequest
@@ -41,6 +42,14 @@ public sealed class OllamaHttpClient
                 new OllamaMessage { Role = "user",   Content = userPrompt   },
             ],
             Stream = false,
+            Format = inferenceOpts.JsonMode ? "json" : null,
+            KeepAlive = inferenceOpts.KeepAlive,
+            Options = new OllamaRequestOptions
+            {
+                NumCtx = inferenceOpts.NumCtx,
+                Temperature = inferenceOpts.Temperature,
+                Seed = inferenceOpts.Seed,
+            },
         };
 
         HttpResponseMessage response;
@@ -86,6 +95,27 @@ public sealed class OllamaHttpClient
 
         [JsonPropertyName("stream")]
         public bool Stream { get; set; }
+
+        [JsonPropertyName("format")]
+        public string? Format { get; set; }
+
+        [JsonPropertyName("keep_alive")]
+        public string? KeepAlive { get; set; }
+
+        [JsonPropertyName("options")]
+        public OllamaRequestOptions? Options { get; set; }
+    }
+
+    private sealed class OllamaRequestOptions
+    {
+        [JsonPropertyName("num_ctx")]
+        public int NumCtx { get; set; }
+
+        [JsonPropertyName("temperature")]
+        public double Temperature { get; set; }
+
+        [JsonPropertyName("seed")]
+        public int? Seed { get; set; }
     }
 
     private sealed class OllamaMessage

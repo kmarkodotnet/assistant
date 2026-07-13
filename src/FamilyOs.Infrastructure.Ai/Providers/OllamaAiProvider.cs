@@ -25,12 +25,18 @@ public sealed class OllamaAiProvider : IAiProvider
         var sysPrefix = PromptTemplate.Load(PromptCatalog.SysPrefix);
         var systemPrompt = sysPrefix + "\n" + prompt.SystemPrompt;
 
+        var inferenceOpts = _options.Tasks.TryGetValue(
+            OllamaInferenceOptions.NormalizePromptId(prompt.PromptId), out var taskOpts)
+            ? taskOpts
+            : _options.Defaults;
+
         try
         {
             var (content, inputTokens, outputTokens) = await _client.PostChatAsync(
                 _options.DefaultModel,
                 systemPrompt,
                 prompt.UserPrompt,
+                inferenceOpts,
                 ct);
 
             return new AiCompletion(content, inputTokens, outputTokens, _options.DefaultModel);

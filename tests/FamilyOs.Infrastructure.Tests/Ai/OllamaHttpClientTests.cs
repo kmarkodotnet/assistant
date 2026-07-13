@@ -1,0 +1,143 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Infrastructure.Ai.Options;
+using FamilyOs.Infrastructure.Ai.Providers;
+using FluentAssertions;
+using Microsoft.Extensions.Options;
+
+namespace FamilyOs.Infrastructure.Tests.Ai;
+
+/// <summary>
+/// 06-ai-minoseg-vegrehajtasi-terv F1 — request-shape coverage for the new inference-parameter
+/// wiring (num_ctx/temperature/seed/keep_alive/format). Ollama's own default num_ctx is 2048,
+/// which silently truncates roughly half of a typical extracted document before the model ever
+/// sees it; these tests guard that every request now carries an explicit, task-aware override.
+/// </summary>
+public sealed class OllamaHttpClientTests
+{
+    private sealed class CapturingHttpMessageHandler : HttpMessageHandler
+    {
+        public string? LastRequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequestBody = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+
+            var response = new
+            {
+                message = new { role = "assistant", content = "{\"summary\": \"test\"}" },
+                prompt_eval_count = 10,
+                eval_count = 5,
+            };
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    private static (OllamaHttpClient Client, CapturingHttpMessageHandler Handler) CreateClient()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions
+        {
+            BaseUrl = "http://ollama:11434",
+            DefaultModel = "llama3.2:3b",
+            TimeoutSeconds = 10,
+        });
+        return (new OllamaHttpClient(httpClient, options), handler);
+    }
+
+    [Fact]
+    public async Task PostChatAsync_JsonModeTrue_RequestContainsFormatOptionsAndKeepAlive()
+    {
+        var (client, handler) = CreateClient();
+        var opts = new OllamaInferenceOptions { NumCtx = 8192, Temperature = 0.1, Seed = 42, KeepAlive = "30m", JsonMode = true };
+
+        await client.PostChatAsync("llama3.2:3b", "system", "user", opts);
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        var root = doc.RootElement;
+        root.GetProperty("format").GetString().Should().Be("json");
+        root.GetProperty("keep_alive").GetString().Should().Be("30m");
+        var options = root.GetProperty("options");
+        options.GetProperty("num_ctx").GetInt32().Should().Be(8192);
+        options.GetProperty("temperature").GetDouble().Should().Be(0.1);
+        options.GetProperty("seed").GetInt32().Should().Be(42);
+    }
+
+    [Fact]
+    public async Task PostChatAsync_JsonModeFalse_RequestHasNoFormatField()
+    {
+        var (client, handler) = CreateClient();
+        var opts = new OllamaInferenceOptions { JsonMode = false };
+
+        await client.PostChatAsync("llama3.2:3b", "system", "user", opts);
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.TryGetProperty("format", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PostChatAsync_SeedNull_OmittedFromRequest()
+    {
+        var (client, handler) = CreateClient();
+        var opts = new OllamaInferenceOptions { Seed = null };
+
+        await client.PostChatAsync("llama3.2:3b", "system", "user", opts);
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("options").TryGetProperty("seed", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CompleteAsync_UnknownPromptId_UsesDefaults()
+    {
+        var (client, handler) = CreateClient();
+        var options = Options.Create(new OllamaOptions
+        {
+            BaseUrl = "http://ollama:11434",
+            DefaultModel = "llama3.2:3b",
+            Defaults = new OllamaInferenceOptions { NumCtx = 8192 },
+            Tasks = new Dictionary<string, OllamaInferenceOptions>
+            {
+                ["extract-deadlines"] = new() { NumCtx = 4096 },
+            },
+        });
+        var provider = new OllamaAiProvider(client, options);
+
+        await provider.CompleteAsync(new AiPrompt("sys", "user", "some-unmapped-prompt.v1.txt", "v1"));
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32().Should().Be(8192);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_KnownPromptId_UsesTaskOverride_NormalizingVersionAndExtension()
+    {
+        var (client, handler) = CreateClient();
+        var options = Options.Create(new OllamaOptions
+        {
+            BaseUrl = "http://ollama:11434",
+            DefaultModel = "llama3.2:3b",
+            Defaults = new OllamaInferenceOptions { NumCtx = 8192 },
+            Tasks = new Dictionary<string, OllamaInferenceOptions>
+            {
+                ["extract-deadlines"] = new() { NumCtx = 4096 },
+            },
+        });
+        var provider = new OllamaAiProvider(client, options);
+
+        await provider.CompleteAsync(new AiPrompt("sys", "user", "extract-deadlines.v1.txt", "v1"));
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32().Should().Be(4096);
+    }
+}
