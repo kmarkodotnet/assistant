@@ -34,15 +34,18 @@ Google-fiók nélkül. Ezért két réteget különböztetünk meg:
    alkalmazás közötti viselkedést teszteli. A backend hívásokat
    `page.route()`-tal **mockoljuk** (rögzített JSON válaszok), így a tesztek
    gyorsak, determinisztikusak, és nem igényelnek futó Postgres/Ollama/API
-   konténert. Ez felel meg szó szerint az "automatizált UI tesztelés"
-   kérésnek, és ez fut CI-ban minden PR-en.
-2. **Full-stack E2E-réteg (jövőbeli, `M4`/`J` hardening fázis)** — a teljes
-   `docker-compose` stack ellen fut (valós API, valós DB), a `qa-playwright`
-   agent felelőssége a CLAUDE.md workflow QA fázisában. Ehhez egy
-   teszt-only login bypass endpoint szükséges a backendben (pl.
-   `POST /api/v1/auth/dev-login` csak `Development` környezetben) — ezt
-   **ADR-igénylő döntésként** kell rögzíteni, jelen dokumentum nem dönt
-   helyette.
+   konténert. A `@smoke` cimkés részhalmaza fut CI-ban minden PR-en (lásd
+   7. szakasz és `.github/workflows/ci.yml` `playwright-smoke` job-ja —
+   03-doksik-vs-tesztek TD5 kártya).
+2. **Full-stack E2E-réteg — megvalósult (`full_tests/`)** — a teljes
+   `docker-compose` stack ellen fut (valós API, valós DB). A böngészőben
+   futó Playwright-teszt a `POST /api/v1/auth/test-login` dev-only
+   végponttal szerez valódi session-cookie-t Google OAuth nélkül
+   (`full_tests/global-setup.ts`) — ez a végpont Production-ben feltétel
+   nélkül 404-et ad, allowlist-hez kötött, és nem engedi Admin role
+   közvetlen kérését; a részletes szabályokat az **ADR-0018** rögzíti
+   (01-es doksi T3 kártya hozta létre). Ez a réteg **nincs** CI-ba kötve
+   (külön, backend-stacket igénylő job lenne — backlog).
 
 A jelen dokumentum és a hozzá tartozó spec-ek kizárólag az **1. (UI) réteget**
 fedik le.
@@ -68,16 +71,39 @@ A frontend forráskód alapján (2026-07-02):
 | Admin — Audit log | `/admin/audit` | ✅ kész |
 | Admin — AI jobs | `/admin/jobs` | ✅ kész |
 | Admin — Biztonsági események | `/admin/security-events` | ✅ kész |
-| **Feladatok** | `/tasks` | 🚫 **"Hamarosan" stub** — nincs UI (F1) |
-| **Határidők** | `/deadlines` | 🚫 **"Hamarosan" stub** — nincs UI (F2) |
-| **Kereső / Q&A** | `/search` | 🚫 **"Hamarosan" stub** — nincs UI (E1–E6) |
+| **Feladatok** | `/tasks` | ✅ kész — spec-elt (`e2e/tasks/tasks-flow.spec.ts`) |
+| **Határidők** | `/deadlines` | ✅ kész — spec-elt (`e2e/deadlines/deadlines-flow.spec.ts`) |
+| **Kereső / Q&A** | `/search` | ✅ kész — spec-elt (`e2e/search/search-flow.spec.ts`) |
+| **Értesítések / napi összefoglaló** | `/notifications` | ✅ kész — spec-elt (`e2e/notifications/notifications-flow.spec.ts`) |
 | Dokumentum-részletek AI-összefoglaló/tag-blokk | `/documents/:id` "Áttekintés"/"Címkék" tab | 🚫 placeholder szöveg, nincs valós adat (C3 D-/I-függő rész) |
 
-A `tasks.page.ts`, `deadlines.page.ts`, `search.page.ts` fájlok jelenleg egy
-"`common.comingSoon`" feliratú placeholder komponensek — ezekre **nem**
-írunk automatizált forgatókönyvet, amíg a FE nem készül el. A 6. szakasz
-ennek megfelelően E és F epicnél csak 🚫 jelölésű, dokumentált (de nem
-implementált) forgatókönyveket tartalmaz.
+`tasks.page.ts`, `deadlines.page.ts`, `search.page.ts` a korábbi
+"`common.comingSoon`" stub-ok helyett mára teljes, spec-elt oldalak — a 6.
+szakasz E és F epicje ennek megfelelően frissült. **Ismert tesztadósság**
+(a TD5 kártya CI-ba kötéskor derült ki, nem a jelen doksi-frissítés
+tárgya): a `--grep @smoke` futtatás 8/54 tesztet buktat Playwright
+strict-mode `getByText(...)` locator-ütközéssel (a keresett szöveg
+időközben több helyen is megjelenik a DOM-ban) — lásd `docs/backlog.md`
+„Playwright @smoke — 8/54 teszt bukik" tétel a pontos lista miatt.
+Dokumentum-részletek AI-összefoglaló/tag-blokk marad 🚫 placeholder.
+
+### 3.1 UC-lefedési tábla (`product-vision.md` use case-ei)
+
+A táblázat a tényleges spec-tartalom ellenőrzése alapján készült (nem a
+kártya feltételezéseiből másolva) — két eltérés is kiderült a
+03-doksik-vs-tesztek TD5 kártya feltételezéséhez képest: UC-05 és UC-06
+ténylegesen **nem** automatizált, csak a hozzá tartozó oldal létezik.
+
+| UC | Leírás | Lefedettség |
+|---|---|---|
+| UC-01 | Dokumentum feltöltés és automatikus feldolgozás | ✅ `e2e/documents/documents-flow.spec.ts` |
+| UC-02 | Természetes nyelvű kérdés a családi adatokra | ✅ `e2e/search/search-flow.spec.ts` (UI-mechanika; a válasz AI-minősége nem UI-réteg tesztfelelősség) |
+| UC-03 | Garancia/szerződés gyors megtalálása | 🚫 közvetett — a warranty facet-PATCH 501-stub (7.10. szakasz), explicit spec backlogon |
+| UC-04 | Közelgő határidők dashboardja | ✅ `e2e/deadlines/deadlines-flow.spec.ts` + `e2e/dashboard/dashboard-flow.spec.ts` |
+| UC-05 | Manuális jegyzet rögzítése és kereshetővé tétele | 📋 **nincs automatizálva** — a jegyzet-CRUD golden path (QA-H1-01..04) dokumentált, de nem spec-elt (lásd `docs/backlog.md` E2E-automatizálási adósság) |
+| UC-06 | Feladat családtaghoz rendelése | 📋 **nincs automatizálva** — `tasks-flow.spec.ts` létezik, de a mockja szándékosan üres family-member listával fut; hozzárendelés-specifikus forgatókönyv nincs |
+| UC-07 | Egészségügyi rekord rögzítése | 🚫 feature 501-stub (`medical-record` PATCH), nem tesztelhető |
+| UC-08 | Gmail-ből származó értesítés befogadása | 🚫 feature-függő, a 04-es doksi (Gmail CR-ek) állapotához kötve |
 
 ## 4. Szerepkörök és teszt-identitások
 
@@ -314,18 +340,67 @@ releváns.
 
 ### Epic E — Kereső és Q&A
 
-**QA-E1..E6 — Kereső oldal 🚫**
-- A `/search` route jelenleg egy "hamarosan elérhető" placeholder
-  (`search.page.ts`). Az `mvp-backlog.md`-ben leírt filter/FTS/szemantikus/
-  hibrid/Q&A/intent forgatókönyvek (E1–E6) **dokumentálásra várnak**, amint
-  a FE elkészül. Ne írj rájuk Playwright specet korábban — a szelektorok
-  úgyis változni fognak.
+**QA-S1 — Kereső oldal ✅** — `frontend/e2e/search/search-flow.spec.ts` (`@smoke`):
+
+| Id | Forgatókönyv |
+|---|---|
+| QA-S1-01 | keresés oldal betölt, üres állapot szöveg látható |
+| QA-S1-02 | search-submit gomb aktívvá válik szöveg beírásakor |
+| QA-S1-03 | search-mode-select létezik és mód váltható |
+| QA-S1-04 | search-clear-history gomb csak előzmény esetén látható |
+| QA-S1-05 | keresés végrehajtása találattal |
+| QA-S1-06 | Enter billentyűre keresés indul |
+| QA-S1-07 | Shift+Enter nem indít keresést |
+
+Az `mvp-backlog.md`-ben leírt FTS/szemantikus/hibrid/intent mélyebb
+forgatókönyvek (eredeti E1–E6 tervezett bontása) továbbra sem
+automatizáltak — azok a fenti golden-path/UI-viselkedés szintnél
+mélyebbre mennek, külön kártya.
 
 ### Epic F — Feladatok és határidők
 
-**QA-F1, F2 — Task/Deadline oldalak 🚫**
-- A `/tasks` és `/deadlines` route jelenleg "hamarosan elérhető" placeholder.
-  Lásd E epic megjegyzését — azonos okból blokkolt.
+**QA-T1 — Feladatok oldal ✅** — `frontend/e2e/tasks/tasks-flow.spec.ts` (`@smoke`):
+
+| Id | Forgatókönyv |
+|---|---|
+| QA-T1-01 | feladatok oldal betölt, kanban oszlopok láthatók |
+| QA-T1-02 | task-create-btn megnyitja a létrehozó dialogot |
+| QA-T1-03 | feladat létrehozása dialógon keresztül |
+| QA-T1-04 | task-cancel bezárja a dialogot |
+| QA-T1-05 | szűrők láthatók az oldalon |
+| QA-T1-06 | üres állapot szöveg megjelenítése |
+| QA-T1-07 | nyitott feladat megjelenik a Nyitott oszlopban |
+
+> Ismert tesztadósság: QA-T1-01, -02, -04 jelenleg Playwright strict-mode
+> locator-ütközéssel bukik (lásd `docs/backlog.md`) — a funkció kész, a
+> spec-asszerció pontatlan.
+
+**QA-D1 — Határidők oldal ✅** — `frontend/e2e/deadlines/deadlines-flow.spec.ts` (`@smoke`):
+
+| Id | Forgatókönyv |
+|---|---|
+| QA-D1-01 | határidők oldal betölt, szekciók láthatók |
+| QA-D1-02 | deadline-create-btn megnyitja a létrehozó dialogot |
+| QA-D1-03 | a dialog bezárható a Mégse gombbal |
+| QA-D1-04 | a dialog bezárható az overlay-re kattintva |
+| QA-D1-05 | üres állapot megjelenítése ha nincsenek határidők |
+| QA-D1-06 | közelgő határidő kártyája látható |
+| QA-D1-07 | szűrők láthatók az oldalon |
+| QA-D1-08 | határidő létrehozása dialógon keresztül |
+
+> Ismert tesztadósság: QA-D1-01, -02, -03 jelenleg Playwright strict-mode
+> locator-ütközéssel bukik (lásd `docs/backlog.md`) — a funkció kész, a
+> spec-asszerció pontatlan.
+
+**QA-N — Értesítések / napi összefoglaló ✅** — `frontend/e2e/notifications/notifications-flow.spec.ts` (`@smoke`):
+
+| Id | Forgatókönyv |
+|---|---|
+| QA-N-01 | üres állapot |
+| QA-N-02 | DailyDigest típusú értesítés listázása, ikon/címke és többsoros body |
+| QA-N-03 | ismeretlen type nem töri el az oldalt, alap ikon jelenik meg |
+| QA-N-04 | markRead: olvasottá válik a "Olvasott" gombra kattintva |
+| QA-N-05 | actionUrl navigáció: a notification-re kattintva a dashboardra navigál |
 
 **QA-F3-01 — AI-javaslatok jóváhagyása egyenként (Golden path) `@smoke` ✅**
 - **Given** `GET /api/v1/suggestions` mockolt válasza 1 feladat- és 1
@@ -528,21 +603,24 @@ regressziós készletet (cél: < 60 mp). Futtatás:
 ```
 make fe-e2e
 # vagy közvetlenül:
-cd frontend && pnpm e2e:smoke
+cd frontend && npm run e2e:smoke
 ```
+
+CI-ban ez fut (`.github/workflows/ci.yml` `playwright-smoke` job,
+03-doksik-vs-tesztek TD5): `npx playwright test --grep @smoke`.
 
 Az összes forgatókönyv (smoke + bővebb) éjszakai/CI-nightly futáshoz:
 
 ```
 make fe-e2e-all
 # vagy közvetlenül:
-cd frontend && pnpm e2e
+cd frontend && npm run e2e
 ```
 
 Fejlesztői módban (UI-nézegetővel):
 
 ```
-cd frontend && pnpm e2e:ui
+cd frontend && npm run e2e:ui
 ```
 
 ## 8. Ismert korlátok és follow-up
