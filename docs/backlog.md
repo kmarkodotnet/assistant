@@ -229,3 +229,11 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
   - `e2e/deadlines/deadlines-flow.spec.ts`: QA-D1-01, QA-D1-02, QA-D1-03
   - `e2e/search/search-flow.spec.ts`: QA-S1-01, QA-S1-04
   - `e2e/tasks/tasks-flow.spec.ts`: QA-T1-01, QA-T1-02, QA-T1-04
+- **Backend endpoint-integrációs tesztek hiányoznak (P2):** a
+  03-doksik-vs-tesztek TD1 kártya csak a tool-calls és reminders modulokat
+  fedte le (állapotváltós, jogosultság-érzékeny végpontok — lásd
+  `tests/FamilyOs.Api.IntegrationTests/ToolCalls`,
+  `.../Reminders`). A `coding-standards.md` §8.1 „minden endpoint happy +
+  1 hibaút" elve alól továbbra is hiányzik: notifications, family, users,
+  tags, topics, dashboard, audit-log, ai-jobs, ai-providers, sources,
+  settings.
