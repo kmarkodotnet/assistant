@@ -2,6 +2,7 @@ using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Abstractions.Common;
 using FamilyOs.Application.Abstractions.Notifications;
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Abstractions.Security;
 using FamilyOs.Application.Abstractions.Storage;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Application.Common.Ai;
@@ -20,8 +21,10 @@ using FamilyOs.Infrastructure.Persistence;
 using FamilyOs.Infrastructure.Persistence.Repositories;
 using FamilyOs.Infrastructure.Persistence.Search;
 using FamilyOs.Infrastructure.Persistence.Seed;
+using FamilyOs.Infrastructure.Security;
 using FamilyOs.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -101,6 +104,14 @@ public static class DependencyInjection
 
         services.AddSingleton<IAllowlistService, AllowlistService>();
         services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+
+        // Data Protection — persistent key ring shared by the api and workers containers
+        // (docker-compose dp_keys volume) so encrypted Source.ConfigJson blobs (e.g. the
+        // Gmail refresh token) stay decryptable across restarts and across both processes.
+        services.AddDataProtection()
+            .PersistKeysToFileSystem(new DirectoryInfo("/var/lib/family-os/dp-keys"))
+            .SetApplicationName("family-os");
+        services.AddSingleton<ISourceConfigProtector, DataProtectionSourceConfigProtector>();
 
         // Authorization
         services.AddScoped<IFamilyOsAuthorizationService, FamilyOsAuthorizationService>();

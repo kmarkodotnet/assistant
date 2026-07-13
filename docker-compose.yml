@@ -81,6 +81,7 @@ services:
     volumes:
       - documents:/data/documents
       - logs:/var/log/family-os
+      - dp_keys:/var/lib/family-os/dp-keys
     depends_on:
       postgres:
         condition: service_healthy

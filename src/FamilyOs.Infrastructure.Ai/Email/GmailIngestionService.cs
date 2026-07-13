@@ -1,10 +1,12 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using FamilyOs.Application.Abstractions.Email;
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Abstractions.Security;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
@@ -20,6 +22,7 @@ public sealed partial class GmailIngestionService(
     IAuditLogger auditLogger,
     IHttpClientFactory httpClientFactory,
     IOptions<GmailOptions> gmailOptions,
+    ISourceConfigProtector configProtector,
     ILogger<GmailIngestionService> logger)
     : IEmailIngestionService
 {
@@ -69,7 +72,7 @@ public sealed partial class GmailIngestionService(
         LogGmailSyncStarted(logger, sourceId, source.Name);
 
         // 1. Parse refresh token from ConfigJson
-        var refreshToken = ParseRefreshToken(source.ConfigJson);
+        var refreshToken = await ParseRefreshTokenAsync(source, ct);
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
             return new EmailIngestionReport(0, 0, 0,
@@ -164,8 +167,23 @@ public sealed partial class GmailIngestionService(
 
     // ----- Helpers ------------------------------------------------------------
 
-    private static string? ParseRefreshToken(string configJson)
+    private async Task<string?> ParseRefreshTokenAsync(Source source, CancellationToken ct)
     {
+        string configJson;
+        try
+        {
+            configJson = configProtector.Unprotect(source.ConfigJson);
+        }
+        catch (CryptographicException)
+        {
+            // Pre-encryption legacy record: ConfigJson is still plaintext. Use it as-is, then
+            // immediately re-encrypt so it's protected at rest from here on ("lazy re-encrypt" —
+            // no separate data migration needed).
+            configJson = source.ConfigJson;
+            source.UpdateConfig(configProtector.Protect(configJson));
+            await db.SaveChangesAsync(ct);
+        }
+
         try
         {
             using var doc = JsonDocument.Parse(configJson);
