@@ -25,6 +25,8 @@ public sealed class SemanticSearchHandler
     public async Task<SearchResponse> SearchAsync(
         SearchRequest req,
         Guid? userId,
+        string? role,
+        Guid? familyMemberId,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Query))
@@ -39,7 +41,7 @@ public sealed class SemanticSearchHandler
         {
             return new SearchResponse { ModeUsed = SearchMode.Semantic };
         }
-        var semanticHits = await _semanticSearch.SearchAsync(embedding, req.PageSize * 2, userId, minSimilarity: 0.60, ct);
+        var semanticHits = await _semanticSearch.SearchAsync(embedding, req.PageSize * 2, userId, role, familyMemberId, minSimilarity: 0.60, ct);
 
         // Group by (EntityType, EntityId), take best score per entity
         var byEntity = semanticHits

@@ -269,3 +269,26 @@ pótolni kell, különben szöveg/role-alapú, törékeny lokátorokra épülne.
   szükséges.
 - **P3 — Toast/offline (`QA-A4-01`, `QA-A5-01`):** globális hiba toast,
   offline állapot overlay.
+
+## RBAC-adósság a keresésben (06-ai-minoseg-vegrehajtasi-terv F0)
+
+F0 (Child-RBAC a szemantikus/FTS keresésben) közben talált, de F0 explicit
+scope-ján kívül eső tételek — NEM javítva ebben a kártyában:
+
+- **P2 — `FilterSearchHandler`/`AggregateSearchHandler` ugyanaz a Child-rés:**
+  a Filter mód csak akkor szűr `RelatedFamilyMemberId`/`AssignedToFamilyMemberId`
+  szerint, ha a KLIENS kéri explicit paraméterrel (`req.RelatedFamilyMemberId`),
+  szerver-oldalon nincs kikényszerítve Child szerepkörre; az Aggregate mód
+  (`AggregateSearchHandler`, pénzügyi összesítés) egyáltalán nem szűr
+  family-member szerint, csak `IsPrivate`/tulajdonos szerint. Ugyanaz a
+  hibaosztály, mint amit F0 a Semantic/FTS ágon javított — SzükségES egy
+  külön kártya, mert más handler-osztályokat érint.
+- **P3 — doksi-kód rés: `SearchAuthorizationService` sosem épült meg:**
+  `security-privacy.md` §4.3 és `search-strategy.md` §6. egy centralizált
+  `SearchAuthorizationService.ApplyVisibility`-t ír le, ami minden retrieval-
+  ágra egységesen vetítené a Child/Adult/Admin szabályokat. A valóságban ilyen
+  osztály nincs — a szabály most (F0 után) helyesen, de **szétszórva** három
+  helyen van implementálva (`SemanticSearchService`, `TaskDeadlineFtsSearchService`,
+  `FtsSearchHandler` inline LINQ-ja). Működés szempontjából rendben, de
+  refaktor-lehetőség: egy közös helper/service a doksi ígérete szerint,
+  hogy jövőbeli új search-ág ne felejtse el újra a Child-szabályt.

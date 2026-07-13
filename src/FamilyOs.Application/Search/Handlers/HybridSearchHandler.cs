@@ -26,7 +26,7 @@ public sealed class HybridSearchHandler
     }
 
     public async Task<(SearchResponse response, IReadOnlyList<(string chunkId, string content)> topChunks)>
-        SearchWithChunksAsync(SearchRequest req, Guid? userId, CancellationToken ct)
+        SearchWithChunksAsync(SearchRequest req, Guid? userId, string? role, Guid? familyMemberId, CancellationToken ct)
     {
         // Run FTS and semantic in parallel.
         // Restrict FTS to entity types that have semantic embeddings (documents, notes).
@@ -44,7 +44,7 @@ public sealed class HybridSearchHandler
             PageSize = req.PageSize,
         };
         var embeddingTask = _embeddingCache.GetOrComputeAsync(req.Query, ct);
-        var ftsTask = _ftsHandler.SearchAsync(ftsReq, userId, ct);
+        var ftsTask = _ftsHandler.SearchAsync(ftsReq, userId, role, familyMemberId, ct);
 
         await System.Threading.Tasks.Task.WhenAll(embeddingTask, ftsTask);
 
@@ -52,7 +52,7 @@ public sealed class HybridSearchHandler
         var ftsResponse = await ftsTask;
 
         // Lower threshold for Q&A context gathering; hits will be filtered further by RRF score.
-        var semanticHits = await _semanticSearch.SearchAsync(embedding, req.PageSize * 2, userId, minSimilarity: 0.20, ct);
+        var semanticHits = await _semanticSearch.SearchAsync(embedding, req.PageSize * 2, userId, role, familyMemberId, minSimilarity: 0.20, ct);
 
         // Build entity type map (semantic hits take precedence for type resolution)
         var entityTypeMap = new Dictionary<Guid, string>();
@@ -149,9 +149,9 @@ public sealed class HybridSearchHandler
         return (response, topChunks);
     }
 
-    public async Task<SearchResponse> SearchAsync(SearchRequest req, Guid? userId, CancellationToken ct)
+    public async Task<SearchResponse> SearchAsync(SearchRequest req, Guid? userId, string? role, Guid? familyMemberId, CancellationToken ct)
     {
-        var (response, _) = await SearchWithChunksAsync(req, userId, ct);
+        var (response, _) = await SearchWithChunksAsync(req, userId, role, familyMemberId, ct);
         return response;
     }
 }
