@@ -30,7 +30,7 @@ public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler,
         switch (plan.Outcome)
         {
             case ToolPlanOutcome.FallbackToQa:
-                var qaResponse = await qaHandler.SearchAsync(req, userId, ct);
+                var qaResponse = await qaHandler.SearchAsync(req, userId, role, familyMemberId, ct);
                 qaResponse.ModeUsed = SearchMode.Command;
                 return qaResponse;
 

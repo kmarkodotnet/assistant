@@ -18,6 +18,8 @@ public sealed class FtsSearchHandler
     public async Task<SearchResponse> SearchAsync(
         SearchRequest req,
         Guid? userId,
+        string? role,
+        Guid? familyMemberId,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Query))
@@ -35,13 +37,19 @@ public sealed class FtsSearchHandler
 
         if (entityTypes.Contains("documents", StringComparer.OrdinalIgnoreCase))
         {
+            // Visibility mirrors FamilyOsAuthorizationService.CanReadDocument: Admin sees all;
+            // Adult sees own + anyone's non-private; Child sees ONLY non-private documents
+            // related to their own family member.
             var docResults = await _db.DocumentTexts
                 .AsNoTracking()
                 .Where(dt =>
                     dt.Content.Contains(q) || dt.Content.Contains(primaryWord) ||
                     dt.Document!.Title.Contains(q) || dt.Document!.Title.Contains(primaryWord))
                 .Where(dt =>
-                    !dt.Document!.IsPrivate || dt.Document.CreatedByUserAccountId == userId)
+                    role == "Admin"
+                    || (role == "Child"
+                        ? !dt.Document!.IsPrivate && dt.Document.RelatedFamilyMemberId == familyMemberId
+                        : !dt.Document!.IsPrivate || dt.Document.CreatedByUserAccountId == userId))
                 .OrderByDescending(dt => dt.Document!.CreatedUtc)
                 .Skip((req.Page - 1) * req.PageSize)
                 .Take(req.PageSize)
@@ -92,7 +100,7 @@ public sealed class FtsSearchHandler
 
         if (entityTypes.Contains("tasks", StringComparer.OrdinalIgnoreCase))
         {
-            var taskResults = await _taskDeadlineFts.SearchTasksAsync(q, userId, req.PageSize, suggestedOnly: false, ct);
+            var taskResults = await _taskDeadlineFts.SearchTasksAsync(q, userId, role, familyMemberId, req.PageSize, suggestedOnly: false, ct);
 
             hits.AddRange(taskResults.Select(t => new SearchHit
             {
@@ -106,7 +114,7 @@ public sealed class FtsSearchHandler
 
         if (entityTypes.Contains("deadlines", StringComparer.OrdinalIgnoreCase))
         {
-            var deadlineResults = await _taskDeadlineFts.SearchDeadlinesAsync(q, userId, req.PageSize, ct);
+            var deadlineResults = await _taskDeadlineFts.SearchDeadlinesAsync(q, userId, role, familyMemberId, req.PageSize, ct);
 
             hits.AddRange(deadlineResults.Select(d => new SearchHit
             {
@@ -148,7 +156,7 @@ public sealed class FtsSearchHandler
 
         if (entityTypes.Contains("suggestions", StringComparer.OrdinalIgnoreCase))
         {
-            var suggestionResults = await _taskDeadlineFts.SearchTasksAsync(q, userId, req.PageSize, suggestedOnly: true, ct);
+            var suggestionResults = await _taskDeadlineFts.SearchTasksAsync(q, userId, role, familyMemberId, req.PageSize, suggestedOnly: true, ct);
 
             hits.AddRange(suggestionResults.Select(s => new SearchHit
             {

@@ -21,13 +21,15 @@ public sealed class QaHandler
     public async Task<SearchResponse> SearchAsync(
         SearchRequest req,
         Guid? userId,
+        string? role,
+        Guid? familyMemberId,
         CancellationToken ct)
     {
         var (intent, confidence) = IntentClassifier.Classify(req.Query);
         if (intent == SearchIntent.Aggregate && confidence >= 0.6)
             return await _aggregateHandler.SearchAsync(req, userId, ct);
 
-        var (searchResponse, topChunks) = await _hybridHandler.SearchWithChunksAsync(req, userId, ct);
+        var (searchResponse, topChunks) = await _hybridHandler.SearchWithChunksAsync(req, userId, role, familyMemberId, ct);
 
         if (topChunks.Count == 0)
         {

@@ -21,12 +21,21 @@ public sealed class SemanticSearchService : ISemanticSearchService
         float[] queryEmbedding,
         int limit,
         Guid? userId,
+        string? role,
+        Guid? familyMemberId,
         double minSimilarity = 0.0,
         CancellationToken ct = default)
     {
         var vector = new Vector(queryEmbedding);
         var modelName = _embedder.ModelName;
 
+        // A szabálykészlet forrása: security-privacy.md §4.3 + FamilyOsAuthorizationService —
+        // módosítás csak együtt. Document/task/deadline visibility mirrors CanRead{Document,Task,
+        // Deadline}: Admin sees all; Adult sees own + anyone's non-private; Child sees ONLY
+        // non-private items linked to their own family member (stricter than Adult — a Child must
+        // NOT get a hit just because a document is non-private, unlike the other two entity kinds
+        // this UNION covers). Note has no such Child-specific rule anywhere else in the app (see
+        // ListNotesQueryHandler), so its branch is intentionally left on the Adult-style check.
         var sql = @"
             SELECT entity_type, entity_id, chunk_id, snippet, score FROM (
                 SELECT 'document' as entity_type,
@@ -39,7 +48,11 @@ public sealed class SemanticSearchService : ISemanticSearchService
                 WHERE dc.embedding IS NOT NULL
                   AND dc.embedding_model = @model
                   AND d.deleted_utc IS NULL
-                  AND (@userId IS NULL OR d.is_private = false OR d.created_by_user_account_id = @userId::uuid)
+                  AND (
+                    @userId IS NULL OR @role = 'Admin'
+                    OR (@role = 'Child' AND d.is_private = false AND d.related_family_member_id = @familyMemberId::uuid)
+                    OR (@role IS DISTINCT FROM 'Child' AND (d.is_private = false OR d.created_by_user_account_id = @userId::uuid))
+                  )
                 UNION ALL
                 SELECT 'note' as entity_type,
                        nc.note_id as entity_id,
@@ -63,7 +76,11 @@ public sealed class SemanticSearchService : ISemanticSearchService
                 WHERE tc.embedding IS NOT NULL
                   AND tc.embedding_model = @model
                   AND t.deleted_utc IS NULL
-                  AND (@userId IS NULL OR t.is_private = false OR t.created_by_user_account_id = @userId::uuid)
+                  AND (
+                    @userId IS NULL OR @role = 'Admin'
+                    OR (@role = 'Child' AND t.is_private = false AND t.assigned_to_family_member_id = @familyMemberId::uuid)
+                    OR (@role IS DISTINCT FROM 'Child' AND (t.is_private = false OR t.created_by_user_account_id = @userId::uuid))
+                  )
                 UNION ALL
                 SELECT 'deadline' as entity_type,
                        dc2.deadline_id as entity_id,
@@ -75,7 +92,11 @@ public sealed class SemanticSearchService : ISemanticSearchService
                 WHERE dc2.embedding IS NOT NULL
                   AND dc2.embedding_model = @model
                   AND d2.deleted_utc IS NULL
-                  AND (@userId IS NULL OR d2.is_private = false OR d2.created_by_user_account_id = @userId::uuid)
+                  AND (
+                    @userId IS NULL OR @role = 'Admin'
+                    OR (@role = 'Child' AND d2.is_private = false AND d2.related_family_member_id = @familyMemberId::uuid)
+                    OR (@role IS DISTINCT FROM 'Child' AND (d2.is_private = false OR d2.created_by_user_account_id = @userId::uuid))
+                  )
             ) combined
             WHERE score >= @minSimilarity
             ORDER BY score DESC
@@ -87,6 +108,8 @@ public sealed class SemanticSearchService : ISemanticSearchService
                 new Npgsql.NpgsqlParameter("@vector", vector),
                 new Npgsql.NpgsqlParameter("@model", modelName),
                 new Npgsql.NpgsqlParameter("@userId", (object?)userId?.ToString() ?? DBNull.Value),
+                new Npgsql.NpgsqlParameter("@role", (object?)role ?? DBNull.Value),
+                new Npgsql.NpgsqlParameter("@familyMemberId", (object?)familyMemberId?.ToString() ?? DBNull.Value),
                 new Npgsql.NpgsqlParameter("@minSimilarity", minSimilarity),
                 new Npgsql.NpgsqlParameter("@limit", limit))
             .ToListAsync(ct);

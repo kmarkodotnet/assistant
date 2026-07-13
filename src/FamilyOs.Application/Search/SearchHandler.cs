@@ -43,12 +43,12 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         return mode switch
         {
             SearchMode.Filter => await _filterHandler.SearchAsync(req, userId, cancellationToken),
-            SearchMode.Text => await _ftsHandler.SearchAsync(req, userId, cancellationToken),
-            SearchMode.Semantic => await _semanticHandler.SearchAsync(req, userId, cancellationToken),
-            SearchMode.Qa => await _qaHandler.SearchAsync(req, userId, cancellationToken),
+            SearchMode.Text => await _ftsHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
+            SearchMode.Semantic => await _semanticHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
+            SearchMode.Qa => await _qaHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
             SearchMode.Command => await _commandHandler.SearchAsync(
                 req, userId, command.UserFamilyMemberId, command.UserRole, cancellationToken),
-            _ => await _hybridHandler.SearchAsync(req, userId, cancellationToken),
+            _ => await _hybridHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
         };
     }
 
