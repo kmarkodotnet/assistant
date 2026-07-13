@@ -52,6 +52,8 @@ if (!string.IsNullOrWhiteSpace(connStr))
         failureStatus: HealthStatus.Unhealthy, tags: ["ready"]);
 }
 
+builder.Services.AddMemoryCache();
+
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IProcessingProgressNotifier, SignalRProgressNotifier>();
 
@@ -81,9 +83,10 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 // Middleware pipeline (order critical)
 app.UseMiddleware<ExceptionToProblemDetailsMiddleware>();
 app.UseMiddleware<TraceIdEnrichmentMiddleware>();
-app.UseMiddleware<IdempotencyMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
+// Must run after auth: the cache key is scoped to the authenticated user (sub claim).
+app.UseMiddleware<IdempotencyMiddleware>();
 
 // Health endpoints
 app.MapHealthChecks("/healthz/live", new HealthCheckOptions
