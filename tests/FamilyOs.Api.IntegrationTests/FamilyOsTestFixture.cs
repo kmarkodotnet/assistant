@@ -49,6 +49,11 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
                 // fixed 1-minute window, so a real limit would make the suite flaky. Tests
                 // that specifically exercise rate limiting use CreateClientWithRateLimiting.
                 builder.UseSetting("RateLimiting:Enabled", "false");
+                // Tool-calling (ADR-0011) is off by default in appsettings; TD1 needs it on to
+                // exercise /tool-calls/confirm|reject. Flat keys, not a config section — matches
+                // FamilyOs.Application.DependencyInjection.BuildToolCallTokenOptions's reads.
+                builder.UseSetting("FEATURE_NL_COMMANDS", "true");
+                builder.UseSetting("TOOLCALL_SIGNING_KEY", "test-signing-key-not-for-prod-use-only");
 
                 builder.ConfigureServices(services =>
                 {
@@ -66,6 +71,12 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
             BaseAddress = new Uri("https://localhost"),
         });
     }
+
+    /// <summary>Resolves a scoped service from a fresh DI scope off the running factory — used
+    /// to build real signed tool-call proposal tokens directly (IToolCallTokenService) without
+    /// going through the LLM-backed planner.</summary>
+    public T ResolveService<T>() where T : notnull
+        => _factory.Services.CreateScope().ServiceProvider.GetRequiredService<T>();
 
     /// <summary>
     /// Creates an independent client against the same running Postgres container, with the
