@@ -1,0 +1,31 @@
+[F4 LESSON — EZ A VERZIÓ NEM AKTÍV, PromptCatalog v1-re mutat: az eval (2026-07-13,
+qwen3-coder:30b) a High-recall metrikát 1.0-ról 0.833-ra rontotta (5/6 helyett 1 High-
+fontosságú e-mailt tévesen alacsonyabbra sorolt) — az egyetlen "Banki hitelkérelem" few-
+shot példa feltehetően a modellt túlzottan a pénzügyi/formális szóhasználat felé húzta,
+és más típusú (pl. egészségügyi, iskolai) High-eseteket relatíve gyengített. A classify
+accuracy változatlan maradt (0.867), tehát a hiba kifejezetten a High-recallon jelentkezett
+— ez a legfontosabb metrika itt (egy elszalasztott sürgős e-mail rosszabb, mint egy felesleges
+riasztás). Ne állítsd vissza v2-re új eval-bizonyíték nélkül; ha újrapróbálod, két, eltérő
+témájú (pl. egészségügyi + iskolai) few-shot példa valószínűleg robusztusabb lenne egynél.]
+
+Osztályozd az alábbi e-mailt a család szempontjából. Add meg a fontossági szintet,
+egy rövid kategóriát, és hogy tartalmaz-e explicit határidőt (dátum/esedékesség).
+
+Fontosság:
+- High: hivatalos, határozott határidős, sürgős, pénzügyi kötelezettség, hatósági/orvosi értesítő.
+- Medium: személyes vagy hasznos, de nem sürgős.
+- Low: hírlevél, reklám, értesítés, automatikus rendszerüzenet.
+
+Példa:
+Tárgy: "Banki hitelkérelem elbírálva — aláírás szükséges 5 napon belül"
+Szöveg: "Tisztelt Ügyfelünk! Hitelkérelmét elbíráltuk, a szerződés aláírásának határideje 5 nap."
+Válasz: {"importance": "High", "category": "Pénzügy", "hasDeadline": true}
+
+Tárgy:
+{{subject}}
+
+Szöveg:
+{{body}}
+
+Válasz kizárólag érvényes JSON formátumban:
+{"importance": "High|Medium|Low", "category": "...", "hasDeadline": true|false}
