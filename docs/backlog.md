@@ -292,3 +292,16 @@ scope-ján kívül eső tételek — NEM javítva ebben a kártyában:
   `FtsSearchHandler` inline LINQ-ja). Működés szempontjából rendben, de
   refaktor-lehetőség: egy közös helper/service a doksi ígérete szerint,
   hogy jövőbeli új search-ág ne felejtse el újra a Child-szabályt.
+
+## Deploy-konfig adósság (06-ai-minoseg-vegrehajtasi-terv F1)
+
+- **P2 — `docker-compose.rpi.yml`: `Ollama__BaseUrl` hiányzó `Ai__` prefix:**
+  az `api`/`workers` service felülbírálása `Ollama__BaseUrl`-t ír
+  (ADR/kód szerint a helyes kulcs `Ai__Ollama__BaseUrl` lenne — lásd
+  `docker-compose.yml`). Mivel Compose a `-f base -f rpi` overlay-nél
+  kulcsonként egyesíti az `environment`-et, ez a hibás kulcs egy ÚJ,
+  kötetlen env-változóként kerül be, a base fájl `Ai__Ollama__BaseUrl`
+  értéke (`host.docker.internal`) VÁLTOZATLAN marad — tehát a Pi-n az
+  `OLLAMA_HOST` felülbírálás jelenleg nem ér célt. F1 kártya csak a
+  `NumCtx` hozzáadását kérte, ezt a pre-existing hibát nem javítottam,
+  hogy scope-on belül maradjak — külön kártya kell hozzá.

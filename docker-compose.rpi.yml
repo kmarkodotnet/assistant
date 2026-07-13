@@ -38,6 +38,9 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
+      # Pi memóriakorlát miatt kisebb kontextusablak (F1, 06-ai-minoseg-vegrehajtasi-terv) —
+      # a strong-pc default 8192 helyett.
+      Ai__Ollama__Defaults__NumCtx: "4096"
 
   workers:
     image: ${RPI_IMAGE_PREFIX:-}family-os-workers:${RPI_TAG:-arm64-latest}
@@ -45,6 +48,7 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
+      Ai__Ollama__Defaults__NumCtx: "4096"
 
   web:
     image: ${RPI_IMAGE_PREFIX:-}family-os-web:${RPI_TAG:-arm64-latest}

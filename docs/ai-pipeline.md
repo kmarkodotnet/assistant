@@ -665,6 +665,30 @@ A pipeline-nak ezt a mátrixot az `IAiProvider.Capabilities` flag-ekkel
 látja: amennyiben a kiválasztott provider nem támogat „strict JSON mode"-ot,
 az alkalmazás extra parse + retry réteget használ.
 
+### 8.1 Ollama inference-paraméterek (F1, 06-ai-minoseg-vegrehajtasi-terv)
+
+Az `OllamaHttpClient` minden `/api/chat` hívása explicit inference-opciókat
+küld — korábban egyik sem ment ki, ami az Ollama csendes 2048-as `num_ctx`
+default-jára hagyatkozott (egy tipikus 12k karakteres kinyert dokumentum kb.
+felét némán levágva, mielőtt a modell látná).
+
+- `OllamaOptions.Defaults` (`OllamaInferenceOptions`): `NumCtx=8192`,
+  `Temperature=0.1`, `KeepAlive="30m"`, `JsonMode=true` (`Seed` alapból
+  `null` — eval-futásokhoz állítható fixre, lásd F2).
+- `OllamaOptions.Tasks[normalizedPromptId]`: opcionális per-feladat
+  felülbírálás. A kulcs a `AiPrompt.PromptId` normalizált alakja
+  (`OllamaInferenceOptions.NormalizePromptId`: `"extract-deadlines.v1.txt"`
+  → `"extract-deadlines"` — verzió és kiterjesztés nélkül, hogy egy
+  prompt-verzióváltás ne törje néma csendben a felülbírálást).
+  `OllamaAiProvider.CompleteAsync` old fel: ismert kulcs → `Tasks[...]`,
+  egyébként → `Defaults`.
+- Config: `Ai__Ollama__Defaults__NumCtx` stb. (lásd `appsettings.json` és
+  `docker-compose.yml`); `docker-compose.rpi.yml` felülírja
+  `Ai__Ollama__Defaults__NumCtx=4096`-ra (memóriakorlát miatt).
+- `format:"json"` csak `JsonMode=true` esetén megy ki — ez minden jelenlegi
+  feladatra igaz (a Q&A válasza is JSON), de a mechanizmus task-szintű
+  kikapcsolást is megenged, ha egy jövőbeli feladat szabad szöveget várna.
+
 ---
 
 ## 9. Tesztelési stratégia

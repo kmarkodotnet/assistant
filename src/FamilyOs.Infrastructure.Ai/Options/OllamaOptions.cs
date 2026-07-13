@@ -8,6 +8,49 @@ public sealed class OllamaOptions
     public int TimeoutSeconds { get; set; } = 120;
     public string SupportedLanguages { get; set; } = "hu";
 
+    /// <summary>Inference params used when a PromptId has no entry in <see cref="Tasks"/>.</summary>
+    public OllamaInferenceOptions Defaults { get; set; } = new();
+
+    /// <summary>
+    /// Per-task inference overrides, keyed by normalized PromptId (see
+    /// <see cref="OllamaInferenceOptions.NormalizePromptId"/> — "extract-deadlines.v1.txt" →
+    /// "extract-deadlines"). Keying on PromptId rather than call site means callers never need to
+    /// pass anything extra — <see cref="FamilyOs.Application.Abstractions.Ai.AiPrompt"/> already
+    /// carries PromptId on every call.
+    /// </summary>
+    public Dictionary<string, OllamaInferenceOptions> Tasks { get; set; } = new();
+
     public string[] GetSupportedLanguages() =>
         SupportedLanguages.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+/// <summary>
+/// Ollama inference parameters (num_ctx, temperature, format, seed, keep_alive). The 8192 default
+/// num_ctx matters most: Ollama's own default is 2048, which silently truncates half of a typical
+/// 12k-char extracted document before the model ever sees it (06-ai-minoseg-vegrehajtasi-terv F1).
+/// </summary>
+public sealed class OllamaInferenceOptions
+{
+    public int NumCtx { get; set; } = 8192;
+    public double Temperature { get; set; } = 0.1;
+
+    /// <summary>Fixed per eval run for reproducibility (F2); null lets Ollama pick at random.</summary>
+    public int? Seed { get; set; }
+    public string KeepAlive { get; set; } = "30m";
+    public bool JsonMode { get; set; } = true;
+
+    /// <summary>"extract-deadlines.v1.txt" → "extract-deadlines" — strips the version segment and
+    /// extension so a prompt-version bump doesn't silently drop its <see cref="OllamaOptions.Tasks"/>
+    /// override.</summary>
+    public static string NormalizePromptId(string promptId)
+    {
+        var withoutExtension = System.IO.Path.GetFileNameWithoutExtension(promptId);
+        var lastDot = withoutExtension.LastIndexOf('.');
+        if (lastDot < 0) return withoutExtension;
+
+        var versionSegment = withoutExtension[(lastDot + 1)..];
+        return versionSegment.Length > 1 && versionSegment[0] == 'v' && versionSegment[1..].All(char.IsDigit)
+            ? withoutExtension[..lastDot]
+            : withoutExtension;
+    }
 }
