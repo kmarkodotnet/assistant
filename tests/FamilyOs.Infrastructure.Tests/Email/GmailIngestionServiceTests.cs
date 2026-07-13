@@ -399,14 +399,17 @@ public sealed class GmailIngestionServiceTests
             source.Id, "msg-old", "a@b.com", "c@d.com", "Old", DateTime.UtcNow, false);
 
         var db = Substitute.For<IFamilyOsDbContext>();
-        db.Sources.Returns(MockDbSet.Create(new List<Source> { source }));
-        db.EmailMessages.Returns(MockDbSet.Create(new List<EmailMessage> { existingMsg }));
+        var sourcesSet = MockDbSet.Create(new List<Source> { source });
+        db.Sources.Returns(sourcesSet);
+        var emailSet = MockDbSet.Create(new List<EmailMessage> { existingMsg });
+        db.EmailMessages.Returns(emailSet);
+        var jobSet = MockDbSet.Create(new List<AiProcessingJob>());
+        db.AiProcessingJobs.Returns(jobSet);
+        db.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         var insertedMessages = new List<EmailMessage>();
         db.EmailMessages.When(s => s.Add(Arg.Any<EmailMessage>()))
             .Do(c => insertedMessages.Add(c.Arg<EmailMessage>()));
-        db.AiProcessingJobs.Returns(MockDbSet.Create(new List<AiProcessingJob>()));
-        db.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         var handler = new StubHttpHandler();
         handler.Enqueue(HttpStatusCode.OK, TokenJson());
@@ -451,8 +454,10 @@ public sealed class GmailIngestionServiceTests
             null,
             "Source",
             source.Id,
-            detailsJson: Arg.Any<string>(),
-            ct: Arg.Any<CancellationToken>());
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Is<string?>(json => json != null && json.Contains("\"fetched\"") && json.Contains("\"inserted\"")),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
