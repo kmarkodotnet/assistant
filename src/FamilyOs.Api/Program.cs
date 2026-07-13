@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
@@ -192,6 +193,30 @@ app.MapHub<NotificationsHub>("/hubs/notifications");
 // System endpoints
 app.MapGet("/api/v1/system/heartbeat",
     () => Results.Ok(new { ok = true, serverTimeUtc = DateTime.UtcNow }));
+
+// GET /api/v1/system/version (code-review-teendok C-A3) — any authenticated role, no admin
+// gate; the 09-es telepítő-terv update-check feature will consume this later.
+app.MapGet("/api/v1/system/version", () =>
+{
+    var informationalVersion = Assembly.GetEntryAssembly()
+        ?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+        ?.InformationalVersion;
+
+    string? version = informationalVersion;
+    string? commit = null;
+
+    if (informationalVersion is not null)
+    {
+        var plusIndex = informationalVersion.IndexOf('+');
+        if (plusIndex >= 0)
+        {
+            version = informationalVersion[..plusIndex];
+            commit = informationalVersion[(plusIndex + 1)..];
+        }
+    }
+
+    return Results.Ok(new { version, commit });
+}).RequireAuthorization("RequireAuthenticated");
 
 if (app.Environment.IsDevelopment())
 {

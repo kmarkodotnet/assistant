@@ -212,8 +212,12 @@ GIS flow; login-redirect-URI nincs).
 - Válasz 200: `{ "ok": true, "serverTimeUtc": "..." }`. Auth NEM kell.
 
 ### 4.2 `GET /api/v1/system/version`
-- Válasz 200: `{ "version": "0.1.0", "gitSha": "...", "builtUtc": "..." }`.
-- **Policy:** anonim.
+- Válasz 200: `{ "version": "...", "commit": "..." | null }`. A `version` az
+  `AssemblyInformationalVersionAttribute`-ból jön; a `commit` az abban a
+  `+` jel utáni rész, ha van (különben `null`) — nincs külön `gitSha`/
+  `builtUtc` mező.
+- **Policy:** `RequireAuthenticated` (bejelentkezett felhasználó, bármely
+  szerep — NEM anonim, admin-kapu sem kell).
 
 ### 4.3 `GET /healthz/live` és `/healthz/ready`
 - Standard ASP.NET Core health endpointok (nem `/api/v1/` alatt).
