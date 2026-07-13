@@ -44,6 +44,10 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
                 builder.UseSetting("Auth:GoogleClientId", "test-client-id");
                 builder.UseSetting("Auth:BootstrapAdmin", "admin@test.com");
                 builder.UseSetting("Auth:AllowedEmails:0", "admin@test.com");
+                // Off by default: many tests share this one fixture/user within the same
+                // fixed 1-minute window, so a real limit would make the suite flaky. Tests
+                // that specifically exercise rate limiting use CreateClientWithRateLimiting.
+                builder.UseSetting("RateLimiting:Enabled", "false");
 
                 builder.ConfigureServices(services =>
                 {
@@ -70,6 +74,27 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
     public HttpClient CreateClientWithEnvironment(string environment)
     {
         var factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+        });
+    }
+
+    /// <summary>
+    /// Creates an independent client (same Postgres container) with rate limiting explicitly
+    /// enabled and small, test-friendly limits — used only by tests that verify the limiter
+    /// itself, so they don't need to fire 100+ real requests to trip it.
+    /// </summary>
+    public HttpClient CreateClientWithRateLimiting(int globalPermitLimit, int aiPermitLimit)
+    {
+        var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:Enabled", "true");
+            builder.UseSetting("RateLimiting:Global:PermitLimit", globalPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting("RateLimiting:Ai:PermitLimit", aiPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        });
+
         return factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,

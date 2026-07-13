@@ -1,6 +1,8 @@
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Ai;
 using FamilyOs.Application.Ai.Tools;
+using FamilyOs.Application.Auth;
 using FamilyOs.Application.Auth.Options;
 using FamilyOs.Application.Common.Ai;
 using FamilyOs.Application.Common.Behaviors;
@@ -24,6 +26,7 @@ public static class DependencyInjection
     {
         services.Configure<AuthOptions>(configuration.GetSection("Auth"));
         services.Configure<AppOptions>(configuration.GetSection("App"));
+        services.Configure<LoginThrottleOptions>(configuration.GetSection("RateLimiting:Login"));
         services.AddSingleton(BuildToolCallTokenOptions(configuration));
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -62,6 +65,11 @@ public static class DependencyInjection
         // singleton lifetime is required since the whole point is to remember jtis across
         // requests within the token's TTL window.
         services.AddSingleton<IToolCallReplayGuard, ToolCallReplayGuard>();
+
+        // Failed-login throttle (security-privacy.md §3.4) — singleton for the same reason:
+        // state must persist across requests within the lockout window.
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IFailedLoginThrottle, FailedLoginThrottle>();
 
         return services;
     }

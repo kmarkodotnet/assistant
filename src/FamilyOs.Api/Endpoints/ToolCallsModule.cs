@@ -11,7 +11,8 @@ public static class ToolCallsModule
     {
         var group = app.MapGroup("/api/v1/tool-calls").RequireAuthorization("RequireAdult");
 
-        // POST /api/v1/tool-calls/confirm
+        // POST /api/v1/tool-calls/confirm — part of the AI-partition rate limit (code-review-
+        // teendok T6): the proposal it executes came from the Ollama-backed search Command mode.
         group.MapPost("/confirm", async (
             ConfirmToolCallRequest req,
             ISender sender,
@@ -23,7 +24,7 @@ public static class ToolCallsModule
 
             var result = await sender.Send(new ConfirmToolCallCommand(req.ProposalToken), ct);
             return Results.Ok(result);
-        });
+        }).RequireRateLimiting("ai");
 
         // POST /api/v1/tool-calls/reject
         group.MapPost("/reject", async (
@@ -37,7 +38,7 @@ public static class ToolCallsModule
 
             await sender.Send(new RejectToolCallCommand(req.ProposalToken, req.Reason), ct);
             return Results.NoContent();
-        });
+        }).RequireRateLimiting("ai");
     }
 }
 

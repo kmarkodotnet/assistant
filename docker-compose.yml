@@ -43,6 +43,12 @@ services:
       FEATURE_NL_COMMANDS: ${FEATURE_NL_COMMANDS:-false}
       TOOLCALL_SIGNING_KEY: ${TOOLCALL_SIGNING_KEY:-}
       TOOLCALL_PROPOSAL_TTL_SECONDS: ${TOOLCALL_PROPOSAL_TTL_SECONDS:-600}
+      RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
+      RateLimiting__Global__PermitLimit: ${RATE_LIMIT_GLOBAL_PER_MIN:-100}
+      RateLimiting__Ai__PermitLimit: ${RATE_LIMIT_AI_PER_MIN:-10}
+      RateLimiting__Login__MaxFailedAttempts: ${LOGIN_THROTTLE_MAX_ATTEMPTS:-5}
+      RateLimiting__Login__WindowMinutes: ${LOGIN_THROTTLE_WINDOW_MINUTES:-10}
+      RateLimiting__Login__LockoutMinutes: ${LOGIN_THROTTLE_LOCKOUT_MINUTES:-15}
       Ai__PrivacyMode: "LocalOnly"
       Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"

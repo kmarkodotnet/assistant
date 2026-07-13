@@ -11,10 +11,12 @@ using FamilyOs.Infrastructure.Health;
 using FamilyOs.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
 using System.Globalization;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 // Bootstrap logger (no IFormatProvider overload in CreateBootstrapLogger; use formatProvider in WriteTo)
 Log.Logger = new LoggerConfiguration()
@@ -54,6 +56,62 @@ if (!string.IsNullOrWhiteSpace(connStr))
 
 builder.Services.AddMemoryCache();
 
+// Rate limiting (security-privacy.md §9.7): global 100 req/min/user (anon: per-IP), a
+// stricter 10 req/min/user "ai" policy for the Ollama-backed search Command/Qa mode and
+// the tool-calls endpoints. RateLimiting:Enabled=false lets integration tests opt out
+// entirely instead of tuning window timing around test runs.
+var rateLimitingEnabled = builder.Configuration.GetValue("RateLimiting:Enabled", true);
+var globalPermitLimit = builder.Configuration.GetValue("RateLimiting:Global:PermitLimit", 100);
+var aiPermitLimit = builder.Configuration.GetValue("RateLimiting:Ai:PermitLimit", 10);
+
+static string RateLimitKey(HttpContext ctx) =>
+    ctx.User.FindFirst("sub")?.Value
+    ?? ctx.Connection.RemoteIpAddress?.ToString()
+    ?? "unknown";
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        rateLimitingEnabled
+            ? RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(ctx), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = globalPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+            })
+            : RateLimitPartition.GetNoLimiter(RateLimitKey(ctx)));
+
+    options.AddPolicy("ai", ctx =>
+        rateLimitingEnabled
+            ? RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(ctx), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = aiPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+            })
+            : RateLimitPartition.GetNoLimiter(RateLimitKey(ctx)));
+
+    options.OnRejected = async (ctx, ct) =>
+    {
+        var retryAfterSeconds = 60;
+        if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            retryAfterSeconds = (int)retryAfter.TotalSeconds;
+
+        ctx.HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        ctx.HttpContext.Response.ContentType = "application/problem+json";
+
+        var traceId = System.Diagnostics.Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier;
+        var problem = new Dictionary<string, object?>
+        {
+            ["type"] = "https://family-os.local/errors/too-many-requests",
+            ["title"] = "Túl sok kérés",
+            ["status"] = StatusCodes.Status429TooManyRequests,
+            ["detail"] = "Túl sok kérést küldött rövid idő alatt. Kérjük, próbálja újra később.",
+            ["traceId"] = traceId,
+        };
+        await ctx.HttpContext.Response.WriteAsJsonAsync(problem, ct);
+    };
+});
+
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IProcessingProgressNotifier, SignalRProgressNotifier>();
 
@@ -84,6 +142,8 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 app.UseMiddleware<ExceptionToProblemDetailsMiddleware>();
 app.UseMiddleware<TraceIdEnrichmentMiddleware>();
 app.UseAuthentication();
+// Must run after auth: the partition key is the sub claim (falls back to IP if anonymous).
+app.UseRateLimiter();
 app.UseAuthorization();
 // Must run after auth: the cache key is scoped to the authenticated user (sub claim).
 app.UseMiddleware<IdempotencyMiddleware>();
