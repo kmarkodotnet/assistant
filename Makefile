@@ -59,7 +59,7 @@ restore:
 
 # Privacy assertion teszt (CI red gate)
 test-privacy:
-	dotnet test tests/FamilyOs.Infrastructure.Ai.Tests/ --filter "Category=PrivacyAssertion" --no-build
+	dotnet test tests/FamilyOs.Infrastructure.Tests --filter "Category=PrivacyAssertion" --no-build
 
 # Full CI
 ci:
