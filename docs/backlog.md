@@ -218,3 +218,14 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
   `shared/ui` alatt). Nem függ össze a 03-doksik-vs-tesztek G3 kártyájával
   (CI package-manager csere) — az a fix zöld installt/tesztet/buildet ad,
   de a CI a Lint lépésnél így is elbukik, amíg ez nincs javítva.
+- **Playwright @smoke — 8/54 teszt bukik (P1, CI-blokkoló):** a TD5 kártya
+  (`frontend/e2e/`, mockolt réteg) CI-ba kötésekor kiderült, hogy 8 spec
+  Playwright strict-mode `getByText(...)` ütközéssel bukik — a keresett
+  szöveg időközben TÖBB helyen is megjelenik az oldalon (pl. sidebar-link +
+  oldal-cím, vagy cím + üres-állapot szöveg), és a locator emiatt nem
+  egyértelmű. Nem CI-hiba, hanem a specek elavultak a jelenlegi DOM-hoz
+  képest — pontosabb locator kell mindegyikhez (pl. `getByRole('heading',
+  {name: ...})`). Érintett fájlok/tesztek:
+  - `e2e/deadlines/deadlines-flow.spec.ts`: QA-D1-01, QA-D1-02, QA-D1-03
+  - `e2e/search/search-flow.spec.ts`: QA-S1-01, QA-S1-04
+  - `e2e/tasks/tasks-flow.spec.ts`: QA-T1-01, QA-T1-02, QA-T1-04

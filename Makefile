@@ -26,22 +26,22 @@ migrate-up:
 	dotnet ef database update --project src/FamilyOs.Infrastructure --startup-project src/FamilyOs.Api
 
 fe-install:
-	cd frontend && pnpm install
+	cd frontend && npm ci --legacy-peer-deps
 
 fe-build:
-	cd frontend && pnpm build:prod
+	cd frontend && npm run build:prod
 
 fe-test:
-	cd frontend && pnpm test
+	cd frontend && npm test
 
 fe-lint:
-	cd frontend && pnpm lint
+	cd frontend && npm run lint
 
 fe-e2e:
-	cd frontend && pnpm e2e:smoke
+	cd frontend && npm run e2e:smoke
 
 fe-e2e-all:
-	cd frontend && pnpm e2e
+	cd frontend && npm run e2e
 
 # TLS inicializálás
 init-tls:
@@ -65,7 +65,7 @@ test-privacy:
 ci:
 	dotnet build FamilyOs.sln --no-incremental
 	dotnet test FamilyOs.sln
-	cd frontend && pnpm build --configuration production
+	cd frontend && npm run build:prod
 
 # ZAP scan (needs running stack)
 zap-scan:
