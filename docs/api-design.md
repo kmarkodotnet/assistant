@@ -142,10 +142,17 @@ vissza. A tartalmi dedup-ot ettől függetlenül a sha256 (7.1) védi.
 
 ### 1.10 OpenAPI
 
-- A backend `/openapi/v1.json` és `/openapi/v1.yaml` végpontot szolgáltatja
-  (Swashbuckle vagy NSwag).
-- Az UI: `/swagger` (csak admin role).
-- A frontend `pnpm gen:api` ebből generálja a TS klienst.
+- A backend `/openapi/v1.json` végpontot szolgáltatja (Swashbuckle
+  `MapSwagger`), **minden környezetben** (nem csak Development-ben) —
+  **`RequireAdmin`**-hoz kötve. Nincs `/openapi/v1.yaml` (csak JSON).
+- Az UI (`/swagger`) **Development-only** marad (`UseSwaggerUI`); a UI
+  shell maga nem admin-gate-elt, de a JSON-t csak admin-munkamenetből tudja
+  lekérni ugyanazon böngésző-cookie-val.
+- A frontend `npm run gen:api` (`frontend/package.json`) ebből generálja a
+  TS klienst — mivel a JSON admin-gate mögött van, ehhez a hívónak
+  (`openapi-generator-cli`) admin-authentikált munkamenetre/cookie-ra van
+  szüksége; anonim/CI-futtatás automatikusan nem fog menni külön hitelesítés
+  nélkül.
 
 ---
 
