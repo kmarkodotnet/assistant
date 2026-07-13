@@ -211,3 +211,10 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
 ## Post-MVP tételek (rövid sorok, önálló feature-bontás nélkül)
 
 - audit-retention worker (`security-privacy.md` §5.4) — post-MVP.
+- **Frontend ESLint-adósság (P1, CI-blokkoló):** `npm run lint` jelenleg 46
+  hibával bukik (`@angular-eslint/component-class-suffix`,
+  `@typescript-eslint/no-unused-vars`, `@angular-eslint/no-output-native` —
+  kb. 15 fájl a `features/settings`, `suggestions`, `tasks`, `topics`,
+  `shared/ui` alatt). Nem függ össze a 03-doksik-vs-tesztek G3 kártyájával
+  (CI package-manager csere) — az a fix zöld installt/tesztet/buildet ad,
+  de a CI a Lint lépésnél így is elbukik, amíg ez nincs javítva.
