@@ -36,14 +36,14 @@ services:
     image: ${RPI_IMAGE_PREFIX:-}family-os-api:${RPI_TAG:-arm64-latest}
     mem_limit: ${RPI_API_MEM_LIMIT:-512m}
     environment:
-      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
+      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
 
   workers:
     image: ${RPI_IMAGE_PREFIX:-}family-os-workers:${RPI_TAG:-arm64-latest}
     mem_limit: ${RPI_WORKERS_MEM_LIMIT:-768m}
     environment:
-      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
+      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
 
   web:

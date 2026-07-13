@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: family_os
       POSTGRES_USER: family_migrator
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,8 +26,8 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
-      ConnectionStrings__MigrationConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:-changeme}"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
+      ConnectionStrings__MigrationConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}"
       # Default Production for safety. The dev-only /api/v1/auth/test-login endpoint 404s
       # unconditionally in Production (no config can re-enable it — see ADR-0018); to run
       # full_tests/ e2e locally, set ASPNETCORE_ENVIRONMENT=Development in your .env first.
@@ -72,7 +72,7 @@ services:
       context: .
       dockerfile: docker/workers.Dockerfile
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       FAMILYOS_DATA_DIR: /data
       Ai__PrivacyMode: "LocalOnly"
       Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
@@ -122,7 +122,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_DB: family_os
       POSTGRES_USER: family_migrator
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}
       BACKUP_AGE_PUBKEY: ${BACKUP_AGE_PUBKEY:-}
     volumes:
       - pgdata:/var/lib/postgresql/data:ro
