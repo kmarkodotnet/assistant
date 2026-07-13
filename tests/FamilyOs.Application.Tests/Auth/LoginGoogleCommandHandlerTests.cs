@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Abstractions.Persistence;
 using FamilyOs.Application.Auth.Commands;
@@ -40,6 +41,33 @@ public sealed class LoginGoogleCommandHandlerTests
 
         // Assert
         await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task Handle_WhenEmailNotAllowed_DetailsJsonIsSafelySerialized_ForQuoteContainingEmail()
+    {
+        // Arrange — a double-quote in the email must not break the audit JSON structure
+        // (code review finding: the old code string-interpolated this value unescaped).
+        const string trickyEmail = "a\"b@x.hu";
+        _tokenValidator.ValidateAsync("token").Returns(new GoogleClaimsResult(trickyEmail, "sub123", "Name"));
+        _allowlistService.IsEmailAllowed(trickyEmail).Returns(false);
+
+        string? capturedJson = null;
+        _auditLogger.WhenForAnyArgs(x => x.LogAsync(default, default, default, default, default, default, default, default))
+            .Do(ci => capturedJson = ci.ArgAt<string?>(6));
+
+        var db = Substitute.For<IFamilyOsDbContext>();
+        var handler = new LoginGoogleCommandHandler(
+            _tokenValidator, _allowlistService, db, _options, _auditLogger);
+
+        // Act
+        var act = async () => await handler.Handle(new LoginGoogleCommand("token"), default);
+        await act.Should().ThrowAsync<ForbiddenException>();
+
+        // Assert — valid, parseable JSON with the email round-tripping exactly
+        capturedJson.Should().NotBeNull();
+        using var doc = JsonDocument.Parse(capturedJson!);
+        doc.RootElement.GetProperty("email").GetString().Should().Be(trickyEmail);
     }
 
     [Fact]

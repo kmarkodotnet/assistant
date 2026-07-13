@@ -5,6 +5,7 @@ using FamilyOs.Application.Common.Errors;
 using FamilyOs.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace FamilyOs.Application.Users.Commands;
 
@@ -41,7 +42,7 @@ public sealed class PatchUserAccountCommandHandler(
                 currentUser.UserAccountId,
                 entityType: "UserAccount",
                 entityId: account.Id,
-                detailsJson: $"{{\"newRole\":\"{request.Role}\"}}",
+                detailsJson: JsonSerializer.Serialize(new { newRole = request.Role }),
                 ct: cancellationToken);
         }
     }

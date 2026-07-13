@@ -157,7 +157,7 @@ public sealed partial class GmailIngestionService(
             null,
             "Source",
             sourceId,
-            detailsJson: $"{{\"fetched\":{fetched},\"inserted\":{inserted},\"skipped\":{skipped}}}",
+            detailsJson: JsonSerializer.Serialize(new { fetched, inserted, skipped }),
             ct: ct);
 
         var report = new EmailIngestionReport(fetched, inserted, skipped, null);

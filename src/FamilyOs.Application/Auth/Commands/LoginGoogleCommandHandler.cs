@@ -9,6 +9,7 @@ using FamilyOs.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using System.Text.Json;
 
 namespace FamilyOs.Application.Auth.Commands;
 
@@ -28,7 +29,11 @@ public sealed class LoginGoogleCommandHandler(
 
         if (!allowlistService.IsEmailAllowed(claims.Email))
         {
-            await auditLogger.LogAsync(AuditAction.LoginFailed, null, detailsJson: $"{{\"email\":\"{claims.Email}\"}}", ct: cancellationToken);
+            await auditLogger.LogAsync(
+                AuditAction.LoginFailed,
+                null,
+                detailsJson: JsonSerializer.Serialize(new { email = claims.Email }),
+                ct: cancellationToken);
             throw new ForbiddenException("A megadott e-mail cím nincs az engedélyezési listán.");
         }
 
