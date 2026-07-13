@@ -1,6 +1,12 @@
+using System.Reflection;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
 using FamilyOs.Domain.Services;
+using FamilyOs.Workers.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace FamilyOs.Workers.Tests;
 
@@ -102,6 +108,34 @@ public sealed class DueReminderDispatcherTests
 
         Assert.True(timeout0 < timeout1);
         Assert.True(timeout1 < timeout2);
+    }
+
+    [Fact]
+    public void ReminderOptions_Default_CatchUpMaxAgeDaysIs14()
+    {
+        var options = new ReminderOptions();
+
+        Assert.Equal(14, options.CatchUpMaxAgeDays);
+    }
+
+    [Fact]
+    public void DueReminderDispatcher_UsesConfiguredCatchUpMaxAgeDays_NotHardcoded14()
+    {
+        // The cutoff computation itself lives inside StartupCatchUpAsync (DB-bound, not unit-
+        // testable without a real database per this file's own convention above) — this test
+        // verifies the constructor wiring stores the configured value rather than a constant,
+        // via the private field it's assigned to.
+        var scopeFactory = Substitute.For<IServiceScopeFactory>();
+        var options = Options.Create(new ReminderOptions { CatchUpMaxAgeDays = 30 });
+
+        var dispatcher = new DueReminderDispatcher(
+            scopeFactory, NullLogger<DueReminderDispatcher>.Instance, options);
+
+        var field = typeof(DueReminderDispatcher)
+            .GetField("_catchUpMaxAgeDays", BindingFlags.NonPublic | BindingFlags.Instance);
+        var storedValue = (int)field!.GetValue(dispatcher)!;
+
+        Assert.Equal(30, storedValue);
     }
 
     // Helper to simulate the quiet-hour check from DueReminderDispatcher

@@ -45,6 +45,7 @@ var builder = Host.CreateDefaultBuilder(args)
         services.AddHostedService<EmbedBackfillService>();
 
         // Reminder engine background services
+        services.Configure<ReminderOptions>(ctx.Configuration.GetSection("Reminders"));
         services.AddHostedService<DueReminderDispatcher>();
         services.AddHostedService<EscalationScheduler>();
         services.AddHostedService<NotificationFeedRetentionJob>();
