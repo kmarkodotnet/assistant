@@ -1,12 +1,14 @@
 # ADR-0014 — Eval-harness és minőségi kapu az AI-pipeline-hoz
 
-> Státusz: DRAFT
+> Státusz: Elfogadva (2026-07-13, kmarko.net@gmail.com)
 
 - Dátum: 2026-07-13
-- Döntéshozó: backend-dev agent (06-ai-minoseg-vegrehajtasi-terv F2 kártya) — **⛔ EMBERI
-  JÓVÁHAGYÁSRA VÁR** (a kártya explicit human gate-je). Ez a dokumentum és a hozzá tartozó kód
-  DRAFT állapotban kerül a `code-review-fix` ágba; az itt leírt szabály **nem** kerül
-  `CLAUDE.md`-be, amíg ezt a döntéshozó jóvá nem hagyja.
+- Döntéshozó: kmarko.net@gmail.com — **elfogadva**. Az eval-harness, a mérési módszer és a
+  jelen dokumentum tartalma hivatalos gyakorlattá vált.
+- **Ami továbbra sem történt meg és külön jóváhagyást igényelne:** a küszöb-szabály
+  `CLAUDE.md`-be emelése (azaz hogy egy jövőbeli AI-PR-hoz kötelezően kelljen friss
+  eval-eredmény, és/vagy legyen tényleges bukó küszöb CI-ban). Ez a `CLAUDE.md` NEM lett
+  módosítva ezzel az elfogadással — külön, explicit döntés kell hozzá.
 - Kapcsolódó: [06-ai-minoseg-vegrehajtasi-terv.md](../fable_review_sonnet_implement/06-ai-minoseg-vegrehajtasi-terv.md)
   F2, [05-ai-minoseg-javitasok.md](../fable_review_sonnet_implement/05-ai-minoseg-javitasok.md) #10,
   ADR-0006
@@ -41,19 +43,19 @@ megítélhető.
    értékétől — kizárólag attól, hogy lefutott-e és írt-e eredményfájlt. Ez szándékos:
    "Tilos: bukó küszöb beállítása; tesztek írása a számok javítására."
 
-## ⛔ Emberi jóváhagyást igénylő rész (ezt a döntéshozó dönti el, NEM az agent)
+## ⛔ Emberi jóváhagyást igénylő rész — MÉG NYITOTT (ezt a döntéshozó dönti el, NEM az agent)
 
 - **A küszöb-szabály `CLAUDE.md`-be emelése** — azaz hogy egy jövőbeli prompt/modell/
   embedding/inference-paraméter PR-hoz **kötelezően** friss eval-eredmény kelljen, és hogy
   legyen-e tényleges bukó küszöb (pl. "baseline − 5 pontnál nagyobb romlás → PR elutasítva").
   Ez policy-döntés, ami túlmutat egyetlen kártyán — a factory-gyár working szabályait
   módosítaná.
-- **Ez az ADR elfogadása** (DRAFT → Accepted).
 
-Amíg ez a két pont nincs jóváhagyva: a `eval/` és `tests/FamilyOs.Eval/` MERGE-elhető
-(nincs kockázatos, visszafordíthatatlan hatása — helyi dev-eszköz, nem érint futó
-rendszert), de a metrikák **nem** válnak semmilyen automatikus kapuvá, és a `CLAUDE.md`
-nem módosul.
+~~Ez az ADR elfogadása (DRAFT → Accepted)~~ — **megtörtént** (2026-07-13, kmarko.net@gmail.com).
+
+Amíg a fenti pont nincs jóváhagyva: a metrikák **nem** válnak semmilyen automatikus kapuvá,
+és a `CLAUDE.md` nem módosul — a `eval/` és `tests/FamilyOs.Eval/` továbbra is mérőeszköz,
+nem gate.
 
 ## Indoklás
 
