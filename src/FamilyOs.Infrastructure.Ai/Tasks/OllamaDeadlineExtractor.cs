@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,14 @@ public sealed class OllamaDeadlineExtractor : IDeadlineExtractor
         LoggerMessage.Define<int>(LogLevel.Debug, new EventId(1, nameof(LogDeadlinesFound)),
             "OllamaDeadlineExtractor: found {Count} future deadlines.");
 
+    private static readonly Action<ILogger, string, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string, string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaDeadlineExtractor: parse_failed for {PromptId} — {Error}. Response start: {Snippet}");
+
+    private static readonly Action<ILogger, int, int, Exception?> LogTruncated =
+        LoggerMessage.Define<int, int>(LogLevel.Debug, new EventId(3, nameof(LogTruncated)),
+            "OllamaDeadlineExtractor: document truncated ({Length} chars → head/tail window {WindowChars}).");
+
     public OllamaDeadlineExtractor(IAiProviderFactory providerFactory, ILogger<OllamaDeadlineExtractor> logger)
     {
         _providerFactory = providerFactory;
@@ -26,7 +35,9 @@ public sealed class OllamaDeadlineExtractor : IDeadlineExtractor
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.ExtractDeadlines);
-        var truncated = documentText.Length > 12000 ? documentText[..12000] : documentText;
+        var truncated = AiTextWindow.HeadTail(documentText, headChars: 8000, tailChars: 4000, separator: "\n[…]\n");
+        if (truncated.Length != documentText.Length)
+            LogTruncated(_logger, documentText.Length, truncated.Length, null);
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
@@ -40,48 +51,48 @@ public sealed class OllamaDeadlineExtractor : IDeadlineExtractor
             PromptId: PromptCatalog.ExtractDeadlines,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.ExtractDeadlines));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
-        var results = ParseDeadlines(completion.Content, today);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
+        {
+            LogParseFailed(_logger, PromptCatalog.ExtractDeadlines, error, AiJsonResponse.Snippet(rawContent), null);
+            throw new AiParseFailedException($"parse_failed: {error} (PromptId={PromptCatalog.ExtractDeadlines})");
+        }
 
-        LogDeadlinesFound(_logger, results.Count, null);
-        return results;
+        using (doc)
+        {
+            var results = ParseDeadlines(doc.RootElement, today);
+            LogDeadlinesFound(_logger, results.Count, null);
+            return results;
+        }
     }
 
-    private static List<DeadlineSuggestion> ParseDeadlines(string json, DateOnly today)
+    private static List<DeadlineSuggestion> ParseDeadlines(JsonElement root, DateOnly today)
     {
         var suggestions = new List<DeadlineSuggestion>();
-        try
+
+        if (!root.TryGetProperty("deadlines", out var deadlinesEl)
+            || deadlinesEl.ValueKind != JsonValueKind.Array)
+            return suggestions;
+
+        foreach (var item in deadlinesEl.EnumerateArray())
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
+            var title = item.TryGetProperty("title", out var t) ? t.GetString() : null;
+            var dueDateStr = item.TryGetProperty("dueDate", out var d) ? d.GetString() : null;
+            var description = item.TryGetProperty("description", out var desc) ? desc.GetString() : null;
 
-            if (!root.TryGetProperty("deadlines", out var deadlinesEl)
-                || deadlinesEl.ValueKind != JsonValueKind.Array)
-                return suggestions;
+            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(dueDateStr))
+                continue;
 
-            foreach (var item in deadlinesEl.EnumerateArray())
-            {
-                var title = item.TryGetProperty("title", out var t) ? t.GetString() : null;
-                var dueDateStr = item.TryGetProperty("dueDate", out var d) ? d.GetString() : null;
-                var description = item.TryGetProperty("description", out var desc) ? desc.GetString() : null;
+            if (!DateOnly.TryParseExact(dueDateStr, "yyyy-MM-dd", out var dueDate))
+                continue;
 
-                if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(dueDateStr))
-                    continue;
+            // Only future dates
+            if (dueDate < today)
+                continue;
 
-                if (!DateOnly.TryParseExact(dueDateStr, "yyyy-MM-dd", out var dueDate))
-                    continue;
-
-                // Only future dates
-                if (dueDate < today)
-                    continue;
-
-                suggestions.Add(new DeadlineSuggestion(title, dueDate, description));
-            }
+            suggestions.Add(new DeadlineSuggestion(title, dueDate, description));
         }
-        catch (JsonException)
-        {
-            // Return empty on parse failure
-        }
+
         return suggestions;
     }
 }

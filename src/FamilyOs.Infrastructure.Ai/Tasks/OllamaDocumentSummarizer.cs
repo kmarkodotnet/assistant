@@ -23,6 +23,10 @@ public sealed class OllamaDocumentSummarizer : IDocumentSummarizer
         LoggerMessage.Define(LogLevel.Debug, new EventId(2, nameof(LogSummarizeDone)),
             "OllamaDocumentSummarizer: summarization complete.");
 
+    private static readonly Action<ILogger, string?, Exception?> LogParseFailed =
+        LoggerMessage.Define<string?>(LogLevel.Warning, new EventId(3, nameof(LogParseFailed)),
+            "OllamaDocumentSummarizer: parse_failed ({Error}) — using raw response text as the summary.");
+
     public OllamaDocumentSummarizer(IAiProviderFactory providerFactory, ILogger<OllamaDocumentSummarizer> logger)
     {
         _providerFactory = providerFactory;
@@ -87,20 +91,24 @@ public sealed class OllamaDocumentSummarizer : IDocumentSummarizer
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.Summarize));
     }
 
-    private static string ParseSummary(string json)
+    private string ParseSummary(string content)
     {
-        try
+        var (doc, error) = AiJsonResponse.TryParse(content);
+        if (doc is null)
         {
-            using var doc = JsonDocument.Parse(json);
+            // Graceful degrade (unchanged behavior): a non-JSON response is often still a usable,
+            // readable summary — unlike the structured extractors, there's no ambiguous "empty
+            // result" here, so returning the raw text as-is beats throwing or dropping it.
+            LogParseFailed(_logger, error, null);
+            return content.Trim();
+        }
+
+        using (doc)
+        {
             if (doc.RootElement.TryGetProperty("summary", out var summaryEl))
                 return summaryEl.GetString() ?? string.Empty;
         }
-        catch (JsonException)
-        {
-            // If JSON parsing fails, return the raw content as the summary
-            return json.Trim();
-        }
-        return json.Trim();
+        return content.Trim();
     }
 
     private static List<string> SplitIntoChunks(string text)
