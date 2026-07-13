@@ -244,6 +244,12 @@ oldal-aggregátumok és relevancia-ranking szivárogtatást engednének.
   → `Audit.RetentionDays`); ha beállított, egy napi takarító törli a régi
   rekordokat — de **csak** ha a `Audit.Immutable = false` (alapból
   `true`, ezzel a takarító inaktív).
+  > **POST-MVP** — a napi audit-takarító worker (`Audit.RetentionDays`
+  > tényleges felhasználása) még nincs implementálva; a `PATCH
+  > /api/v1/settings/system` elfogadja és naplózza az értéket, de nincs
+  > `Workers`-oldali job, ami törölné a régi rekordokat. Backlog-tétel
+  > (`docs/backlog.md`). A szakasz többi része (immutability, titkosítás)
+  > a tervezett v2-állapotot írja le, NE töröld.
 - **Titkosítás:** ugyanaz a DB-szintű volume-titkosítás, mint a többi
   táblára (7.5).
 

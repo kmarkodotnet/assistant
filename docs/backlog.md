@@ -205,3 +205,9 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
   nem hordoz user-id-t; bővítendő (endpoint a `userAccessor`-ból tölti) — kontrakt §4.
 - **NEM cél (2. fázis):** few-shot prompt-visszacsatolás; az adat most gyűlik,
   a promptba-injektálás külön CR — kontrakt §10 / ADR-0013 D3 következmény.
+
+---
+
+## Post-MVP tételek (rövid sorok, önálló feature-bontás nélkül)
+
+- audit-retention worker (`security-privacy.md` §5.4) — post-MVP.
