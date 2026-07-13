@@ -305,3 +305,36 @@ scope-ján kívül eső tételek — NEM javítva ebben a kártyában:
   `OLLAMA_HOST` felülbírálás jelenleg nem ér célt. F1 kártya csak a
   `NumCtx` hozzáadását kérte, ezt a pre-existing hibát nem javítottam,
   hogy scope-on belül maradjak — külön kártya kell hozzá.
+
+## Elutasított kísérlet + mérési tanulság (06-ai-minoseg-vegrehajtasi-terv F4)
+
+- **A 9 extractor angol system-prompt egysorosának magyarra fordítása
+  ÓVATOSSÁGBÓL NEM alkalmazva (bizonytalan eredmény, nem egyértelmű
+  elutasítás):** a `sysprefix.v2.txt` (ékezetes magyar) mellé
+  próbaképp lefordítottam a 9 extractor egysorosát is magyarra. Két
+  egymást követő eval-futás (azonos seed=42) `ExtractDeadlines`
+  recallja 0.05-öt mutatott (1/20), szemben a korábbi sysprefix-only
+  futás 0.1-ével (2/20) — emiatt eredetileg visszavontam a fordítást.
+  **Utólagos, fontos korrekció:** egy KÉSŐBBI, teljesen független
+  teszt (`classify.v2.txt` bevezetése — ami az ExtractDeadlines
+  promptot egyáltalán nem érinti) SZINTÉN 0.05 recallt adott azonos
+  angol system-promptok mellett — ami azt jelzi, hogy az
+  `ExtractDeadlines` metrika 20-elemes golden-seten ilyen szinten
+  ZAJOS/nem-determinisztikus (feltehetően GPU/batch-ütemezési
+  non-determinizmus, nem a `Seed=42` hibája), FÜGGETLENÜL attól, hogy
+  melyik prompt változott. A magyar system-prompt fordítás tehát
+  NINCS bizonyítottan cáfolva — csak annyi biztos, hogy 1 mintaponton
+  (±1 találat különbség 20-ból) nem lehet megbízható döntést hozni.
+  A rendszer jelenleg angol system-promptokkal fut (konzervatív
+  alapállás), de ez a döntés **gyenge bizonyítékon** alapul — ha valaki
+  újra megpróbálja, egy nagyobb golden-seten (50+ dokumentum) vagy
+  többszöri ismétléssel (medián/szórás) érdemes újramérni, nem
+  egyetlen futásra hagyatkozva.
+- **Metrika-minőségi következtetés:** az `ExtractDeadlines` Jaccard≥0.8
+  cím-egyezéses precision/recall/F1 ezen a 20-elemes golden-seten túl
+  zajos ahhoz, hogy egyetlen eval-futásból prompt-szintű döntést
+  lehessen hozni rá (lásd `eval/thresholds.json` meglévő megjegyzését
+  is) — F4 hátralévő lépéseinél (extract-deadlines.v2.txt) ezt
+  figyelembe kell venni: a döntő metrika inkább a `classify`/
+  `classifyEmail`/`summarize` legyen, az `ExtractDeadlines`-t csak
+  durva (pl. "nem esett nullára") jelzésként kezelve.
