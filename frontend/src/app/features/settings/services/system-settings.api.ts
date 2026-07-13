@@ -15,6 +15,11 @@ export interface SystemSettingsDto {
   smtp: SmtpSettingsDto | null;
 }
 
+export interface PatchSystemSettingsResultDto {
+  applied: boolean;
+  note: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SystemSettingsApiService {
   private readonly http = inject(HttpClient);
@@ -24,7 +29,7 @@ export class SystemSettingsApiService {
     return this.http.get<SystemSettingsDto>(this.base);
   }
 
-  patch(patch: Partial<SystemSettingsDto>): Observable<void> {
-    return this.http.patch<void>(this.base, patch);
+  patch(patch: Partial<SystemSettingsDto>): Observable<PatchSystemSettingsResultDto> {
+    return this.http.patch<PatchSystemSettingsResultDto>(this.base, patch);
   }
 }
