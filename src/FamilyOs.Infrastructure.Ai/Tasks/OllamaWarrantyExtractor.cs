@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,10 @@ public sealed class OllamaWarrantyExtractor : IWarrantyExtractor
         LoggerMessage.Define(LogLevel.Debug, new EventId(1, nameof(LogExtractDone)),
             "OllamaWarrantyExtractor: extraction complete.");
 
+    private static readonly Action<ILogger, string, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string, string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaWarrantyExtractor: parse_failed for {PromptId} — {Error}. Response start: {Snippet}");
+
     public OllamaWarrantyExtractor(IAiProviderFactory providerFactory, ILogger<OllamaWarrantyExtractor> logger)
     {
         _providerFactory = providerFactory;
@@ -25,6 +30,8 @@ public sealed class OllamaWarrantyExtractor : IWarrantyExtractor
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.ExtractWarranty);
+        // Truncation intentionally unchanged (not one of the "5" in F3 step 4) — warranty
+        // documents are typically short, head-only cut is fine.
         var truncated = text.Length > 12000 ? text[..12000] : text;
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
@@ -38,35 +45,33 @@ public sealed class OllamaWarrantyExtractor : IWarrantyExtractor
             PromptId: PromptCatalog.ExtractWarranty,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.ExtractWarranty));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
+        {
+            LogParseFailed(_logger, PromptCatalog.ExtractWarranty, error, AiJsonResponse.Snippet(rawContent), null);
+            throw new AiParseFailedException($"parse_failed: {error} (PromptId={PromptCatalog.ExtractWarranty})");
+        }
 
-        LogExtractDone(_logger, null);
-        return ParseResult(completion.Content);
+        using (doc)
+        {
+            LogExtractDone(_logger, null);
+            return ParseResult(doc.RootElement);
+        }
     }
 
-    private static WarrantyExtraction? ParseResult(string json)
+    private static WarrantyExtraction? ParseResult(JsonElement root)
     {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
+        var productName = root.TryGetProperty("productName", out var pn) ? pn.GetString() : null;
+        var purchaseDateStr = root.TryGetProperty("purchaseDate", out var pd) ? pd.GetString() : null;
+        var expiryDateStr = root.TryGetProperty("expiryDate", out var ed) ? ed.GetString() : null;
+        var warrantyMonths = root.TryGetProperty("warrantyMonths", out var wm) && wm.ValueKind == JsonValueKind.Number
+            ? wm.GetInt32() : (int?)null;
+        var notes = root.TryGetProperty("notes", out var n) ? n.GetString() : null;
 
-            var productName = root.TryGetProperty("productName", out var pn) ? pn.GetString() : null;
-            var purchaseDateStr = root.TryGetProperty("purchaseDate", out var pd) ? pd.GetString() : null;
-            var expiryDateStr = root.TryGetProperty("expiryDate", out var ed) ? ed.GetString() : null;
-            var warrantyMonths = root.TryGetProperty("warrantyMonths", out var wm) && wm.ValueKind == JsonValueKind.Number
-                ? wm.GetInt32() : (int?)null;
-            var notes = root.TryGetProperty("notes", out var n) ? n.GetString() : null;
+        DateOnly? purchaseDate = TryParseDate(purchaseDateStr);
+        DateOnly? expiryDate = TryParseDate(expiryDateStr);
 
-            DateOnly? purchaseDate = TryParseDate(purchaseDateStr);
-            DateOnly? expiryDate = TryParseDate(expiryDateStr);
-
-            return new WarrantyExtraction(productName, purchaseDate, expiryDate, warrantyMonths, notes);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return new WarrantyExtraction(productName, purchaseDate, expiryDate, warrantyMonths, notes);
     }
 
     private static DateOnly? TryParseDate(string? dateStr)

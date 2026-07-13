@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,14 @@ public sealed class OllamaFinancialRecordExtractor : IFinancialRecordExtractor
         LoggerMessage.Define(LogLevel.Debug, new EventId(1, nameof(LogExtractDone)),
             "OllamaFinancialRecordExtractor: extraction complete.");
 
+    private static readonly Action<ILogger, string, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string, string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaFinancialRecordExtractor: parse_failed for {PromptId} — {Error}. Response start: {Snippet}");
+
+    private static readonly Action<ILogger, int, int, Exception?> LogTruncated =
+        LoggerMessage.Define<int, int>(LogLevel.Debug, new EventId(3, nameof(LogTruncated)),
+            "OllamaFinancialRecordExtractor: document truncated ({Length} chars → head/tail window {WindowChars}).");
+
     public OllamaFinancialRecordExtractor(IAiProviderFactory providerFactory, ILogger<OllamaFinancialRecordExtractor> logger)
     {
         _providerFactory = providerFactory;
@@ -25,7 +34,9 @@ public sealed class OllamaFinancialRecordExtractor : IFinancialRecordExtractor
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.ExtractFinancial);
-        var truncated = text.Length > 12000 ? text[..12000] : text;
+        var truncated = AiTextWindow.HeadTail(text, headChars: 8000, tailChars: 4000, separator: "\n[…]\n");
+        if (truncated.Length != text.Length)
+            LogTruncated(_logger, text.Length, truncated.Length, null);
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
@@ -38,41 +49,39 @@ public sealed class OllamaFinancialRecordExtractor : IFinancialRecordExtractor
             PromptId: PromptCatalog.ExtractFinancial,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.ExtractFinancial));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
+        {
+            LogParseFailed(_logger, PromptCatalog.ExtractFinancial, error, AiJsonResponse.Snippet(rawContent), null);
+            throw new AiParseFailedException($"parse_failed: {error} (PromptId={PromptCatalog.ExtractFinancial})");
+        }
 
-        LogExtractDone(_logger, null);
-        return ParseResult(completion.Content);
+        using (doc)
+        {
+            LogExtractDone(_logger, null);
+            return ParseResult(doc.RootElement);
+        }
     }
 
-    private static FinancialRecordExtraction? ParseResult(string json)
+    private static FinancialRecordExtraction? ParseResult(JsonElement root)
     {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
+        decimal? amount = null;
+        if (root.TryGetProperty("amount", out var amEl) && amEl.ValueKind == JsonValueKind.Number)
+            amount = amEl.GetDecimal();
 
-            decimal? amount = null;
-            if (root.TryGetProperty("amount", out var amEl) && amEl.ValueKind == JsonValueKind.Number)
-                amount = amEl.GetDecimal();
+        var recordType = NullIfLiteralNull(root.TryGetProperty("recordType", out var rt) ? rt.GetString() : null);
+        var vendor = NullIfLiteralNull(root.TryGetProperty("vendor", out var v) ? v.GetString() : null);
+        var currency = NullIfLiteralNull(root.TryGetProperty("currency", out var cur) ? cur.GetString() : null);
+        var recurrencePeriod = NullIfLiteralNull(root.TryGetProperty("recurrencePeriod", out var rp) ? rp.GetString() : null);
 
-            var recordType = NullIfLiteralNull(root.TryGetProperty("recordType", out var rt) ? rt.GetString() : null);
-            var vendor = NullIfLiteralNull(root.TryGetProperty("vendor", out var v) ? v.GetString() : null);
-            var currency = NullIfLiteralNull(root.TryGetProperty("currency", out var cur) ? cur.GetString() : null);
-            var recurrencePeriod = NullIfLiteralNull(root.TryGetProperty("recurrencePeriod", out var rp) ? rp.GetString() : null);
+        bool? isPaid = root.TryGetProperty("isPaid", out var ip) && ip.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? ip.GetBoolean()
+            : null;
 
-            bool? isPaid = root.TryGetProperty("isPaid", out var ip) && ip.ValueKind is JsonValueKind.True or JsonValueKind.False
-                ? ip.GetBoolean()
-                : null;
+        var issueDate = ParseDate(root, "issueDate");
+        var dueDate = ParseDate(root, "dueDate");
 
-            var issueDate = ParseDate(root, "issueDate");
-            var dueDate = ParseDate(root, "dueDate");
-
-            return new FinancialRecordExtraction(recordType, vendor, amount, currency, issueDate, dueDate, isPaid, recurrencePeriod);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return new FinancialRecordExtraction(recordType, vendor, amount, currency, issueDate, dueDate, isPaid, recurrencePeriod);
     }
 
     private static DateOnly? ParseDate(JsonElement root, string propertyName)

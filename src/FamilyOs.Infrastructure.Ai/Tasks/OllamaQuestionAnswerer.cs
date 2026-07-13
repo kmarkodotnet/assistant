@@ -22,11 +22,11 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
             new EventId(1, nameof(LogQaComplete)),
             "OllamaQuestionAnswerer: Q&A complete for question={Question}");
 
-    private static readonly Action<ILogger, Exception?> LogQaParseError =
-        LoggerMessage.Define(
+    private static readonly Action<ILogger, string?, string, Exception?> LogQaParseError =
+        LoggerMessage.Define<string?, string>(
             LogLevel.Warning,
             new EventId(2, nameof(LogQaParseError)),
-            "OllamaQuestionAnswerer: failed to parse JSON answer, returning fallback.");
+            "OllamaQuestionAnswerer: parse_failed ({Error}), returning fallback. Response start: {Snippet}");
 
     public OllamaQuestionAnswerer(IAiProviderFactory providerFactory, ILogger<OllamaQuestionAnswerer> logger)
     {
@@ -55,11 +55,20 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.QaMagyar));
 
         var provider = _providerFactory.GetProvider();
-        var completion = await provider.CompleteAsync(prompt, ct);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
 
         LogQaComplete(_logger, question[..Math.Min(80, question.Length)], null);
 
-        return ParseAnswer(completion.Content);
+        if (doc is null)
+        {
+            LogQaParseError(_logger, error, AiJsonResponse.Snippet(rawContent), null);
+            return new AnswerResult(FallbackAnswer, [], 0.0);
+        }
+
+        using (doc)
+        {
+            return ParseAnswer(doc.RootElement);
+        }
     }
 
     private static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources)
@@ -75,38 +84,20 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
         return sb.ToString();
     }
 
-    private AnswerResult ParseAnswer(string json)
+    private static AnswerResult ParseAnswer(JsonElement root)
     {
-        try
-        {
-            var trimmed = json.Trim();
-            // Extract JSON object if wrapped in markdown code block
-            var start = trimmed.IndexOf('{');
-            var end = trimmed.LastIndexOf('}');
-            if (start >= 0 && end > start)
-                trimmed = trimmed[start..(end + 1)];
+        var answer = root.TryGetProperty("answer", out var answerEl)
+            ? answerEl.GetString() ?? FallbackAnswer
+            : FallbackAnswer;
 
-            using var doc = JsonDocument.Parse(trimmed);
-            var root = doc.RootElement;
+        var citedIds = Array.Empty<string>();
+        if (root.TryGetProperty("citedSourceIds", out var citedEl) && citedEl.ValueKind == JsonValueKind.Array)
+            citedIds = citedEl.EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
 
-            var answer = root.TryGetProperty("answer", out var answerEl)
-                ? answerEl.GetString() ?? FallbackAnswer
-                : FallbackAnswer;
+        var confidence = root.TryGetProperty("confidence", out var confEl)
+            ? confEl.GetDouble()
+            : 0.5;
 
-            var citedIds = Array.Empty<string>();
-            if (root.TryGetProperty("citedSourceIds", out var citedEl) && citedEl.ValueKind == JsonValueKind.Array)
-                citedIds = citedEl.EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
-
-            var confidence = root.TryGetProperty("confidence", out var confEl)
-                ? confEl.GetDouble()
-                : 0.5;
-
-            return new AnswerResult(answer, citedIds, confidence);
-        }
-        catch (JsonException)
-        {
-            LogQaParseError(_logger, null);
-            return new AnswerResult(FallbackAnswer, [], 0.0);
-        }
+        return new AnswerResult(answer, citedIds, confidence);
     }
 }

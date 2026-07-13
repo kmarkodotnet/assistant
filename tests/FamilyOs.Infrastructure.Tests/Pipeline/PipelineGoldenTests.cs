@@ -198,6 +198,48 @@ public sealed class PipelineGoldenTests
     }
 
     [Fact]
+    public async Task Pipeline_WithStubProvider_FencedJsonResponse_ParsesSuccessfully()
+    {
+        // Arrange (F3): the model wraps the JSON in a ```json fence with surrounding prose —
+        // AiJsonResponse (via JsonBlockExtractor) must strip that, unlike the raw
+        // JsonDocument.Parse this extractor used before F3.
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.Classify] = "Itt az eredmény:\n```json\n" +
+                "{\"topics\": [\"Iskola\"], \"tags\": [], \"facetType\": \"null\"}\n```\nRemélem segít!",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
+
+        // Act
+        var result = await classifier.ClassifyAsync("Iskolai értesítő szövege.");
+
+        // Assert
+        result.Topics.Should().ContainSingle("Iskola");
+        result.FacetType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Pipeline_WithStubProvider_TrulyUnparseableResponse_ThrowsAiParseFailedException()
+    {
+        // Arrange (F3): a structured extractor (unlike the summarizer/QA/email graceful
+        // fallbacks) has no safe "empty" default — an empty result would be indistinguishable
+        // from "genuinely no deadlines found", so it must throw instead.
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.ExtractDeadlines] = "Sajnálom, nem tudok határidőt találni ebben a dokumentumban.",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var extractor = new OllamaDeadlineExtractor(factory, NullLogger<OllamaDeadlineExtractor>.Instance);
+
+        // Act
+        var act = () => extractor.ExtractAsync("Dokumentum", DateOnly.FromDateTime(DateTime.UtcNow));
+
+        // Assert
+        await act.Should().ThrowAsync<FamilyOs.Application.Common.Errors.AiParseFailedException>();
+    }
+
+    [Fact]
     public async Task Pipeline_WithStubProvider_InvalidJson_ReturnsSafeDefault()
     {
         // Arrange

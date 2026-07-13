@@ -18,9 +18,9 @@ public sealed class OllamaEmailClassifier : IEmailImportanceClassifier
         LoggerMessage.Define(LogLevel.Debug, new EventId(1, nameof(LogClassifyDone)),
             "OllamaEmailClassifier: classification complete.");
 
-    private static readonly Action<ILogger, Exception?> LogParseFailed =
-        LoggerMessage.Define(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
-            "OllamaEmailClassifier: failed to parse classifier response — defaulting to Low.");
+    private static readonly Action<ILogger, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaEmailClassifier: parse_failed — {Error} — defaulting to Low. Response start: {Snippet}");
 
     public OllamaEmailClassifier(IAiProviderFactory providerFactory, ILogger<OllamaEmailClassifier> logger)
     {
@@ -48,42 +48,38 @@ public sealed class OllamaEmailClassifier : IEmailImportanceClassifier
             PromptId: PromptCatalog.ClassifyEmail,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.ClassifyEmail));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
-
-        var result = ParseResult(completion.Content, _logger);
-        LogClassifyDone(_logger, null);
-        return result;
-    }
-
-    private static EmailImportanceResult ParseResult(string json, ILogger logger)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            var importance = ParseImportance(root);
-
-            string? category = null;
-            if (root.TryGetProperty("category", out var categoryEl)
-                && categoryEl.ValueKind == JsonValueKind.String)
-            {
-                var raw = categoryEl.GetString();
-                category = string.IsNullOrWhiteSpace(raw) || raw is "null" ? null : raw;
-            }
-
-            var hasDeadline = root.TryGetProperty("hasDeadline", out var deadlineEl)
-                               && deadlineEl.ValueKind == JsonValueKind.True;
-
-            return new EmailImportanceResult(importance, category, hasDeadline);
-        }
-        catch (JsonException)
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
         {
             // Defensive default: never throw on a malformed AI response — a parse failure must
             // not generate a High-importance notification (noise), so Low is the safe fallback.
-            LogParseFailed(logger, null);
+            LogParseFailed(_logger, error, AiJsonResponse.Snippet(rawContent), null);
             return new EmailImportanceResult(EmailImportance.Low, null, false);
         }
+
+        using (doc)
+        {
+            LogClassifyDone(_logger, null);
+            return ParseResult(doc.RootElement);
+        }
+    }
+
+    private static EmailImportanceResult ParseResult(JsonElement root)
+    {
+        var importance = ParseImportance(root);
+
+        string? category = null;
+        if (root.TryGetProperty("category", out var categoryEl)
+            && categoryEl.ValueKind == JsonValueKind.String)
+        {
+            var raw = categoryEl.GetString();
+            category = string.IsNullOrWhiteSpace(raw) || raw is "null" ? null : raw;
+        }
+
+        var hasDeadline = root.TryGetProperty("hasDeadline", out var deadlineEl)
+                           && deadlineEl.ValueKind == JsonValueKind.True;
+
+        return new EmailImportanceResult(importance, category, hasDeadline);
     }
 
     private static EmailImportance ParseImportance(JsonElement root)

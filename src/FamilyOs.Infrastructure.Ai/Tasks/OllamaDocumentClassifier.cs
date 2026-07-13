@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,14 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
         LoggerMessage.Define(LogLevel.Debug, new EventId(1, nameof(LogClassifyDone)),
             "OllamaDocumentClassifier: classification complete.");
 
+    private static readonly Action<ILogger, string, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string, string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaDocumentClassifier: parse_failed for {PromptId} — {Error}. Response start: {Snippet}");
+
+    private static readonly Action<ILogger, int, int, Exception?> LogTruncated =
+        LoggerMessage.Define<int, int>(LogLevel.Debug, new EventId(3, nameof(LogTruncated)),
+            "OllamaDocumentClassifier: document truncated ({Length} chars → head/tail window {WindowChars}).");
+
     public OllamaDocumentClassifier(IAiProviderFactory providerFactory, ILogger<OllamaDocumentClassifier> logger)
     {
         _providerFactory = providerFactory;
@@ -25,7 +34,9 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.Classify);
-        var truncated = documentText.Length > 12000 ? documentText[..12000] : documentText;
+        var truncated = AiTextWindow.HeadTail(documentText, headChars: 8000, tailChars: 4000, separator: "\n[…]\n");
+        if (truncated.Length != documentText.Length)
+            LogTruncated(_logger, documentText.Length, truncated.Length, null);
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
@@ -38,36 +49,34 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
             PromptId: PromptCatalog.Classify,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.Classify));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
+        {
+            LogParseFailed(_logger, PromptCatalog.Classify, error, AiJsonResponse.Snippet(rawContent), null);
+            throw new AiParseFailedException($"parse_failed: {error} (PromptId={PromptCatalog.Classify})");
+        }
 
-        LogClassifyDone(_logger, null);
-        return ParseResult(completion.Content);
+        using (doc)
+        {
+            LogClassifyDone(_logger, null);
+            return ParseResult(doc.RootElement);
+        }
     }
 
-    private static ClassificationResult ParseResult(string json)
+    private static ClassificationResult ParseResult(JsonElement root)
     {
-        try
+        var topics = ParseStringArray(root, "topics");
+        var tags = ParseStringArray(root, "tags");
+
+        string? facetType = null;
+        if (root.TryGetProperty("facetType", out var facetEl)
+            && facetEl.ValueKind == JsonValueKind.String)
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            var topics = ParseStringArray(root, "topics");
-            var tags = ParseStringArray(root, "tags");
-
-            string? facetType = null;
-            if (root.TryGetProperty("facetType", out var facetEl)
-                && facetEl.ValueKind == JsonValueKind.String)
-            {
-                var raw = facetEl.GetString();
-                facetType = raw is "null" or "" ? null : raw;
-            }
-
-            return new ClassificationResult(topics, tags, facetType);
+            var raw = facetEl.GetString();
+            facetType = raw is "null" or "" ? null : raw;
         }
-        catch (JsonException)
-        {
-            return new ClassificationResult([], [], null);
-        }
+
+        return new ClassificationResult(topics, tags, facetType);
     }
 
     private static string[] ParseStringArray(JsonElement root, string propertyName)
