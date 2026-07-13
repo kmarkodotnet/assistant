@@ -20,7 +20,7 @@ jobs:
       - name: Build
         run: dotnet build FamilyOs.sln --no-restore
       - name: Privacy Assertion Tests (RED GATE)
-        run: dotnet test tests/FamilyOs.Infrastructure.Ai.Tests/ --filter "FullyQualifiedName~PrivacyGuard" --no-build
+        run: dotnet test tests/FamilyOs.Infrastructure.Tests --filter "Category=PrivacyAssertion" --no-build
 
   zap-baseline:
     name: ZAP Baseline Scan

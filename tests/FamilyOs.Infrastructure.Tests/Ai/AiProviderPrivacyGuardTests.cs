@@ -10,6 +10,7 @@ using System.Text.Json;
 
 namespace FamilyOs.Infrastructure.Tests.Ai;
 
+[Trait("Category", "PrivacyAssertion")]
 public sealed class AiProviderPrivacyGuardTests
 {
     [Fact]
