@@ -1,6 +1,8 @@
 using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Ai;
+using FamilyOs.Application.Common.Options;
 using FamilyOs.Application.Search.Dtos;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Application.Search.Handlers;
 
@@ -8,13 +10,8 @@ namespace FamilyOs.Application.Search.Handlers;
 /// SearchMode.Command (api-design.md §16.1). Delegates to ToolCallPlanner; falls back to the
 /// normal Q&amp;A flow when the LLM says "none" (ai-pipeline.md §11.3 step 2).
 /// </summary>
-public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler)
+public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler, IOptions<AppOptions> appOptions)
 {
-    // No per-user TimeZoneId exists anywhere in the domain model yet (grep confirms it) — the
-    // whole product is single-locale (hu-HU) for MVP, so this is a fixed constant rather than
-    // a half-built per-user preference.
-    private const string DefaultTimeZoneId = "Europe/Budapest";
-
     public async Task<SearchResponse> SearchAsync(
         SearchRequest req, Guid? userId, Guid? familyMemberId, string? role, CancellationToken ct)
     {
@@ -27,7 +24,7 @@ public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler)
             };
         }
 
-        var ctx = new ToolExecutionContext(userId.Value, familyMemberId, role ?? "Adult", DateTime.UtcNow, DefaultTimeZoneId);
+        var ctx = new ToolExecutionContext(userId.Value, familyMemberId, role ?? "Adult", DateTime.UtcNow, appOptions.Value.TimeZone);
         var plan = await planner.PlanAsync(req.Query, ctx, ct);
 
         switch (plan.Outcome)

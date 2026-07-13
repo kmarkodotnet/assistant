@@ -4,6 +4,7 @@ using FamilyOs.Application.Ai.Tools;
 using FamilyOs.Application.Auth.Options;
 using FamilyOs.Application.Common.Ai;
 using FamilyOs.Application.Common.Behaviors;
+using FamilyOs.Application.Common.Options;
 using FamilyOs.Application.Search.Handlers;
 using FluentValidation;
 using Mapster;
@@ -22,6 +23,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.Configure<AuthOptions>(configuration.GetSection("Auth"));
+        services.Configure<AppOptions>(configuration.GetSection("App"));
         services.AddSingleton(BuildToolCallTokenOptions(configuration));
         var assembly = Assembly.GetExecutingAssembly();
 

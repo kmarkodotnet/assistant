@@ -3,8 +3,10 @@ using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Abstractions.Common;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Application.Common.Errors;
+using FamilyOs.Application.Common.Options;
 using FamilyOs.Domain.Enums;
 using MediatR;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Application.ToolCalls;
 
@@ -14,7 +16,8 @@ public sealed class ConfirmToolCallCommandHandler(
     IToolCallReplayGuard replayGuard,
     IToolRegistry registry,
     ICurrentUserAccessor currentUser,
-    IAuditLogger auditLogger)
+    IAuditLogger auditLogger,
+    IOptions<AppOptions> appOptions)
     : IRequestHandler<ConfirmToolCallCommand, ConfirmToolCallResultDto>
 {
     private static readonly JsonSerializerOptions AuditJsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -23,6 +26,12 @@ public sealed class ConfirmToolCallCommandHandler(
     {
         if (currentUser.UserAccountId is not { } userAccountId)
             throw new UnauthorizedException("Bejelentkezés szükséges.");
+
+        // A missing role claim means an invalid/incomplete session, not "an average adult" —
+        // silently defaulting here would let a malformed session execute tool calls under the
+        // wrong (more permissive) authorization assumption.
+        if (currentUser.Role is not { } role)
+            throw new UnauthorizedException("A munkamenet érvénytelen (hiányzó szerepkör). Kérjük, jelentkezzen be újra.");
 
         var validation = tokenService.Validate(request.ProposalToken, userAccountId);
         if (!validation.Ok || validation.Envelope is not { } envelope)
@@ -44,7 +53,7 @@ public sealed class ConfirmToolCallCommandHandler(
             throw new UnauthorizedException("Ismeretlen tool a javaslatban.");
 
         var ctx = new ToolExecutionContext(
-            userAccountId, currentUser.FamilyMemberId, currentUser.Role ?? "Adult", DateTime.UtcNow, "Europe/Budapest");
+            userAccountId, currentUser.FamilyMemberId, role, DateTime.UtcNow, appOptions.Value.TimeZone);
 
         ToolResult result;
         try
