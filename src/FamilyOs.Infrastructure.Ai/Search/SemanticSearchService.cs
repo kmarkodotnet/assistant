@@ -107,9 +107,13 @@ public sealed class SemanticSearchService : ISemanticSearchService
                 sql,
                 new Npgsql.NpgsqlParameter("@vector", vector),
                 new Npgsql.NpgsqlParameter("@model", modelName),
-                new Npgsql.NpgsqlParameter("@userId", (object?)userId?.ToString() ?? DBNull.Value),
-                new Npgsql.NpgsqlParameter("@role", (object?)role ?? DBNull.Value),
-                new Npgsql.NpgsqlParameter("@familyMemberId", (object?)familyMemberId?.ToString() ?? DBNull.Value),
+                // Explicit NpgsqlDbType: a plain DBNull.Value (no other non-null use in the same
+                // call to infer a type from) makes Npgsql fail with "could not determine data
+                // type of parameter" — surfaced by the eval harness (F2) calling with userId/role/
+                // familyMemberId all null (unrestricted, internal tooling use).
+                new Npgsql.NpgsqlParameter("@userId", NpgsqlTypes.NpgsqlDbType.Uuid) { Value = (object?)userId ?? DBNull.Value },
+                new Npgsql.NpgsqlParameter("@role", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)role ?? DBNull.Value },
+                new Npgsql.NpgsqlParameter("@familyMemberId", NpgsqlTypes.NpgsqlDbType.Uuid) { Value = (object?)familyMemberId ?? DBNull.Value },
                 new Npgsql.NpgsqlParameter("@minSimilarity", minSimilarity),
                 new Npgsql.NpgsqlParameter("@limit", limit))
             .ToListAsync(ct);

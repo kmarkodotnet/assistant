@@ -1,4 +1,4 @@
-.PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan \
+.PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
 	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down
 
 up:
@@ -66,6 +66,15 @@ ci:
 	dotnet build FamilyOs.sln --no-incremental
 	dotnet test FamilyOs.sln
 	cd frontend && npm run build:prod
+
+# AI-minőség eval-harness (F2, 06-ai-minoseg-vegrehajtasi-terv) — NEM része a make test/ci-nek
+# (Category=Eval trait), mert valós, helyi Ollama-t igényel. OLLAMA_BASE_URL és EVAL_MODEL
+# felülírható env-ből; a seed a reprodukálhatóság kedvéért fixen 42 (F1 kontraktja).
+eval:
+	OLLAMA_BASE_URL=$${OLLAMA_BASE_URL:-http://localhost:11434} \
+	EVAL_MODEL=$${EVAL_MODEL:-qwen3-coder:30b} \
+	EVAL_GIT_SHA=$$(git rev-parse --short HEAD) \
+	dotnet test tests/FamilyOs.Eval --filter "Category=Eval"
 
 # ZAP scan (needs running stack)
 zap-scan:

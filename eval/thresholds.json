@@ -1,0 +1,39 @@
+{
+  "_comment": "Küszöbök a baseline-ból számítva (06-ai-minoseg-vegrehajtasi-terv F2). REFERENCIA, nem CI-kapu — a runner (tests/FamilyOs.Eval) sosem bukik ezek alapján; a bukó-küszöb bevezetése emberi jóváhagyást igényel (ADR-0014).",
+  "baselineFile": "baseline-2026-07-13-f7c7913-qwen3-coder-30b.json",
+  "thresholds": {
+    "extractDeadlines": {
+      "rule": "baseline - 5pp",
+      "f1": 0.0476,
+      "note": "A baseline F1 (0.098) gyanúsan alacsony — a cím-egyezés Jaccard token-overlap ≥0.8 szigorú a golden-set rövid, kézzel írt címeihez képest (pl. 'Fizetesi hatarido' vs. a modell valós kimenete), nem feltétlenül a kinyerés valós minőségét tükrözi. Lásd eval/results baseline megjegyzés."
+    },
+    "classify": {
+      "rule": "baseline - 5pp",
+      "accuracy": 0.70,
+      "note": "Konfúziós mátrix: a Financial dokumentumok (számla+biztosítás) 4/8-at Warranty/Medical-nak minősített — valós, tanulságos hiba, nem mérési műtermék."
+    },
+    "classifyEmail": {
+      "rule": "highRecall >= baseline",
+      "highRecall": 1.0,
+      "accuracySecondary_baselineMinus5pp": 0.8167
+    },
+    "summarize": {
+      "rule": "baseline - 5pp",
+      "keywordCoverage": 0.7333
+    },
+    "qa": {
+      "rule": "baseline - 5pp",
+      "groundedness": 0.95,
+      "factCoverage": 0.7167
+    },
+    "intentClassifier": {
+      "rule": "baseline - 2pp",
+      "accuracy": 0.98
+    },
+    "retrieval": {
+      "rule": ">= baseline",
+      "recallAt10": 1.0,
+      "note": "20 dokumentumos korpusz, top-10 — ne várjunk ilyen tökéletes recallt nagyobb, valós korpuszon; ez a szám a jelenlegi eval-készlet méretének is műterméke."
+    }
+  }
+}

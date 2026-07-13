@@ -1,0 +1,15 @@
+{"id": "q-01", "question": "Mikor kell fizetni az aramszamlat?", "sourceDocId": "szamla-01", "expectedFacts": ["augusztus", "5"]}
+{"id": "q-02", "question": "Mennyi a gazszamla fizetendo osszege?", "sourceDocId": "szamla-02", "expectedFacts": ["32700", "32 700"]}
+{"id": "q-03", "question": "Mi a vizdij fizetesi hatarideje?", "sourceDocId": "szamla-03", "expectedFacts": ["augusztus", "20"]}
+{"id": "q-04", "question": "Mennyi az internet es telefon havidij?", "sourceDocId": "szamla-04", "expectedFacts": ["9990", "9 990"]}
+{"id": "q-05", "question": "Mikor esedekes a lakasbiztositas dija?", "sourceDocId": "biztositas-01", "expectedFacts": ["augusztus", "1"]}
+{"id": "q-06", "question": "Mi tortenik ha elmarad a casco felulvizsgalat?", "sourceDocId": "biztositas-02", "expectedFacts": ["kartéritesi", "szunetel"]}
+{"id": "q-07", "question": "Mennyi az egeszsegbiztositasi csomag havi dija?", "sourceDocId": "biztositas-03", "expectedFacts": ["12300", "12 300"]}
+{"id": "q-08", "question": "Mikor van Kovacs Anna kontroll vizsgalata?", "sourceDocId": "orvosi-01", "expectedFacts": ["augusztus", "3"]}
+{"id": "q-09", "question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?", "sourceDocId": "orvosi-02", "expectedFacts": ["augusztus", "18"]}
+{"id": "q-10", "question": "Mennyi a mosogep garanciajanak idotartama?", "sourceDocId": "garancia-01", "expectedFacts": ["24", "honap"]}
+{"id": "q-11", "question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?", "sourceDocId": "garancia-02", "expectedFacts": ["szeptember", "12"]}
+{"id": "q-12", "question": "Mikor kezdodik a 2026/2027-es tanev?", "sourceDocId": "iskola-01", "expectedFacts": ["szeptember"]}
+{"id": "q-13", "question": "Mikor van az elso szuloi ertekezlet?", "sourceDocId": "iskola-02", "expectedFacts": ["szeptember", "8"]}
+{"id": "q-14", "question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?", "sourceDocId": "iskola-03", "expectedFacts": ["orvosi igazolas"]}
+{"id": "q-15", "question": "Hol kell leadni a napkozis jelentkezesi lapot?", "sourceDocId": "iskola-04", "expectedFacts": ["iskolatitkarsag"]}
