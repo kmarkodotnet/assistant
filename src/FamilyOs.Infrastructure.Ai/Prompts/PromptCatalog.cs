@@ -2,7 +2,7 @@ namespace FamilyOs.Infrastructure.Ai.Prompts;
 
 public static class PromptCatalog
 {
-    public const string SysPrefix = "sysprefix.v1.txt";
+    public const string SysPrefix = "sysprefix.v2.txt";
     public const string Summarize = "summarize.v1.txt";
     public const string Classify = "classify.v1.txt";
     public const string ClassifyEmail = "classify-email.v1.txt";
