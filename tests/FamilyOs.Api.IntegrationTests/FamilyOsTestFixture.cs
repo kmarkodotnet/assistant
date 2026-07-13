@@ -102,6 +102,22 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
         });
     }
 
+    /// <summary>
+    /// A client that never auto-manages cookies (WebApplicationFactoryClientOptions.HandleCookies
+    /// = false) — lets a test capture a session cookie value and keep sending it manually even
+    /// after a later response (e.g. logout) tells a normal client to drop it, so the test can
+    /// tell "the server rejects this jti now" apart from "the client stopped sending a cookie".
+    /// </summary>
+    public HttpClient CreateClientWithoutCookieHandling()
+    {
+        return _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+    }
+
     public async Task DisposeAsync()
     {
         await _factory.DisposeAsync();

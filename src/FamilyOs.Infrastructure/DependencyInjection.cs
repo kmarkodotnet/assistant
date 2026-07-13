@@ -104,6 +104,8 @@ public static class DependencyInjection
 
         services.AddSingleton<IAllowlistService, AllowlistService>();
         services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddMemoryCache();
+        services.AddSingleton<IRevokedSessionCache, RevokedSessionCache>();
 
         // Data Protection — persistent key ring shared by the api and workers containers
         // (docker-compose dp_keys volume) so encrypted Source.ConfigJson blobs (e.g. the
