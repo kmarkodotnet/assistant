@@ -69,19 +69,30 @@ Minden hibás válasz `application/problem+json`:
 - **Cookie alapú**, HttpOnly + Secure + SameSite=Lax (`__Host-family-os-session`).
 - Frontend a `GET /api/v1/auth/me`-re hivatkozik az inicializációkor.
 - 401-et a frontend `authInterceptor`-ja kezeli (`/login` redirect).
-- LAN-only architektúra → CORS allowlist a háztartási hálózatra
-  (lásd `security-privacy.md`).
+- **Same-origin architektúra miatt CORS-konfiguráció szándékosan nincs** —
+  a `web` konténer (nginx) reverse-proxyként szolgálja ki a frontendet ÉS
+  az API-t ugyanazon originről (nincs `AddCors`/`UseCors` a kódban). Ha
+  valaha külön originre kerül a frontend (pl. natív app, külön domain),
+  explicit CORS-allowlist bevezetése kötelező lesz.
 
 ### 1.5 Fejlécek
 
 | Header | Irány | Cél |
 |---|---|---|
 | `Idempotency-Key` | request | hosszú futású / kritikus POST-okra dedup-érvény |
-| `If-Match` | request | optimistic concurrency (`RowVersion` hex) |
-| `ETag` | response | rowversion + last update hash |
 | `traceparent` | request/response | W3C TraceContext |
 | `X-Request-Id` | response | backend trace ID (= ProblemDetails `traceId`) |
-| `X-Total-Count` | response | listázás teljes találatszám (estimate) |
+
+**Optimista konkurencia — NEM header-alapú.** A tényleges implementáció a
+`rowVersion` mezőt a PATCH request **body**-jában várja (pl.
+`PatchDocumentRequest.RowVersion`, `PatchFamilyMemberRequest.RowVersion`),
+nem `If-Match` header-ben; a válasz sem küld `ETag`-et. Az `If-Match`/`ETag`
+header-es forma **nem tervezett** — ha valaha bevezetésre kerül, ez a
+szakasz frissítendő.
+
+**Listázás teljes találatszáma — NEM header.** Nincs `X-Total-Count`
+response header; a teljes találatszám a body `totalCount` mezőjében utazik
+(lásd 1.6 Pagination).
 
 ### 1.6 Pagination
 
@@ -156,7 +167,8 @@ admin-only, és ekkor a DTO `deletedUtc` mezőt is tartalmaz.
 ### 2.4 RowVersion
 
 Minden szerkeszthető rekord DTO-ja tartalmaz `rowVersion: string` (base64).
-PATCH-nél kötelezően `If-Match` header-ben vagy body-ban.
+PATCH-nél kötelezően a request **body** `rowVersion` mezőjében (lásd 1.5 —
+nincs header-alapú `If-Match` forma).
 
 ### 2.5 Origin és Approval mezők
 
@@ -225,7 +237,7 @@ GIS flow; login-redirect-URI nincs).
 - **Policy:** `RequireAdmin`.
 
 ### 5.4 `PATCH /api/v1/family-members/{id}`
-- `If-Match` header kötelező.
+- Body `rowVersion` mező kötelező (lásd 2.4/1.5 — nem header).
 - 200 / 409 (conflict).
 - **Policy:** `RequireAdmin`.
 
@@ -237,22 +249,22 @@ GIS flow; login-redirect-URI nincs).
 
 ## 6. User Accounts (admin)
 
-### 6.1 `GET /api/v1/user-accounts`
+### 6.1 `GET /api/v1/users`
 - Lista. `?role=Admin` szűrés.
 - **Policy:** `RequireAdmin`.
 
-### 6.2 `POST /api/v1/user-accounts/invite`
+### 6.2 `POST /api/v1/users/invite`
 - Body: `{ "email": "...", "familyMemberId": "...", "role": "Adult" }`.
 - A `email` allowlist-be kerül; az érintett személy a következő Google
   login-jakor automatikusan a megfelelő szerepet kapja.
 - 201 + `InviteDto`. **Policy:** `RequireAdmin`.
 
-### 6.3 `PATCH /api/v1/user-accounts/{id}`
+### 6.3 `PATCH /api/v1/users/{id}`
 - Csak `role` és `isActive` módosítható; minden más a UserAccount tulaja
   szerkesztheti a `/me`-n.
 - **Policy:** `RequireAdmin`.
 
-### 6.4 `DELETE /api/v1/user-accounts/{id}`
+### 6.4 `DELETE /api/v1/users/{id}`
 - Soft delete + revoked session list.
 - **Policy:** `RequireAdmin`.
 
@@ -283,11 +295,15 @@ GIS flow; login-redirect-URI nincs).
   `?sourceType=`, `?processingStatus=`.
 - **Policy:** `RequireAuthenticated`. **Row-level:** szigorú szűrés.
 
-### 7.3 `POST /api/v1/documents/search`
-- Body: `DocumentSearchRequest { query?, filters, sort, page, pageSize }`.
-- 200 + `DocumentSearchResponse { items, totalCount, facets }`.
-- A `query` `mode=text` (FTS) vagy `mode=hybrid` (search-strategy.md 3).
-- **Policy:** `RequireAuthenticated`.
+### 7.3 Keresés dokumentumok között
+
+Nincs dokumentum-specifikus per-modul keresési végpont — a keresés
+kizárólag a globális `POST /api/v1/search` végponton történik (lásd 16.
+szakasz és `search-strategy.md` 2–3), `entityTypes: ["documents"]`
+szűréssel. A korábbi per-modul leírás (`DocumentSearchRequest`/
+`DocumentSearchResponse`) sosem létezett a kódban; ez a szakaszszám
+szándékosan megmarad üres jelölésként, hogy a 7.4–7.12 hivatkozások ne
+csússzanak el.
 
 ### 7.4 `GET /api/v1/documents/{id}`
 - 200 + `DocumentDto` (inkluzív: summary, tags, topics, facet, suggestions).
@@ -310,8 +326,8 @@ GIS flow; login-redirect-URI nincs).
 - **Policy:** `RequireAdult` + row-level.
 
 ### 7.8 `PATCH /api/v1/documents/{id}`
-- `If-Match`. Módosítható: `title`, `documentDate`, `relatedFamilyMemberId`,
-  `isPrivate`.
+- Body `rowVersion` mező (lásd 1.5 — nem header). Módosítható: `title`,
+  `documentDate`, `relatedFamilyMemberId`, `isPrivate`.
 - **Policy:** `RequireAdult` + row-level.
 
 ### 7.9 `DELETE /api/v1/documents/{id}`
@@ -324,13 +340,17 @@ GIS flow; login-redirect-URI nincs).
 `PATCH /api/v1/documents/{id}/medical-record`
 `PATCH /api/v1/documents/{id}/financial-record`
 
+- **501 — v2-re halasztva.** Mindhárom végpont ma szándékos 501 stub
+  (`DocumentsModule.cs`); a facet-adat kinyerése/tárolása még nem MVP-kész.
+  Az alábbi body/policy leírás a **tervezett** (v2) viselkedést rögzíti.
 - Body: a megfelelő `*Dto`. Idempotens upsert.
 - **Policy:** `RequireAdult` + row-level (Medical: `MedicalRecord` szabályok).
 
 ### 7.11 Tag / Topic kapcsolás
 
 `POST /api/v1/documents/{id}/tags` Body: `{ tagId }` (egyetlen tag) — 200.
-`DELETE /api/v1/documents/{id}/tags/{tagId}`
+`DELETE /api/v1/documents/{id}/tags/{tagId}` — **501 — v2-re halasztva**
+(szándékos stub; a leírt viselkedés a tervezett v2-állapot).
 `POST /api/v1/documents/{id}/topics` Body: `{ topicId }`
 `DELETE /api/v1/documents/{id}/topics/{topicId}`
 
@@ -360,8 +380,11 @@ GIS flow; login-redirect-URI nincs).
 - `POST` body: `CreateNoteDto { title, body, relatedFamilyMemberId?, isPrivate?, tagIds?, topicIds? }`.
 - A `POST` és `PATCH` után az embedding job aszinkron újrafut.
 
-### 8.2 `POST /api/v1/notes/search`
-- Body / response analóg a `/documents/search`-csel.
+### 8.2 Keresés jegyzetek között
+
+Ugyanaz vonatkozik rá, mint a 7.3-ra: nincs jegyzet-specifikus per-modul
+keresési végpont, csak a globális `POST /api/v1/search` `entityTypes:
+["notes"]` szűréssel (16. szakasz, `search-strategy.md`).
 
 ---
 
@@ -375,7 +398,9 @@ GIS flow; login-redirect-URI nincs).
 - 201 / 409 (név ütközés).
 
 ### 9.3 `PATCH /api/v1/tags/{id}`
-- `If-Match`. Módosítható: `name`, `color`.
+- Nincs `rowVersion`/optimista konkurencia-ellenőrzés (`PatchTagRequest` a
+  kódban csak `name`+`color`-t tartalmaz) — last-write-wins. Módosítható:
+  `name`, `color`.
 
 ### 9.4 `DELETE /api/v1/tags/{id}`
 - Soft delete; ha `usageCount > 0`, csak `?force=true`.
@@ -716,8 +741,16 @@ mert a javaslat állapotmentes (a tokenben van).
   > Megjegyzés: a `security-privacy.md` 8.2 leírja a `HybridAllowed` /
   > `AnyProvider` szándékot — az MVP-ben ezeket az API blokkolja.
 
-### 21.3 `GET /api/v1/settings/preferences`
-- A current user prefereciái (rövidítés a 6.5-höz).
+### 21.3 Felhasználói preferenciák és integrációk — nincs külön settings-végpont
+
+Nincs `GET /api/v1/settings/preferences` végpont a kódban. A current user
+preferenciái a 6.5 szakasz `PATCH /api/v1/auth/me/preferences` végpontján
+(és a `GET /api/v1/auth/me` válaszában) érhetők el, nem itt.
+
+Az „Integrations" beállítás-oldal (Gmail-kapcsolat) a FE-n a
+`/settings/integrations` útvonal alatt fut, de a backend-végpontok a 17.
+szakasz (`Sources`) alatt vannak (`/api/v1/sources/...`) — nincs külön
+`settings/integrations` backend-útvonal.
 
 ---
 

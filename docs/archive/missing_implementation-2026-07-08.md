@@ -1,3 +1,9 @@
+> **ARCHIVÁLT — 2026-07-12-én a tartalom elavult volt; az aktuális
+> állapotot a kód és a `docs/fable_review/` tükrözi.** A dokumentum
+> a search/tasks/deadlines/settings-system oldalakat „stub"-nak jelölte,
+> pedig ezek időközben elkészültek (280–310 soros komponensek, teszttel).
+> Csak archív referenciaként őrizzük meg.
+
 # Hiányzó implementációk — Family OS
 
 **Keletkezett:** 2026-07-08  
