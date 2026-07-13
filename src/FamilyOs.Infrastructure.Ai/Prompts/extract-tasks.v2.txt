@@ -1,0 +1,12 @@
+Azonosítsd az összes teendőt és cselekvési elemet a dokumentumban. Családtagok: {{familyMembers}}.
+Ha egy teendő hozzárendelhető valamelyik családtaghoz, jelöld az assignedToHint mezőben.
+
+Példa (Családtagok: Anya, Apa):
+Dokumentum: "Könyvtári értesítő: a kölcsönzött könyveket 2026. március 5-ig vissza kell vinni, különben késedelmi díj jár."
+Válasz: {"tasks": [{"title": "Könyvtári könyvek visszavitele", "assignedToHint": null, "dueDate": "2026-03-05", "description": "Kölcsönzött könyvek visszavitele a késedelmi díj elkerülése végett."}]}
+
+Dokumentum:
+{{document}}
+
+Válasz kizárólag érvényes JSON formátumban:
+{"tasks": [{"title": "...", "assignedToHint": "...", "dueDate": "YYYY-MM-DD|null", "description": "..."}]}
