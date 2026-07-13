@@ -751,6 +751,13 @@ mert a javaslat állapotmentes (a tokenben van).
   megjelenni; addig nem konfigurálható).
   > Megjegyzés: a `security-privacy.md` 8.2 leírja a `HybridAllowed` /
   > `AnyProvider` szándékot — az MVP-ben ezeket az API blokkolja.
+- **MVP: a hívás jelenleg NEM perzisztál semmit** (`Smtp`/
+  `AuditRetentionDays` env-változóból/`appsettings.json`-ból él). Válasz
+  200 + `{ "applied": false, "note": "restart szükséges — a beállítás
+  env-változóból él" }` — a régi „204 No Content, mintha sikerült volna"
+  válasz megtévesztő volt (code-review-teendok C-A10). A tényleges
+  DB-alapú perzisztencia a 09-es telepítő-terv D3 first-run wizardjával
+  érkezik majd; onnantól `applied: true`.
 
 ### 21.3 Felhasználói preferenciák és integrációk — nincs külön settings-végpont
 

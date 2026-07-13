@@ -13,6 +13,11 @@ interface SystemSettings {
   smtp: { host: string | null; port: number | null; from: string | null } | null;
 }
 
+interface PatchSystemSettingsResult {
+  applied: boolean;
+  note: string;
+}
+
 @Component({
   selector: 'app-settings-system',
   standalone: true,
@@ -145,7 +150,7 @@ export class SettingsSystemPage implements OnInit {
   async save(): Promise<void> {
     this.saving.set(true);
     try {
-      await firstValueFrom(this.http.patch<void>('/api/v1/settings/system', {
+      const result = await firstValueFrom(this.http.patch<PatchSystemSettingsResult>('/api/v1/settings/system', {
         auditRetentionDays: this.auditRetentionDays() ?? null,
         smtp: {
           host: this.smtpHost() || null,
@@ -153,7 +158,13 @@ export class SettingsSystemPage implements OnInit {
           from: this.smtpFrom() || null,
         },
       }));
-      this.notify.success('Rendszerbeállítások mentve.');
+      if (result.applied) {
+        this.notify.success('Rendszerbeállítások mentve.');
+      } else {
+        // MVP: the backend doesn't persist these yet (env-var-driven config) - say so
+        // instead of implying the change is already live.
+        this.notify.info(`A módosítás újraindítás után érvényesül; a beállítások env-változókból töltődnek. (${result.note})`);
+      }
     } catch {
       this.notify.error('Nem sikerült menteni a beállításokat.');
     } finally {
