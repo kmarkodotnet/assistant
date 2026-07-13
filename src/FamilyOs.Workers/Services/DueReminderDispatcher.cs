@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Workers.Services;
 
@@ -18,6 +19,7 @@ public sealed class DueReminderDispatcher : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<DueReminderDispatcher> _logger;
+    private readonly int _catchUpMaxAgeDays;
 
     private static readonly Action<ILogger, Exception?> LogStarted =
         LoggerMessage.Define(LogLevel.Information, new EventId(1, nameof(LogStarted)), "DueReminderDispatcher started.");
@@ -40,10 +42,14 @@ public sealed class DueReminderDispatcher : BackgroundService
         LoggerMessage.Define(LogLevel.Error, new EventId(6, nameof(LogDispatchError)),
             "Error during reminder dispatch.");
 
-    public DueReminderDispatcher(IServiceScopeFactory scopeFactory, ILogger<DueReminderDispatcher> logger)
+    public DueReminderDispatcher(
+        IServiceScopeFactory scopeFactory,
+        ILogger<DueReminderDispatcher> logger,
+        IOptions<ReminderOptions> options)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _catchUpMaxAgeDays = options.Value.CatchUpMaxAgeDays;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -181,7 +187,7 @@ public sealed class DueReminderDispatcher : BackgroundService
         var notificationService = scope.ServiceProvider.GetRequiredService<INotificationService>();
 
         var now = DateTime.UtcNow;
-        var cutoff = now.AddDays(-14);
+        var cutoff = now.AddDays(-_catchUpMaxAgeDays);
 
         var missedReminders = await db.Reminders
             .Where(r => r.Status == ReminderStatus.Scheduled
