@@ -40,9 +40,26 @@ jobs:
         run: dotnet build FamilyOs.sln --no-restore --configuration Release
 
       - name: Test (unit)
-        run: dotnet test FamilyOs.sln --no-build --configuration Release --filter "Category!=Integration&Category!=E2E"
+        run: >
+          dotnet test FamilyOs.sln --no-build --configuration Release
+          --filter "Category!=Integration&Category!=E2E"
+          --collect:"XPlat Code Coverage"
+          --results-directory ./coverage
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=family_os_test;Username=family_test;Password=test_password"
+
+      # Warning-first (03-doksik-vs-tesztek TD3): measurement + visibility only, no threshold
+      # enforcement. coding-standards.md §8.1's Domain>=85%/Application>=75%/Infrastructure>=50%
+      # targets stay aspirational until the numbers are stable enough to gate on.
+      - name: Code coverage report
+        continue-on-error: false
+        run: |
+          dotnet tool install -g dotnet-reportgenerator-globaltool
+          reportgenerator \
+            "-reports:coverage/**/coverage.cobertura.xml" \
+            "-targetdir:coverage-report" \
+            "-reporttypes:MarkdownSummaryGithub"
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check vulnerable packages
         run: dotnet list package --vulnerable --include-transitive 2>&1 | grep -E "^(Project|   > )" || true
