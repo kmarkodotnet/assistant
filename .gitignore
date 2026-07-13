@@ -25,6 +25,11 @@ test-results
 # Full-stack integration tests — auth storage states contain sensitive cookies
 full_tests/.auth/
 
+# Coverage (ci/coverage-report, TD3) — collected/generated locally or in CI, never committed
+coverage/
+coverage-report/
+*.cobertura.xml
+
 # Build results
 
 [Dd]ebug/

@@ -341,6 +341,16 @@ _logger.LogInformation(
 (line coverage). Az API integrációs tesztek elsősorban kontraktus-megfelelést
 mérnek, nem coverage-t.
 
+**Státusz (03-doksik-vs-tesztek TD3):** a CI `backend` jobja `dotnet test
+--collect:"XPlat Code Coverage"` + `reportgenerator`-ral **méri és kiírja**
+a rétegenkénti (Domain/Application/Infrastructure/…) line/branch coverage-ot
+a job summary-ba minden futásnál — **de küszöb-enforcement (bukó kapu) még
+nincs**. A fenti célszámok egyelőre irányadók, nem CI-ban ellenőrzött
+követelmények; a küszöb bevezetése (ha egyáltalán szükséges) külön döntés,
+amint a mért számok stabilak. Jelenlegi valós állapot (helyi mérés,
+2026-07-13): Domain ~34%, teljes backend ~18% — messze a célszámok alatt,
+tudatosan nem blokkoló ok.
+
 ### 8.2 Unit teszt konvenciók
 
 - File-név: `<TypeUnderTest>Tests.cs`.
