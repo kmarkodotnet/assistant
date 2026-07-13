@@ -50,14 +50,19 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   const adminFile = path.join(AUTH_DIR, 'admin.json');
   const adultFile = path.join(AUTH_DIR, 'adult.json');
 
+  // test-login can no longer be asked for role=Admin directly (ADR-0018) — the server
+  // only grants Admin if this email matches the configured Auth:BootstrapAdmin. Make sure
+  // BOOTSTRAP_ADMIN_EMAIL=e2e-admin@test.local is set wherever this stack runs.
   await loginAndSave(
     config,
     'e2e-admin@test.local',
-    'Admin',
+    'Adult',
     'E2E Admin',
     adminFile
   );
 
+  // test-login now enforces the same allowlist as the real Google login (ADR-0018) — both
+  // e2e emails must be present in ALLOWED_EMAILS wherever this stack runs.
   await loginAndSave(
     config,
     'e2e-adult@test.local',

@@ -62,6 +62,21 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
         });
     }
 
+    /// <summary>
+    /// Creates an independent client against the same running Postgres container, with the
+    /// hosting environment overridden — used to exercise environment-gated behavior (e.g. the
+    /// test-login endpoint's Production-only 404) without spinning up a second container.
+    /// </summary>
+    public HttpClient CreateClientWithEnvironment(string environment)
+    {
+        var factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+        });
+    }
+
     public async Task DisposeAsync()
     {
         await _factory.DisposeAsync();

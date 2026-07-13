@@ -1,7 +1,9 @@
+using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Abstractions.Persistence;
 using FamilyOs.Application.Auth.Commands;
 using FamilyOs.Application.Auth.Dtos;
 using FamilyOs.Application.Auth.Queries;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Application.Users.Commands;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
@@ -69,18 +71,18 @@ public static class AuthModule
             return Results.NoContent();
         }).RequireAuthorization("RequireAuthenticated");
 
-        // DEV-ONLY: test-login endpoint for E2E tests.
-        // Disabled unless ASPNETCORE_ENVIRONMENT != Production OR Auth:AllowTestLogin == "true".
+        // DEV-ONLY: test-login endpoint for E2E tests. See ADR-0018.
+        // Unconditionally 404 in Production — no config can re-enable it there.
         group.MapPost("/test-login", async (
             TestLoginRequest req,
             IWebHostEnvironment env,
             IConfiguration configuration,
+            IAllowlistService allowlistService,
             IFamilyOsDbContext db,
             HttpContext ctx,
             CancellationToken ct) =>
         {
-            var allowed = !env.IsProduction() || configuration["Auth:AllowTestLogin"] == "true";
-            if (!allowed)
+            if (env.IsProduction())
                 return Results.NotFound();
 
             if (string.IsNullOrWhiteSpace(req.Email))
@@ -88,7 +90,21 @@ public static class AuthModule
 
             var email = req.Email.ToLowerInvariant().Trim();
 
-            // Parse role, default to Child
+            // Same allowlist gate as the real Google login — test-login must not be an
+            // unrestricted account-creation backdoor in shared (non-Production) environments.
+            if (!allowlistService.IsEmailAllowed(email))
+                throw new ForbiddenException("A megadott e-mail cím nincs az engedélyezési listán.");
+
+            // The caller can never request Admin directly; only the configured bootstrap
+            // admin email may receive it (mirrors LoginGoogleCommandHandler's bootstrap check).
+            if (string.Equals(req.Role, nameof(UserRole.Admin), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ValidationException(new Dictionary<string, string[]>
+                {
+                    ["role"] = ["Admin role nem kérhető a test-login végponton."],
+                });
+            }
+
             var role = Enum.TryParse<UserRole>(req.Role, ignoreCase: true, out var parsedRole)
                 ? parsedRole
                 : UserRole.Child;
@@ -111,6 +127,11 @@ public static class AuthModule
             }
             else
             {
+                var bootstrapAdmin = configuration["Auth:BootstrapAdmin"];
+                var isBootstrap = !string.IsNullOrWhiteSpace(bootstrapAdmin)
+                    && string.Equals(bootstrapAdmin.Trim(), email, StringComparison.OrdinalIgnoreCase);
+                var effectiveRole = isBootstrap ? UserRole.Admin : role;
+
                 var familyMember = FamilyMember.Create(
                     displayName: displayName,
                     relation: Relation.Self);
@@ -122,7 +143,7 @@ public static class AuthModule
                     googleSubject: $"test|{email}",
                     email: email,
                     displayName: displayName,
-                    role: role);
+                    role: effectiveRole);
 
                 account.RecordLogin();
                 db.UserAccounts.Add(account);
