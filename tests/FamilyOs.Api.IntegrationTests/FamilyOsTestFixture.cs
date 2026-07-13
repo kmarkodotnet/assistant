@@ -40,6 +40,7 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
             .WithWebHostBuilder(builder =>
             {
                 builder.UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString());
+                builder.UseSetting("ConnectionStrings:MigrationConnection", _postgres.GetConnectionString());
                 builder.UseSetting("Auth:GoogleClientId", "test-client-id");
                 builder.UseSetting("Auth:BootstrapAdmin", "admin@test.com");
                 builder.UseSetting("Auth:AllowedEmails:0", "admin@test.com");
@@ -54,6 +55,10 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
         Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
+            // The auth cookie is CookieSecurePolicy.Always ("__Host-" prefix); the client must
+            // use an https base address or CookieContainer silently drops it on every request
+            // after login, since TestServer never marks a plain http request as IsHttps.
+            BaseAddress = new Uri("https://localhost"),
         });
     }
 
