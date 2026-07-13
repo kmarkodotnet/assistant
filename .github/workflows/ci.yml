@@ -61,23 +61,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        # --legacy-peer-deps: plain `npm ci` fails with ERESOLVE (a real peer-dependency
+        # conflict between @angular/animations and @angular/common in the committed
+        # package-lock.json, pre-existing and unrelated to this fix — pnpm's resolver
+        # tolerates it, npm's strict one doesn't). Verified locally; not a G3-scope fix.
+        run: npm ci --legacy-peer-deps
 
       - name: Lint
-        run: pnpm lint
+        run: npm run lint
 
       - name: Test
-        run: pnpm test -- --watch=false --browsers=ChromeHeadless
+        run: npm test
 
       - name: Build
-        run: pnpm build --configuration production
+        run: npm run build:prod
 
       - name: Audit
-        run: pnpm audit --audit-level=high || true
+        run: npm audit --audit-level=high || true
