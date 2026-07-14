@@ -19,7 +19,21 @@ public sealed class OllamaEmbedder : IEmbedder
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public string ModelName => "nomic-embed-text:v1.5";
+    /// <summary>Literal model name sent to the Ollama API — never the versioned <see cref="ModelName"/>.</summary>
+    private const string PhysicalModelName = "nomic-embed-text:v1.5";
+
+    /// <summary>Bumped whenever the task-prefix scheme changes, so old and new vectors never
+    /// compare against each other (06-ai-minoseg-vegrehajtasi-terv F5).</summary>
+    private const string PrefixSchemeVersion = "p1";
+
+    /// <summary>Model-dependent prefix map: a future model swap (F6/ADR-0015) may use different
+    /// prefixes, or none, without touching the embedding call sites.</summary>
+    private static readonly Dictionary<string, (string Document, string Query)> TaskPrefixesByModel = new()
+    {
+        [PhysicalModelName] = ("search_document: ", "search_query: "),
+    };
+
+    public string ModelName => $"{PhysicalModelName}#{PrefixSchemeVersion}";
     public int Dimensions => 768;
 
     public OllamaEmbedder(HttpClient http, IOptions<OllamaOptions> options)
@@ -30,18 +44,28 @@ public sealed class OllamaEmbedder : IEmbedder
         _http.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
     }
 
-    public async Task<float[]> EmbedAsync(string text, CancellationToken ct = default)
+    public async Task<float[]> EmbedAsync(string text, EmbeddingPurpose purpose, CancellationToken ct = default)
     {
-        var request = new OllamaEmbeddingRequest
+        var embeddings = await EmbedBatchAsync([text], purpose, ct);
+        return embeddings[0];
+    }
+
+    public async Task<float[][]> EmbedBatchAsync(IEnumerable<string> texts, EmbeddingPurpose purpose, CancellationToken ct = default)
+    {
+        var prefixed = texts.Select(t => ApplyPrefix(t, purpose)).ToArray();
+        if (prefixed.Length == 0)
+            return [];
+
+        var request = new OllamaEmbedRequest
         {
-            Model = ModelName,
-            Prompt = text,
+            Model = PhysicalModelName,
+            Input = prefixed,
         };
 
         HttpResponseMessage response;
         try
         {
-            response = await _http.PostAsJsonAsync("/api/embeddings", request, JsonOptions, ct);
+            response = await _http.PostAsJsonAsync("/api/embed", request, JsonOptions, ct);
         }
         catch (HttpRequestException ex)
         {
@@ -59,37 +83,39 @@ public sealed class OllamaEmbedder : IEmbedder
                 $"Ollama embedding returned HTTP {(int)response.StatusCode}: {body}");
         }
 
-        var result = await response.Content.ReadFromJsonAsync<OllamaEmbeddingResponse>(JsonOptions, ct)
+        var result = await response.Content.ReadFromJsonAsync<OllamaEmbedResponse>(JsonOptions, ct)
             ?? throw new AiProviderUnavailableException("Ollama embedding returned an empty response.");
 
-        return result.Embedding ?? [];
+        if (result.Embeddings is null || result.Embeddings.Length != prefixed.Length)
+            throw new AiProviderUnavailableException(
+                $"Ollama /api/embed returned {result.Embeddings?.Length ?? 0} embedding(s) for {prefixed.Length} input(s).");
+
+        return result.Embeddings;
     }
 
-    public async Task<float[][]> EmbedBatchAsync(IEnumerable<string> texts, CancellationToken ct = default)
+    private static string ApplyPrefix(string text, EmbeddingPurpose purpose)
     {
-        var results = new List<float[]>();
-        foreach (var text in texts)
-        {
-            ct.ThrowIfCancellationRequested();
-            results.Add(await EmbedAsync(text, ct));
-        }
-        return [.. results];
+        if (!TaskPrefixesByModel.TryGetValue(PhysicalModelName, out var prefixes))
+            return text;
+
+        var prefix = purpose == EmbeddingPurpose.Document ? prefixes.Document : prefixes.Query;
+        return prefix + text;
     }
 
     // ----- DTOs -----
 
-    private sealed class OllamaEmbeddingRequest
+    private sealed class OllamaEmbedRequest
     {
         [JsonPropertyName("model")]
         public string Model { get; set; } = string.Empty;
 
-        [JsonPropertyName("prompt")]
-        public string Prompt { get; set; } = string.Empty;
+        [JsonPropertyName("input")]
+        public string[] Input { get; set; } = [];
     }
 
-    private sealed class OllamaEmbeddingResponse
+    private sealed class OllamaEmbedResponse
     {
-        [JsonPropertyName("embedding")]
-        public float[]? Embedding { get; set; }
+        [JsonPropertyName("embeddings")]
+        public float[][]? Embeddings { get; set; }
     }
 }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Search.Intent;
 using FluentAssertions;
 
@@ -172,7 +173,7 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
 
         foreach (var q in questions)
         {
-            var queryEmbedding = await fixture.Embedder.EmbedAsync(q.Question);
+            var queryEmbedding = await fixture.Embedder.EmbedAsync(q.Question, EmbeddingPurpose.Query);
             var hits = await semanticSearch.SearchAsync(
                 queryEmbedding, limit: 10, userId: null, role: null, familyMemberId: null, minSimilarity: 0.0);
 

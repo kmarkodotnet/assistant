@@ -2,9 +2,11 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Infrastructure.Ai.Options;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Infrastructure.Ai.Tasks;
 
@@ -15,6 +17,7 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
 
     private readonly IAiProviderFactory _providerFactory;
     private readonly ILogger<OllamaQuestionAnswerer> _logger;
+    private readonly int _snippetChars;
 
     private static readonly Action<ILogger, string, Exception?> LogQaComplete =
         LoggerMessage.Define<string>(
@@ -28,10 +31,14 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
             new EventId(2, nameof(LogQaParseError)),
             "OllamaQuestionAnswerer: parse_failed ({Error}), returning fallback. Response start: {Snippet}");
 
-    public OllamaQuestionAnswerer(IAiProviderFactory providerFactory, ILogger<OllamaQuestionAnswerer> logger)
+    public OllamaQuestionAnswerer(
+        IAiProviderFactory providerFactory,
+        ILogger<OllamaQuestionAnswerer> logger,
+        IOptions<AiQaOptions> qaOptions)
     {
         _providerFactory = providerFactory;
         _logger = logger;
+        _snippetChars = qaOptions.Value.SnippetChars;
     }
 
     public async Task<AnswerResult> AnswerAsync(
@@ -40,7 +47,7 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
         CancellationToken ct = default)
     {
         var template = PromptTemplate.Load(PromptCatalog.QaMagyar);
-        var sourcesText = FormatSources(sources);
+        var sourcesText = FormatSources(sources, _snippetChars);
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
@@ -71,14 +78,14 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
         }
     }
 
-    private static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources)
+    private static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources, int snippetChars)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < sources.Count; i++)
         {
             var (chunkId, content) = sources[i];
             sb.AppendLine(CultureInfo.InvariantCulture, $"[{i + 1}] (ID: {chunkId})");
-            sb.AppendLine(content.Length > 500 ? content[..500] + "…" : content);
+            sb.AppendLine(content.Length > snippetChars ? content[..snippetChars] + "…" : content);
             sb.AppendLine();
         }
         return sb.ToString();

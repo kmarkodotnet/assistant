@@ -1,5 +1,6 @@
 using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Abstractions.Email;
+using FamilyOs.Application.Search;
 using FamilyOs.Infrastructure.Ai.Caching;
 using FamilyOs.Infrastructure.Ai.Email;
 using FamilyOs.Infrastructure.Ai.Extraction;
@@ -23,6 +24,8 @@ public static class AiServiceRegistration
         services.Configure<AiPrivacyOptions>(configuration.GetSection(AiPrivacyOptions.Section));
         services.Configure<TesseractOptions>(configuration.GetSection(TesseractOptions.Section));
         services.Configure<GmailOptions>(configuration.GetSection(GmailOptions.Section));
+        services.Configure<AiSearchOptions>(configuration.GetSection(AiSearchOptions.Section));
+        services.Configure<AiQaOptions>(configuration.GetSection(AiQaOptions.Section));
 
         // Ollama HTTP clients — base URL is set in the constructor via IOptions<OllamaOptions>
         services.AddHttpClient<OllamaHttpClient>();

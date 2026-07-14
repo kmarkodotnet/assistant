@@ -205,6 +205,40 @@ implementációval — ugyanaz a minta, mint az `ISemanticSearchService`-nél.
 - **`embedding_model` szűrés kötelező** — vegyes modellből származó vektorokat
   nem hasonlítunk össze; ez a fokozatos modell-migráció biztonsági kapuja.
 
+### 2.3.1 Task-prefixek és vektortér-verziózás (F5)
+
+- **Task-prefixek:** a `nomic-embed-text` modell (és a legtöbb modern
+  embedding-modell) jobb visszakeresési pontosságot ad, ha a beágyazandó
+  szöveg jelzi a szerepét: indexelt tartalom vs. rá kereső lekérdezés.
+  `IEmbedder.EmbedAsync`/`EmbedBatchAsync` ezért egy `EmbeddingPurpose`
+  paramétert kér (`Document` | `Query`); az `OllamaEmbedder` ez alapján
+  fűzi elé a `"search_document: "` ill. `"search_query: "` prefixet egy
+  modell-függő dictionary-ből (`TaskPrefixesByModel`), hogy egy jövőbeli
+  modellcsere (F6/ADR-0015) ne igényeljen kódmódosítást a hívó oldalon.
+  Hívóhelyek: `EmbedJobRunner` (dokumentum/jegyzet/feladat/határidő
+  indexelés) → `Document`; `QueryEmbeddingCache` (keresési lekérdezés) →
+  `Query`.
+- **Vektortér-verziózás:** a prefixes embedding MÁS vektortér, mint a
+  prefix nélküli — `IEmbedder.ModelName` ezért egy logikai, verziózott
+  azonosítót ad vissza (`"nomic-embed-text:v1.5#p1"`, `#p1` = prefix-séma
+  verzió), NEM a szolgáltatónak ténylegesen elküldött modellnevet. Ez az
+  azonosító kerül a `*_chunk.embedding_model` oszlopba, és ez szűri a
+  fenti `embedding_model = @model` feltételt — a prefix-séma bevezetése
+  előtt tárolt vektorok (`"nomic-embed-text:v1.5"`, `#p1` nélkül) emiatt
+  automatikusan kiesnek a szemantikus találatokból, amíg újra nem
+  embeddelik őket.
+- **Backfill:** `EmbedBackfillService` (Workers, `IHostedService`, fut
+  minden induláskor) a hiányzó chunkok mellett újra sorba állítja azokat
+  az entitásokat is, amelyeknek van chunkja, de az `embedding_model` nem
+  egyezik az aktuális `IEmbedder.ModelName`-mel — az `EmbedJobRunner` az
+  index alapján megtalált meglévő chunkot a helyén frissíti, tehát az
+  újrafuttatás biztonságos. **Elfogadott mellékhatás:** amíg egy entitás
+  re-embed jobja nem futott le, szemantikusan nem található (a teljes
+  szöveges keresés — FTS — továbbra is működik rá).
+- **API:** a natív `/api/embed` végpontot használjuk (nem a deprecated
+  `/api/embeddings`-et), egyetlen hívásban batchelve az összes chunkot
+  (`input: [...]` tömb, `embeddings: [[...], ...]` válasz).
+
 ---
 
 ## 3. Hibrid retrieval (a három réteg kombinálása)
