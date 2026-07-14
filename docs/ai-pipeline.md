@@ -646,12 +646,15 @@ nem kell.
 
 ## 8. Provider képességmátrix
 
-> Modell-alapértelmezés: **`llama3.2:3b`** (ADR-0006); erős hardveren
-> (16+ GB RAM) `gpt-oss:20b` ajánlott konfigurációval. A mátrix a
-> 20b-re vonatkozik; a 3b-nél a magyar kimenet minősége gyengébb,
+> Modell-alapértelmezés: **`llama3.2:3b`** gyenge hardveren; erős
+> hardveren (16+ GB RAM) **`qwen3-coder:30b`** (ADR-0006 v2 —
+> 06-ai-minoseg-vegrehajtasi-terv F6 eval-alapú felülvizsgálata után
+> tudatosan megtartva a `docker-compose.yml`-ben, a `gpt-oss:20b`
+> jelölttel szemben mérve jobbnak bizonyult). A mátrix az erős gépes
+> defaultra vonatkozik; a 3b-nél a magyar kimenet minősége gyengébb,
 > a latency alacsonyabb.
 
-| Képesség | Ollama (`gpt-oss:20b`) | Anthropic Claude | OpenAI |
+| Képesség | Ollama (`qwen3-coder:30b`) | Anthropic Claude | OpenAI |
 |---|---|---|---|
 | Magyar nyelvű kimenet | jó | kiváló | jó |
 | Strict JSON mode | promptengineering | natív | natív |
