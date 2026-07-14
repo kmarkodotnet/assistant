@@ -120,7 +120,9 @@ public sealed class EvalFixture : IAsyncLifetime
         EmailClassifier = new FamilyOs.Infrastructure.Ai.Tasks.OllamaEmailClassifier(
             ProviderFactory, NullLogger<FamilyOs.Infrastructure.Ai.Tasks.OllamaEmailClassifier>.Instance);
         QaService = new FamilyOs.Infrastructure.Ai.Tasks.OllamaQuestionAnswerer(
-            ProviderFactory, NullLogger<FamilyOs.Infrastructure.Ai.Tasks.OllamaQuestionAnswerer>.Instance);
+            ProviderFactory,
+            NullLogger<FamilyOs.Infrastructure.Ai.Tasks.OllamaQuestionAnswerer>.Instance,
+            Options.Create(new AiQaOptions()));
 
         var ownerMember = FamilyMember.Create("Eval Corpus Owner", Relation.Self);
         Db.FamilyMembers.Add(ownerMember);
@@ -163,7 +165,7 @@ public sealed class EvalFixture : IAsyncLifetime
 
         foreach (var doc in documents)
         {
-            var embedding = await Embedder.EmbedAsync(doc.Text);
+            var embedding = await Embedder.EmbedAsync(doc.Text, EmbeddingPurpose.Document);
             var chunk = DocumentChunk.Create(idToDocumentId[doc.Id], 0, doc.Text);
             chunk.SetEmbedding(new Vector(embedding), Embedder.ModelName);
             Db.DocumentChunks.Add(chunk);

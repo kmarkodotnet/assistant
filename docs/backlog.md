@@ -338,3 +338,42 @@ scope-ján kívül eső tételek — NEM javítva ebben a kártyában:
   figyelembe kell venni: a döntő metrika inkább a `classify`/
   `classifyEmail`/`summarize` legyen, az `ExtractDeadlines`-t csak
   durva (pl. "nem esett nullára") jelzésként kezelve.
+
+## Talált és javított hiba: EmbedBackfillService sosem mentett (06-ai-minoseg-vegrehajtasi-terv F5)
+
+- **P1 — `EmbedBackfillService.StartAsync` soha nem hívott
+  `SaveChangesAsync`-et:** a metódus `jobRepo.AddAsync(...)`-tal
+  sorba állította a hiányzó chunkú task/deadline entitások Embed
+  jobjait, de az `AiProcessingJobRepository.AddAsync` csak a scope-on
+  belül megosztott `FamilyOsDbContext` change trackerére helyezi az
+  entitást — `SaveChangesAsync`-et sosem hívta meg sem az `AddAsync`,
+  sem maga a hosted service. Mivel ez egy induláskor egyszer lefutó
+  `IHostedService`, a scope a `StartAsync` végén eldobásra kerül, és a
+  sorba állított jobok SOHA nem kerültek ténylegesen adatbázisba —
+  a funkció production-ben végig néma no-op volt. Az F5 saját
+  re-embed-backfill lépése (lásd lent) ugyanezt a mintát követte
+  volna, ezért itt, F5 részeként javítottam (`db.SaveChangesAsync`
+  hozzáadva a `StartAsync` végére) — ez nem tartozott szigorúan az F5
+  kártya scope-jához, de enélkül az általa kért funkció sem működött
+  volna. Regresszióteszttel igazolva: a javítás nélkül írt
+  `EmbedBackfillServiceIntegrationTests` mindhárom teszt közül kettő
+  elbukott (üres jobs-listát talált egy friss `DbContext`-tel
+  visszaolvasva), a javítással mindhárom zöld.
+
+## F5 — Embedding-minőség eredmények (06-ai-minoseg-vegrehajtasi-terv)
+
+- **Task-prefixek + vektortér-verziózás + `/api/embed` natív batch +
+  QA snippet 1500 char + konfigurálható `minSimilarity`/`SnippetChars`
+  mind bekerült.** Eval (2026-07-14, qwen3-coder:30b,
+  `eval/results/f5-task-prefixes-2026-07-14.json`) a baseline-hoz
+  (`eval/results/baseline-2026-07-13-f7c7913-qwen3-coder-30b.json`)
+  képest: `retrieval.recallAt10` 1.0 → 1.0 (nincs romlás), `qa.
+  groundedness` 1.0 → 1.0, `qa.factCoverage` 0.767 → 0.767 (nincs
+  romlás) — a kártya "≥ baseline" elfogadási kritériuma teljesül.
+  **Fontos korlát:** a 20-dokumentumos golden-seten a `recallAt10` már
+  a baseline-on is 1.0 volt (telített metrika), ezért ez a mérés NEM
+  bizonyítja, hogy a task-prefixek ténylegesen javítják a
+  visszakeresést — csak azt, hogy nem rontják el. Nagyobb/nehezebb
+  korpusz kellene ahhoz, hogy a prefixek tényleges hozamát ki lehessen
+  mutatni.
+  durva (pl. "nem esett nullára") jelzésként kezelve.

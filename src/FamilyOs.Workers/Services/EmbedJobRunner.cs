@@ -97,7 +97,7 @@ public sealed class EmbedJobRunner
         var chunkTexts = EmbeddingChunker.Chunk(docText.Content);
 
         // Batch embed all chunks
-        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, ct);
+        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, EmbeddingPurpose.Document, ct);
 
         for (var i = 0; i < chunkTexts.Count; i++)
         {
@@ -138,7 +138,7 @@ public sealed class EmbedJobRunner
         }
 
         var chunkTexts = EmbeddingChunker.Chunk(note.Body);
-        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, ct);
+        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, EmbeddingPurpose.Document, ct);
 
         for (var i = 0; i < chunkTexts.Count; i++)
         {
@@ -177,7 +177,7 @@ public sealed class EmbedJobRunner
 
         var content = BuildTaskContent(task);
         var chunkTexts = EmbeddingChunker.Chunk(content);
-        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, ct);
+        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, EmbeddingPurpose.Document, ct);
 
         for (var i = 0; i < chunkTexts.Count; i++)
         {
@@ -216,7 +216,7 @@ public sealed class EmbedJobRunner
 
         var content = BuildDeadlineContent(deadline);
         var chunkTexts = EmbeddingChunker.Chunk(content);
-        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, ct);
+        var embeddings = await _embedder.EmbedBatchAsync(chunkTexts, EmbeddingPurpose.Document, ct);
 
         for (var i = 0; i < chunkTexts.Count; i++)
         {
