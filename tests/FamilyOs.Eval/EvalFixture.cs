@@ -104,12 +104,13 @@ public sealed class EvalFixture : IAsyncLifetime
             Defaults = new OllamaInferenceOptions { NumCtx = 8192, Temperature = 0.1, Seed = 42, KeepAlive = "5m" },
         });
 
-        var httpClient = new OllamaHttpClient(new HttpClient(), ollamaOptions);
+        var concurrencyGate = new OllamaConcurrencyGate(ollamaOptions);
+        var httpClient = new OllamaHttpClient(new HttpClient(), ollamaOptions, concurrencyGate);
         var ollamaProvider = new OllamaAiProvider(httpClient, ollamaOptions);
         var privacyOptions = Options.Create(new AiPrivacyOptions { PrivacyMode = PrivacyMode.LocalOnly });
         ProviderFactory = new AiProviderFactory(privacyOptions, ollamaProvider);
 
-        Embedder = new OllamaEmbedder(new HttpClient(), ollamaOptions);
+        Embedder = new OllamaEmbedder(new HttpClient(), ollamaOptions, concurrencyGate);
 
         Classifier = new FamilyOs.Infrastructure.Ai.Tasks.OllamaDocumentClassifier(
             ProviderFactory, NullLogger<FamilyOs.Infrastructure.Ai.Tasks.OllamaDocumentClassifier>.Instance);

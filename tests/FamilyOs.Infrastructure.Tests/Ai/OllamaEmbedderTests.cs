@@ -49,7 +49,7 @@ public sealed class OllamaEmbedderTests
             BaseUrl = "http://ollama:11434",
             TimeoutSeconds = 10,
         });
-        return (new OllamaEmbedder(httpClient, options), handler);
+        return (new OllamaEmbedder(httpClient, options, new OllamaConcurrencyGate(options)), handler);
     }
 
     [Fact]

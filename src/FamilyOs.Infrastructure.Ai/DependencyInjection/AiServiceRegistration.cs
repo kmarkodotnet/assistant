@@ -27,6 +27,10 @@ public static class AiServiceRegistration
         services.Configure<AiSearchOptions>(configuration.GetSection(AiSearchOptions.Section));
         services.Configure<AiQaOptions>(configuration.GetSection(AiQaOptions.Section));
 
+        // Shared concurrency gate (F7) — caps concurrent Ollama requests from this process across
+        // both chat/completion (OllamaHttpClient) and embeddings (OllamaEmbedder).
+        services.AddSingleton<OllamaConcurrencyGate>();
+
         // Ollama HTTP clients — base URL is set in the constructor via IOptions<OllamaOptions>
         services.AddHttpClient<OllamaHttpClient>();
         services.AddHttpClient<OllamaEmbedder>();
