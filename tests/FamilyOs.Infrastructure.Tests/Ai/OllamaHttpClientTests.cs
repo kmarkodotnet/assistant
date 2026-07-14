@@ -140,4 +140,74 @@ public sealed class OllamaHttpClientTests
         using var doc = JsonDocument.Parse(handler.LastRequestBody!);
         doc.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32().Should().Be(4096);
     }
+
+    /// <summary>06-ai-minoseg-vegrehajtasi-terv F6 — per-task model override, same resolution
+    /// mechanism (keyed by normalized PromptId) as the other inference params.</summary>
+    [Fact]
+    public async Task CompleteAsync_UnknownPromptId_UsesDefaultModel()
+    {
+        var (client, handler) = CreateClient();
+        var options = Options.Create(new OllamaOptions
+        {
+            BaseUrl = "http://ollama:11434",
+            DefaultModel = "llama3.2:3b",
+            Tasks = new Dictionary<string, OllamaInferenceOptions>
+            {
+                ["extract-deadlines"] = new() { Model = "gpt-oss:20b" },
+            },
+        });
+        var provider = new OllamaAiProvider(client, options);
+
+        var completion = await provider.CompleteAsync(new AiPrompt("sys", "user", "some-unmapped-prompt.v1.txt", "v1"));
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("model").GetString().Should().Be("llama3.2:3b");
+        completion.ModelName.Should().Be("llama3.2:3b");
+    }
+
+    [Fact]
+    public async Task CompleteAsync_KnownPromptIdWithModelOverride_UsesTaskModel()
+    {
+        var (client, handler) = CreateClient();
+        var options = Options.Create(new OllamaOptions
+        {
+            BaseUrl = "http://ollama:11434",
+            DefaultModel = "llama3.2:3b",
+            Tasks = new Dictionary<string, OllamaInferenceOptions>
+            {
+                ["extract-deadlines"] = new() { Model = "gpt-oss:20b" },
+            },
+        });
+        var provider = new OllamaAiProvider(client, options);
+
+        var completion = await provider.CompleteAsync(new AiPrompt("sys", "user", "extract-deadlines.v2.txt", "v2"));
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("model").GetString().Should().Be("gpt-oss:20b");
+        completion.ModelName.Should().Be("gpt-oss:20b");
+    }
+
+    [Fact]
+    public async Task CompleteAsync_KnownPromptIdWithoutModelOverride_FallsBackToDefaultModel()
+    {
+        var (client, handler) = CreateClient();
+        var options = Options.Create(new OllamaOptions
+        {
+            BaseUrl = "http://ollama:11434",
+            DefaultModel = "llama3.2:3b",
+            Tasks = new Dictionary<string, OllamaInferenceOptions>
+            {
+                // No Model set here — override applies to NumCtx only, model should still fall
+                // back to DefaultModel rather than silently becoming null.
+                ["extract-deadlines"] = new() { NumCtx = 4096 },
+            },
+        });
+        var provider = new OllamaAiProvider(client, options);
+
+        var completion = await provider.CompleteAsync(new AiPrompt("sys", "user", "extract-deadlines.v1.txt", "v1"));
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("model").GetString().Should().Be("llama3.2:3b");
+        completion.ModelName.Should().Be("llama3.2:3b");
+    }
 }

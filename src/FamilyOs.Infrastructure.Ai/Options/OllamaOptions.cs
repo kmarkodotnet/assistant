@@ -31,6 +31,10 @@ public sealed class OllamaOptions
 /// </summary>
 public sealed class OllamaInferenceOptions
 {
+    /// <summary>Per-task model override (06-ai-minoseg-vegrehajtasi-terv F6); null = use
+    /// <see cref="OllamaOptions.DefaultModel"/>. Resolved by <see cref="OllamaAiProvider"/> the
+    /// same way as the other inference params — keyed by normalized PromptId.</summary>
+    public string? Model { get; set; }
     public int NumCtx { get; set; } = 8192;
     public double Temperature { get; set; } = 0.1;
 
