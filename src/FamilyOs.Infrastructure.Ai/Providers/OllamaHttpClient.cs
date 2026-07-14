@@ -11,6 +11,7 @@ public sealed class OllamaHttpClient
 {
     private readonly HttpClient _http;
     private readonly OllamaOptions _options;
+    private readonly OllamaConcurrencyGate _gate;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -18,12 +19,16 @@ public sealed class OllamaHttpClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public OllamaHttpClient(HttpClient http, IOptions<OllamaOptions> options)
+    public OllamaHttpClient(HttpClient http, IOptions<OllamaOptions> options, OllamaConcurrencyGate gate)
     {
         _http = http;
         _options = options.Value;
+        _gate = gate;
         _http.BaseAddress = new Uri(_options.BaseUrl);
-        _http.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
+        // No fixed HttpClient.Timeout here — PostChatAsync applies a per-task timeout (F7) via a
+        // linked CancellationTokenSource instead, since HttpClient.Timeout is fixed at construction
+        // and can't vary per call.
+        _http.Timeout = Timeout.InfiniteTimeSpan;
     }
 
     public async Task<(string Content, int InputTokens, int OutputTokens)> PostChatAsync(
@@ -52,10 +57,15 @@ public sealed class OllamaHttpClient
             },
         };
 
+        var timeoutSeconds = inferenceOpts.TimeoutSeconds ?? _options.TimeoutSeconds;
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
         HttpResponseMessage response;
         try
         {
-            response = await _http.PostAsJsonAsync("/api/chat", request, JsonOptions, ct);
+            using var lease = await _gate.AcquireAsync(ct);
+            response = await _http.PostAsJsonAsync("/api/chat", request, JsonOptions, linkedCts.Token);
         }
         catch (HttpRequestException ex)
         {

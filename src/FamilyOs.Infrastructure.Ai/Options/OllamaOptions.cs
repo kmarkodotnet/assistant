@@ -8,6 +8,12 @@ public sealed class OllamaOptions
     public int TimeoutSeconds { get; set; } = 120;
     public string SupportedLanguages { get; set; } = "hu";
 
+    /// <summary>Caps concurrent Ollama HTTP requests from THIS process (06-ai-minoseg-
+    /// vegrehajtasi-terv F7). Per-process, not global — API and Workers each enforce their own
+    /// limit, so the combined cross-process concurrency can exceed this; the Hangfire "ai" queue
+    /// worker-count cap (Workers/Program.cs) is the other half of bounding total load on Ollama.</summary>
+    public int MaxConcurrentRequests { get; set; } = 2;
+
     /// <summary>Inference params used when a PromptId has no entry in <see cref="Tasks"/>.</summary>
     public OllamaInferenceOptions Defaults { get; set; } = new();
 
@@ -37,6 +43,11 @@ public sealed class OllamaInferenceOptions
     public string? Model { get; set; }
     public int NumCtx { get; set; } = 8192;
     public double Temperature { get; set; } = 0.1;
+
+    /// <summary>Per-task HTTP timeout override (06-ai-minoseg-vegrehajtasi-terv F7); null =
+    /// <see cref="OllamaOptions.TimeoutSeconds"/>. Summarize on a large document can legitimately
+    /// run past the 120s global default; short structured extractions don't need that much.</summary>
+    public int? TimeoutSeconds { get; set; }
 
     /// <summary>Fixed per eval run for reproducibility (F2); null lets Ollama pick at random.</summary>
     public int? Seed { get; set; }

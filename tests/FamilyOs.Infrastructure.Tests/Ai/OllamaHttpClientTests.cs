@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Options;
 using FamilyOs.Infrastructure.Ai.Providers;
 using FluentAssertions;
@@ -42,6 +43,20 @@ public sealed class OllamaHttpClientTests
         }
     }
 
+    private sealed class DelayingHttpMessageHandler(TimeSpan delay) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(delay, cancellationToken);
+            var response = new { message = new { role = "assistant", content = "{}" } };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
     private static (OllamaHttpClient Client, CapturingHttpMessageHandler Handler) CreateClient()
     {
         var handler = new CapturingHttpMessageHandler();
@@ -52,7 +67,7 @@ public sealed class OllamaHttpClientTests
             DefaultModel = "llama3.2:3b",
             TimeoutSeconds = 10,
         });
-        return (new OllamaHttpClient(httpClient, options), handler);
+        return (new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options)), handler);
     }
 
     [Fact]
@@ -209,5 +224,37 @@ public sealed class OllamaHttpClientTests
         using var doc = JsonDocument.Parse(handler.LastRequestBody!);
         doc.RootElement.GetProperty("model").GetString().Should().Be("llama3.2:3b");
         completion.ModelName.Should().Be("llama3.2:3b");
+    }
+
+    /// <summary>06-ai-minoseg-vegrehajtasi-terv F7 — per-task timeout override. A slow response
+    /// that exceeds the task's own (short) timeout must fail fast rather than waiting out the
+    /// global default — summarize on a huge document shouldn't have to wait as long as it takes
+    /// classify to notice something is actually stuck.</summary>
+    [Fact]
+    public async Task PostChatAsync_TaskTimeoutShorterThanResponse_ThrowsBeforeGlobalTimeout()
+    {
+        var handler = new DelayingHttpMessageHandler(TimeSpan.FromSeconds(5));
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 120 });
+        var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
+        var opts = new OllamaInferenceOptions { TimeoutSeconds = 1 };
+
+        var act = () => client.PostChatAsync("llama3.2:3b", "system", "user", opts);
+
+        await act.Should().ThrowAsync<AiProviderUnavailableException>();
+    }
+
+    [Fact]
+    public async Task PostChatAsync_NoTaskTimeoutOverride_UsesGlobalTimeoutSeconds()
+    {
+        var handler = new DelayingHttpMessageHandler(TimeSpan.FromMilliseconds(50));
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 120 });
+        var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
+        var opts = new OllamaInferenceOptions { TimeoutSeconds = null };
+
+        var act = () => client.PostChatAsync("llama3.2:3b", "system", "user", opts);
+
+        await act.Should().NotThrowAsync("the response comes back well within the 120s global default");
     }
 }

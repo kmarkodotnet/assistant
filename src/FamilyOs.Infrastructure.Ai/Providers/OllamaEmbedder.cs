@@ -12,6 +12,7 @@ public sealed class OllamaEmbedder : IEmbedder
 {
     private readonly HttpClient _http;
     private readonly OllamaOptions _options;
+    private readonly OllamaConcurrencyGate _gate;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -36,10 +37,11 @@ public sealed class OllamaEmbedder : IEmbedder
     public string ModelName => $"{PhysicalModelName}#{PrefixSchemeVersion}";
     public int Dimensions => 768;
 
-    public OllamaEmbedder(HttpClient http, IOptions<OllamaOptions> options)
+    public OllamaEmbedder(HttpClient http, IOptions<OllamaOptions> options, OllamaConcurrencyGate gate)
     {
         _http = http;
         _options = options.Value;
+        _gate = gate;
         _http.BaseAddress = new Uri(_options.BaseUrl);
         _http.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
     }
@@ -65,6 +67,7 @@ public sealed class OllamaEmbedder : IEmbedder
         HttpResponseMessage response;
         try
         {
+            using var lease = await _gate.AcquireAsync(ct);
             response = await _http.PostAsJsonAsync("/api/embed", request, JsonOptions, ct);
         }
         catch (HttpRequestException ex)

@@ -456,3 +456,72 @@ jelölt sem elég meggyőző, további vizsgálat kell (pl. `gemma4:latest`,
 8B, könnyebb candidate, vagy a `qwen3.6` újramérése más paraméterekkel).
 Az ADR-0006 v2 DRAFT megírása és a `docker-compose.yml` módosítása
 ezt a döntést várja.
+
+## F7 — Ollama-konkurrencia és ops (06-ai-minoseg-vegrehajtasi-terv)
+
+**Feltárt drift a kártya feltevésével szemben:** a kártya 2. lépése
+("Hangfire AI-queue... nem-AI jobok (retention, digest) maradnak a
+default queue-n") azt feltételezi, hogy a `default` Hangfire queue-n
+MÁS (nem-AI) jobok is futnak. A teljes kódbázis átvizsgálása
+(`grep -rn "BackgroundJob.Enqueue\|RecurringJob\."`) szerint ez NEM
+igaz — `AiJobScheduler` az EGYETLEN hely, ahol Hangfire-jobot
+enqueue-olnak, és az mindig `AiJobExecutor`-t célozza. A retention/
+digest/reminder szolgáltatások (`NotificationFeedRetentionJob`,
+`DailyDigestJob`, `DueReminderDispatcher`, `EscalationScheduler`) mind
+sima `IHostedService`-ek, saját belső pollozási ciklussal — Hangfire-t
+egyáltalán nem használják. A dedikált "ai" queue-ra bontás emiatt ma
+gyakorlati elkülönítési előnyt NEM ad (a "default" queue-n futó
+külön Hangfire-szerver jelenleg üresjáratban van) — viszont
+jövőbe-mutató, ártalmatlan, és a valós szűk keresztmetszet (maga az
+Ollama, a szemaforon át) szempontjából a workerszám-csökkentés az "ai"
+queue-n (4→2) ténylegesen ésszerű: a plusz Hangfire-workerek úgyis csak
+a szemaforon várakoznának, nem adnának extra átbocsátást.
+
+**Élő füstteszt (a kártya kért 10 helyett egy valós, ~194 elemű
+burst):** az F5-ös `EmbedBackfillService` re-embed logikája (a chunkok
+régi, prefix nélküli `embedding_model`-je miatt) éppen egy workers-
+újraindításkor futott le éles fejlesztői adatokon — 194 `Embed` job
+(89 már folyamatban + 102 újonnan felfedezett régi modellű chunk)
+ment át az új dedikált "ai" Hangfire-queue-n (2 workerrel) + az új
+`OllamaConcurrencyGate` szemaforon (default 2) keresztül. Eredmény:
+191 Done, 3 Failed (lásd lent — más okból), **egyetlen timeout- vagy
+szemafor-hiba sem** a workers-logban. A `hangfire.server` tábla
+igazolja a két külön szervert: `default-queue` (`Queues: ["default"]`,
+`WorkerCount: 4`) és `ai-queue` (`Queues: ["ai"]`, `WorkerCount: 2`).
+
+**Cold-latency mérés (keep_alive hatása, F1):** két frissen sorba
+állított `Classify` jobbal mérve ugyanazon a futó workers-példányon:
+az első (a chat-modell — `qwen3-coder:30b` — VRAM-ba töltése kellett)
+**14 138 ms**, a második (a modell már bent volt, `keep_alive` tartotta)
+**1 953 ms** — kb. **7,2×-es különbség**. Ez konkrét, mért bizonyíték
+arra, hogy az F1-es `keep_alive` mechanizmus valóban számottevő
+gyakorlati hatással bír.
+
+**Mellékesen felfedezett, NEM javított hiba (P3, out of scope):** a 3
+sikertelen `Embed` job mind ugyanazzal a hibával bukott: *"Ollama
+embedding returned HTTP 500: {"error":"the input length exceeds the
+context length"}"* — egyes `document_chunk`/`task_chunk` tartalmak
+mérete meghaladja a `nomic-embed-text` beágyazó modell kontextus-
+ablakát (2048 token, lásd az `ollama list` kimenetét — ez JÓVAL
+kisebb, mint a chat-modellek 8192-es `NumCtx`-e). Ez egy
+`EmbeddingChunker`-szintű darabolási probléma (a chunk-méret a chat-
+modellek kontextusához van hangolva, nem az embedding-modellhez) —
+külön kártyát igényel, F7 scope-ján kívül esik.
+
+**Megvalósítva:**
+1. `OllamaConcurrencyGate` — közös `SemaphoreSlim`, `Ai:Ollama:
+   MaxConcurrentRequests` (default 2, RPi-profil 1), megosztva az
+   `OllamaHttpClient` (chat) ÉS az `OllamaEmbedder` (embedding) között
+   — mindkettő ugyanazt a helyi Ollama-példányt terheli.
+2. Dedikált Hangfire "ai" queue (`[Queue("ai")]` az `AiJobExecutor.
+   ExecuteAsync`-en), külön `AddHangfireServer` regisztrációval,
+   configurálható workerszámmal (`Hangfire:AiQueueWorkerCount`,
+   default 2, RPi-profil 1); a "default" queue változatlanul 4
+   workerrel fut (jövőbeli nem-AI jobokhoz).
+3. Cold-latency logolás: `AiJobExecutor` minden jobnál logolja a
+   tényleges futásidőt (`Stopwatch`), így egy jövőbeli mérés a
+   log-okból közvetlenül kiolvasható worker-újraindítás után is.
+4. Per-task timeout: `OllamaInferenceOptions.TimeoutSeconds` (nullable,
+   null = globális `OllamaOptions.TimeoutSeconds`) — a `summarize`
+   feladat 180s-ra van állítva (nagy dokumentumokon a 120s kevés lehet),
+   a többi a globális 120s-on marad.

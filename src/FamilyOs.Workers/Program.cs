@@ -23,7 +23,28 @@ var builder = Host.CreateDefaultBuilder(args)
                     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 
         services.AddFamilyOsHangfire(connStr);
-        services.AddHangfireServer(opts => opts.WorkerCount = 4);
+
+        // Two Hangfire servers on separate queues (06-ai-minoseg-vegrehajtasi-terv F7): the
+        // default queue keeps its original WorkerCount=4 for any future non-AI job (currently
+        // none exist — AiJobScheduler is the only BackgroundJob.Enqueue call site in the repo,
+        // and it always targets AiJobExecutor, which is [Queue("ai")]-tagged). The "ai" queue's
+        // worker count is configurable and deliberately small — Ollama itself is the real
+        // bottleneck (see OllamaConcurrencyGate/MaxConcurrentRequests), so extra Hangfire workers
+        // beyond that would just queue up waiting on the semaphore instead of doing useful work.
+        services.AddHangfireServer(opts =>
+        {
+            opts.ServerName = "default-queue";
+            opts.Queues = ["default"];
+            opts.WorkerCount = 4;
+        });
+
+        var aiQueueWorkerCount = ctx.Configuration.GetValue("Hangfire:AiQueueWorkerCount", 2);
+        services.AddHangfireServer(opts =>
+        {
+            opts.ServerName = "ai-queue";
+            opts.Queues = ["ai"];
+            opts.WorkerCount = aiQueueWorkerCount;
+        });
 
         // AI job runners (scoped — one per job execution)
         services.AddScoped<ExtractTextJobRunner>();
