@@ -376,4 +376,83 @@ scope-ján kívül eső tételek — NEM javítva ebben a kártyában:
   visszakeresést — csak azt, hogy nem rontják el. Nagyobb/nehezebb
   korpusz kellene ahhoz, hogy a prefixek tényleges hozamát ki lehessen
   mutatni.
-  durva (pl. "nem esett nullára") jelzésként kezelve.
+
+## F6 — Modell-stratégia: jelölt-összevetés (06-ai-minoseg-vegrehajtasi-terv, ⛔ ADR-0006 emberi kapu előtt megállítva)
+
+**Kontextus / drift:** a `docker-compose.yml` mindkét szolgáltatásnál
+(`api`, `workers`) a `qwen3-coder:30b`-t — egy kifejezetten kódírásra
+optimalizált modellt — állítja be `Ai__Ollama__DefaultModel`-ként,
+ÁLTALÁNOS célra (összefoglalás, e-mail-osztályozás, QA, stb.) is. Ez
+eltér az `ADR-0006`-tól (ami erős gépre `gpt-oss:20b`-t, gyenge gépre
+`llama3.2:3b`-t javasol) — a C# kódban a `OllamaOptions.DefaultModel`
+alapértéke valóban `llama3.2:3b`, de a compose felülírja. Ez a drift
+motiválja az F6 kártya 2. lépését: érdemes-e egy általános célú
+modellre váltani, kizárólag eval-bizonyíték alapján, ≥2 jelölttel.
+
+**Per-task modell-feloldás (kód, kész):** `OllamaInferenceOptions` kapott
+egy `Model` mezőt (nullable — null = `OllamaOptions.DefaultModel`),
+`OllamaAiProvider.CompleteAsync` ez alapján oldja fel a ténylegesen
+hívott modellt, ugyanazzal a PromptId-alapú mechanikával, mint az F1-es
+NumCtx/Temperature/Seed. Ez a mechanizmus önmagában nem vált modellt
+sehol — csak a JÖVŐBENI, esetleges feladat-specifikus modellválasztást
+teszi lehetővé kód nélkül, configból.
+
+**Jelölt #1 — `gpt-oss:20b`** (az ADR-0006 saját, korábbi javaslata erős
+gépre; általános instruct modell, nem kód-specifikus):
+eval eredmény: `eval/results/f6-candidate-gpt-oss-20b-2026-07-14.json`.
+A jelenlegi default (`eval/results/f5-task-prefixes-2026-07-14.json`)
+eredményeihez képest: `classify.accuracy` 0.9 → 0.9 (azonos),
+`classifyEmail.accuracy` **0.933 → 0.733** (romlás), `summarize.
+keywordCoverage` 0.75 → 0.692 (enyhe romlás), `qa.factCoverage`
+**0.767 → 0.367** (nagy romlás), `qa.groundedness`/`retrieval.recallAt10`
+változatlan (1.0/1.0).
+
+**Kézi utóvizsgálat (nem az eval-harness, hanem közvetlen Ollama-hívások
+ugyanazzal a prompttal) a fenti számok mögé nézve:**
+- A QA-romlás **legalább részben mérési műtermék, nem valódi hiba.**
+  Ugyanarra a kérdésre ("mikor esedékes az áramszámla?") a jelenlegi
+  modell így válaszol: *"2026. augusztus 5."*, a gpt-oss így:
+  *"2026-08-05"* — mindkettő tényszerűen helyes, de az eval
+  `Metrics.ContainsKeyword` szó szerinti (ékezet-független, de nem
+  szinonima-tudó) egyezést vár az `expectedFacts` szavakra (pl.
+  "augusztus"), ami az ISO-dátumos válaszból hiányzik, ezért tévesen
+  "hibás"-nak számolja. **FONTOS KORLÁT: ez csak 1 mintakérdésen lett
+  igazolva, nem mind a 15-ön** — a teljes 0.4-es factCoverage-esést nem
+  lehet kizárólag ezzel megmagyarázni, csak azt lehet kimondani, hogy a
+  nyers szám valószínűleg túlbecsüli a valós romlást.
+- **Saját tévedés, amit korrigáltam:** egy gyors kézi teszt-szkriptem
+  hibásan vágta ki egy próba-e-mail tárgyát/szövegét (üres tárgy,
+  csonka törzs jutott a modellnek) — ez mindkét modellnél `null` mezőket
+  eredményezett, amit elsőre "a gpt-oss hibásan null-t ad vissza"
+  gyanús mintaként értékeltem. A szkript javítása után (helyes
+  tárgy/törzs) mindkét modell helyesen osztályozta mind a 3
+  próba-e-mailt (High/Medium/Medium) — tehát ez NEM valódi modell-hiba
+  volt, hanem a saját diagnosztikai kódom hibája. A `classifyEmail`
+  pontosság-különbség (15-ből 1 vs 4 hibás) emiatt továbbra is valós,
+  de a konkrét hibázó e-maileket ezzel a gyors mintavétellel nem
+  sikerült beazonosítani.
+- Sebesség: a teljes eval-kör kb. 34%-kal lassabb volt (4:52 vs 3:38) —
+  háttér-feldolgozásnál (Hangfire job) ez önmagában elfogadható.
+
+**Jelölt #2 — `qwen3.6:latest`** (a jelenlegi modellel azonos Qwen-
+családú, de NEM kód-specifikus, friss, 36B MoE, "thinking" reasoning
+modell — logikailag ez lenne "a legkisebb elmozdulás" a jelenlegi
+modelltől): **egyetlen teljes eval-kör (20 dokumentum) sem futott le
+kb. 1 óra 45 perc alatt sem** (miközben a jelenlegi default 3:38, a
+gpt-oss:20b 4:52 alatt végzett) — a futást emiatt megszakítottam.
+**A sebesség önmagában, minőségi mérés nélkül is valószínűleg kizáró
+ok**: egy ilyen lassú modell nem alkalmas arra, hogy egy háttér-job
+ésszerű időn belül dolgozza fel a család dokumentumait/e-mailjeit.
+Ha ez a kizárás téves (pl. a lassúság csak ennek a konkrét gépnek/GPU-
+memória-helyzetnek a következménye), egy jövőbeli újramérésnél érdemes
+kisebb NumCtx-szel vagy `think: false` paraméterrel (ha a modell
+támogatja) újrapróbálni, mielőtt véglegesen elvetnénk.
+
+**⛔ Emberi döntés (a felhasználó kifejezett kérésére itt megállva, az
+ADR-0006 frissítése és a compose-default tényleges cseréje előtt):**
+három irány lehetséges — (1) marad `qwen3-coder:30b`, (2) váltás
+`gpt-oss:20b`-re a fenti kompromisszumok elfogadásával, (3) egyik
+jelölt sem elég meggyőző, további vizsgálat kell (pl. `gemma4:latest`,
+8B, könnyebb candidate, vagy a `qwen3.6` újramérése más paraméterekkel).
+Az ADR-0006 v2 DRAFT megírása és a `docker-compose.yml` módosítása
+ezt a döntést várja.
