@@ -1,8 +1,11 @@
 # ADR-0006 — Alapértelmezett lokális AI-modell: llama3.2:3b (MVP) / qwen3-coder:30b (erős gép)
 
-> Státusz: DRAFT (v2, 2026-07-14) — a v2 kiegészítés (lásd lent) a
-> 06-ai-minoseg-vegrehajtasi-terv F6 kártyájának eval-alapú vizsgálatát
-> rögzíti; a végleges elfogadás emberi jóváhagyásra vár.
+> Státusz: Elfogadva (v2, 2026-07-14, kmarko.net@gmail.com) — a v2
+> kiegészítés (lásd lent) a 06-ai-minoseg-vegrehajtasi-terv F6
+> kártyájának eval-alapú vizsgálatát és a felhasználó jóváhagyását
+> rögzíti: a `qwen3-coder:30b` marad az erős gép defaultja, a
+> megvizsgált jelöltek (`gpt-oss:20b`, `qwen3.6:latest`) nem kerülnek
+> bevezetésre.
 
 - Státusz: Elfogadva (a megvalósult kód rögzítése) — az eredeti (v1) tartalom
 - Dátum: 2026-07-02
