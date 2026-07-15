@@ -12,7 +12,7 @@ public static class PromptCatalog
     public const string ExtractMedical = "extract-medical.v1.txt";
     public const string ExtractFinancial = "extract-financial.v2.txt";
     public const string QaMagyar = "qa-magyar.v1.txt";
-    public const string CondenseQuestion = "condense-question.v2.txt"; // v1 lacked few-shot examples — see backlog.md A1 measurement note
+    public const string CondenseQuestion = "condense-question.v3.txt"; // v1 lacked few-shot examples, v2 still had the "ignores follow-up" + ASCII-input bugs — see backlog.md A1 measurement note
 
     public static string GetVersion(string resourceName)
     {

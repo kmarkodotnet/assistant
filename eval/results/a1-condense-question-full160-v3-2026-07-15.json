@@ -1,0 +1,3955 @@
+{
+  "date": "2026-07-15",
+  "model": "qwen3-coder:30b",
+  "card": "07-llm-melyebb-integracio A1 \u2014 FULL consolidated 160-case set, prompt v3",
+  "scoredTotal": 159,
+  "passed": 127,
+  "passRate": 0.7987421383647799,
+  "categoryBreakdown": {
+    "simple": {
+      "pass": 42,
+      "total": 45
+    },
+    "mixed": {
+      "pass": 31,
+      "total": 39
+    },
+    "negation": {
+      "pass": 9,
+      "total": 17
+    },
+    "consequence": {
+      "pass": 16,
+      "total": 22
+    },
+    "amount": {
+      "pass": 9,
+      "total": 10
+    },
+    "pronoun": {
+      "pass": 9,
+      "total": 11
+    },
+    "comparative": {
+      "pass": 1,
+      "total": 1
+    },
+    "multi": {
+      "pass": 5,
+      "total": 7
+    },
+    "cross": {
+      "pass": 5,
+      "total": 7
+    }
+  },
+  "cases": [
+    {
+      "id": "fu-01",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor kell fizetni az aramszamlat?",
+          "AnswerSummary": "Augusztus 5-ig.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a gazszamlat?",
+      "condensed": "Mikor kell fizetni a g\u00E1zsz\u00E1ml\u00E1t?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "fizet",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-02",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyibe kerul?",
+      "condensed": "Mennyibe ker\u00FCl Kovacs Anna kontroll vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "kontroll"
+        ],
+        [
+          "Anna"
+        ],
+        [
+          "mennyi",
+          "ar",
+          "koltseg"
+        ]
+      ],
+      "matchedConcepts": 3,
+      "pass": true
+    },
+    {
+      "id": "fu-03",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes a gazsz\u00E1mla fizetend\u0151 \u00F6sszege?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "esedekes",
+          "hatarid",
+          "mikor kell fizet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-04",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a hutoszekrenye?",
+      "condensed": "Mennyi a h\u0171t\u0151szekr\u00E9ny garanci\u00E1j\u00E1nak id\u0151tartama?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-05",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor kezdodik a 2026/2027-es tanev?",
+          "AnswerSummary": "Szeptember 1-jen.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az elso szuloi ertekezlet mikor van?",
+      "condensed": "Mikor van az els\u0151 sz\u00FCl\u0151i \u00E9rtekelet a 2026/2027-es tan\u00E9vben?",
+      "expectedConcepts": [
+        [
+          "szuloi"
+        ],
+        [
+          "ertekez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-06",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mi a vizdij fizetesi hatarideje?",
+          "AnswerSummary": "Augusztus 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Hat az internetszamlae?",
+      "condensed": "Mi az internetsz\u00E1mla fizet\u00E9si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "hatarid",
+          "mikor kell fizet",
+          "fizetesi"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-07",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi az osszege?",
+      "condensed": "Mennyi az ingatlanbiztos\u00EDt\u00E1s \u00E9ves d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "ingatlanbiztositas"
+        ],
+        [
+          "osszeg",
+          "dij"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-08",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco felulvizsgalat hatarideje?",
+          "AnswerSummary": "2026. szeptember 15.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es ha elmulasztjuk?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmulasztjuk a casco fel\u00FClvizsg\u00E1lat hat\u00E1ridej\u00E9t?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "elmulaszt"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-09",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi az egeszsegbiztositasi csomag havi dija?",
+          "AnswerSummary": "12 300 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mikor esedekes?",
+      "condensed": "Mennyi az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag havi d\u00EDja \u00E9s mikor esed\u00E9kes?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas"
+        ],
+        [
+          "esedekes",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-10",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor jar le az utasbiztositas szerzodese?",
+          "AnswerSummary": "A hatarido kozeleg, megujitasi hatarido 2026-09-10.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Meddig kell megujitani?",
+      "condensed": "Meddig kell meghosszabb\u00EDtani az utasbiztos\u00EDt\u00E1s szerz\u0151d\u00E9st?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "megujit",
+          "meghosszabbit"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-11",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptop allapotfelmeres idopontja?",
+          "AnswerSummary": "2026-08-30.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kell elore idopontot foglalni hozza?",
+      "condensed": "Kell el\u0151re id\u0151pontot foglalni a laptop \u00E1llapotfelm\u00E9r\u00E9shez?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "idopont",
+          "foglal"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-12",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+          "AnswerSummary": "2026. szeptember 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es ha elfelejtjuk regisztralni?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem regisztr\u00E1ljuk a h\u0171t\u0151szekr\u00E9ny kiterjesztett garanci\u00E1j\u00E1t id\u0151ben?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-13",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a klima eves kotelezo karbantartasa?",
+          "AnswerSummary": "2026. szeptember 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi tortenik ha elmarad?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmarad a klima \u00E9ves k\u00F6telez\u0151 karbantart\u00E1sa?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "karbantart"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-14",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor kezdodik a tanev?",
+          "AnswerSummary": "Szeptember 1-jen.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a beiratkozasi hatarido uj tanuloknak?",
+      "condensed": "Mikor van az \u00FAj tanul\u00F3k beiratkoz\u00E1si hat\u00E1rideje a tan\u00E9v kezdete el\u0151tt?",
+      "expectedConcepts": [
+        [
+          "beiratkoz"
+        ],
+        [
+          "hatarid",
+          "mikor kell"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-15",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+          "AnswerSummary": "Orvosi igazolas szukseges.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Meddig kell jelentkezni ra?",
+      "condensed": "Meddig kell jelentkezni az uszastanfolyamra?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "jelentkez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-16",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Hol kell leadni a napkozis jelentkezesi lapot?",
+          "AnswerSummary": "Az iskolatitkarsagon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi a hatarideje?",
+      "condensed": "Mikor kell leadni a napkozis jelentkez\u00E9si lapj\u00E1t?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "hatarid",
+          "mikor kell",
+          "meddig",
+          "leadni"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-17",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+          "AnswerSummary": "Augusztus 18-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kell valamit csinalni elotte?",
+      "condensed": "Mikor van Nagy Peter fogszab\u00E1lyoz\u00E1si kontrollja, \u00E9s kell valamit csin\u00E1lni el\u0151tte?",
+      "expectedConcepts": [
+        [
+          "Peter"
+        ],
+        [
+          "fogszabalyoz",
+          "kontroll"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-18",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Szabo Eszter szemeszeti szurese?",
+          "AnswerSummary": "2026.09.02.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi ideig tart a vizsgalat?",
+      "condensed": "Mennyi ideig tart Szabo Eszter szemeszeti sz\u0171r\u00E9s\u00E9nek vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "Eszter"
+        ],
+        [
+          "szemeszet",
+          "vizsgalat",
+          "szures"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-19",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Toth Balazs emlekeztetooltasa?",
+          "AnswerSummary": "2026-09-05.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mit kell hoznom az idopontra?",
+      "condensed": "Mit kell hozni Toth Balazs eml\u00E9keztet\u0151j\u00E9re?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas",
+          "emlekezteto"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-20",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi az internet es telefon havidij?",
+          "AnswerSummary": "9 990 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes az internet \u00E9s telefon havi d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "esedekes",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-01",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Kell ele verlelet?",
+          "AnswerSummary": "Igen, elozetes verlelet szukseges egyeztetett laborban.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Hol kell csinaltatni?",
+      "condensed": "Hol kell elv\u00E9geztetni Kovacs Anna kontroll vizsg\u00E1lat\u00E1hoz sz\u00FCks\u00E9ges el\u0151zetes v\u00E9lem\u00E9nyt?",
+      "expectedConcepts": [
+        [
+          "verlelet",
+          "labor"
+        ],
+        [
+          "hol"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-02",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "When is the electricity bill payment due?",
+          "AnswerSummary": "5 August 2026.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi az osszeg?",
+      "condensed": "Mennyi az electricity bill payment \u00F6sszege?",
+      "expectedConcepts": [
+        [
+          "electricity",
+          "villany",
+          "aram"
+        ],
+        [
+          "osszeg",
+          "dij",
+          "amount"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-03",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+          "AnswerSummary": "Augusztus 18-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Neki kell elore valamit csinalnia?",
+      "condensed": "Nagypeternek kell el\u0151re valamit csin\u00E1lnia a fogszab\u00E1lyoz\u00E1si kontrollja el\u0151tt?",
+      "expectedConcepts": [
+        [
+          "Peter",
+          "fogszabalyoz"
+        ],
+        [
+          "elotte",
+          "elore"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-04",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+          "AnswerSummary": "Orvosi igazolas szukseges.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kell elozetes bejelentkezes is?",
+      "condensed": "Mi sz\u00FCks\u00E9ges az uszastanfolyamra val\u00F3 jelentkez\u00E9shez, bele\u00E9rtve az el\u0151zetes bejelentkez\u00E9st is?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "bejelentkez",
+          "jelentkez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-05",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a klima eves kotelezo karbantartasa?",
+          "AnswerSummary": "2026. szeptember 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet korabban elvegeztetni?",
+      "condensed": "Nem lehet kor\u00E1bban elv\u00E9geztetni a klima \u00E9ves k\u00F6telez\u0151 karbantart\u00E1s\u00E1t?",
+      "expectedConcepts": [
+        [
+          "klima",
+          "karbantart"
+        ],
+        [
+          "korabban"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-06",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es ha mar lejart?",
+      "condensed": "Mennyi a mos\u00F3g\u00E9p garanci\u00E1j\u00E1nak id\u0151tartama, ha m\u00E1r lej\u00E1rt?",
+      "expectedConcepts": [
+        [
+          "mosogep",
+          "garanci"
+        ],
+        [
+          "lejar"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-07",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az utasbiztositasunknak is hasonlo idopontban jar le a szerzodese?",
+      "condensed": "Mikor j\u00E1r le az utasbiztos\u00EDt\u00E1s szerz\u0151d\u00E9se, ha a lak\u00E1sbiztos\u00EDt\u00E1s 2026. augusztus 1-j\u00E9n j\u00E1r le?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "lejar",
+          "szerzodes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-09",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Szabo Eszter szemeszeti szurese?",
+          "AnswerSummary": "2026.09.02.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "O kaphat szemcseppet elore?",
+      "condensed": "Szabo Eszter szemeszeti szur\u00E9se el\u0151tt kaphat szemcseppet?",
+      "expectedConcepts": [
+        [
+          "Eszter",
+          "szemeszet"
+        ],
+        [
+          "szemcsepp"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-10",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az tobb mint tavaly?",
+      "condensed": "Mennyi a gazsz\u00E1mla fizetend\u0151 \u00F6sszege, \u00E9s az t\u00F6bb, mint tavaly?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "tavaly",
+          "tobb"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-11",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor kell fizetni az aramszamlat?",
+          "AnswerSummary": "Augusztus 5-ig, 18 450 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a vizdijat?",
+      "condensed": "Mikor kell fizetni a v\u00EDzd\u00EDjat?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "fizet",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-12",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1., 64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a cascoe?",
+      "condensed": "Mikor j\u00E1r le a casco biztos\u00EDt\u00E1s \u00E9ves d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "hatarid",
+          "dij"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-13",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptop allapotfelmeres idopontja?",
+          "AnswerSummary": "2026-08-30.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a klimae?",
+      "condensed": "Mikor van a laptop klima \u00E1llapotfelm\u00E9r\u00E9s id\u0151pontja?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "karbantart",
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-14",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a szuloi ertekezlet?",
+          "AnswerSummary": "2026. szeptember 8.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es az uszastanfolyam?",
+      "condensed": "Mikor van az uszastanfolyam?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "jelentkez",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-15",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Szabo Eszter szemeszeti szurese?",
+          "AnswerSummary": "2026.09.02.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es Balazs oltasa?",
+      "condensed": "Mikor van Szabo Eszter \u00E9s Balazs olt\u00E1sa?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-16",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+          "AnswerSummary": "2026. szeptember 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a mosogepe?",
+      "condensed": "Meddig kell regisztr\u00E1lni a mos\u00F3g\u00E9p kiterjesztett garanci\u00E1j\u00E1t?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-17",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi a vizdij fizetendo osszege?",
+          "AnswerSummary": "14 200 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez tobb mint az elozo honapban?",
+      "condensed": "Mennyi a vizdij fizetendo \u00F6sszege, \u00E9s ez t\u00F6bb, mint az el\u0151z\u0151 h\u00F3napban?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "elozo",
+          "honap",
+          "tobb"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-18",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi az egeszsegbiztositasi csomag havi dija?",
+          "AnswerSummary": "12 300 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez csaladi arban van?",
+      "condensed": "Mennyi az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag havi d\u00EDja csal\u00E1di \u00E1rban?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas"
+        ],
+        [
+          "csaladi"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-19",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "How long is the blender\u0027s warranty?",
+          "AnswerSummary": "24 months.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyibe kerult a termek?",
+      "condensed": "Mennyibe ker\u00FClt a bl\u00E9zer garanci\u00E1ja?",
+      "expectedConcepts": [
+        [
+          "blender"
+        ],
+        [
+          "ar",
+          "koltseg",
+          "mennyibe"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-20",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez az egesz eves fogyasztas?",
+      "condensed": "Mennyi a gazsz\u00E1mla fizetend\u0151 \u00F6sszege az eg\u00E9sz \u00E9ves fogyaszt\u00E1sra?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "eves",
+          "fogyasztas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-21",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a klima eves kotelezo karbantartasa?",
+          "AnswerSummary": "2026. szeptember 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem halaszthato kesobbre?",
+      "condensed": "Nem halaszthat\u00F3 tov\u00E1bb a klima \u00E9ves k\u00F6telez\u0151 karbantart\u00E1sa?",
+      "expectedConcepts": [
+        [
+          "klima",
+          "karbantart"
+        ],
+        [
+          "halaszt",
+          "kesobb"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-22",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+          "AnswerSummary": "Orvosi igazolas szukseges.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet orvosi igazolas nelkul jelentkezni?",
+      "condensed": "Nem lehet orvosi igazol\u00E1s n\u00E9lk\u00FCl jelentkezni az uszastanfolyamra?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "orvosi igazolas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-23",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco felulvizsgalat hatarideje?",
+          "AnswerSummary": "2026. szeptember 15.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem eleg utolag intezni?",
+      "condensed": "Nem lehet utolag int\u00E9zni a casco fel\u00FClvizsg\u00E1latot?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "felulvizsgalat",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-24",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a mosogep elso karbantartasi atvizsgalasa?",
+          "AnswerSummary": "2026. augusztus 25.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem kotelezo elmenni ra?",
+      "condensed": "Nem k\u00F6telez\u0151 elmenni a mosogep els\u0151 karbantart\u00E1si \u00E1tvizsg\u00E1lata miatt?",
+      "expectedConcepts": [
+        [
+          "mosogep",
+          "karbantart"
+        ],
+        [
+          "kotelezo"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-25",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi az internet es telefon havidij?",
+          "AnswerSummary": "9 990 Ft, hatarido augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha kesik a fizetes?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha k\u00E9sik az internet \u00E9s telefon havi fizet\u00E9se?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "kesik",
+          "fizet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-26",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1., 64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi tortenik ha nem fizetjuk be idoben?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem fizetj\u00FCk be id\u0151ben a lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDj\u00E1t?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "fizet",
+          "idoben"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-27",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mi a napkozis jelentkezes hatarideje?",
+          "AnswerSummary": "2026. augusztus 28.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha lekessuk a hataridot?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha lek\u00E9s\u00FCk a napkozis jelentkez\u00E9s hat\u00E1ridej\u00E9t?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "hatarido",
+          "lekes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-28",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+          "AnswerSummary": "Augusztus 18-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Azt hol vegzik el?",
+      "condensed": "Hol van Nagy Peter fogszab\u00E1lyoz\u00E1si kontrollja?",
+      "expectedConcepts": [
+        [
+          "Peter",
+          "fogszabalyoz"
+        ],
+        [
+          "hol"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-29",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+          "AnswerSummary": "2026. szeptember 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Annak mi a hatarideje pontosan?",
+      "condensed": "Mikor j\u00E1r le a h\u0171t\u0151szekr\u00E9ny kiterjesztett garanci\u00E1ja pontosan?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-30",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Toth Balazs emlekeztetooltasa?",
+          "AnswerSummary": "2026-09-05.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "O mar kapott korabban emlekeztetot?",
+      "condensed": "Toth Balazs kapott-e kor\u00E1bban eml\u00E9keztet\u0151t?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas",
+          "emlekezteto"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-31",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+          "AnswerSummary": "Orvosi igazolas szukseges.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ahhoz kell uszosapka is?",
+      "condensed": "Mi sz\u00FCks\u00E9ges az uszastanfolyamra val\u00F3 jelentkez\u00E9shez, bele\u00E9rtve az usz\u00F3sapka k\u00F6telez\u0151s\u00E9g\u00E9t is?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "kell"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-32",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi a aramszamla osszege?",
+          "AnswerSummary": "18 450 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ugyanannyi mint tavaly?",
+      "condensed": "Mennyi volt a \u00E1ramsz\u00E1mla \u00F6sszege tavaly?",
+      "expectedConcepts": [
+        [
+          "aram",
+          "villany"
+        ],
+        [
+          "tavaly"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-33",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptop allapotfelmeres idopontja?",
+          "AnswerSummary": "2026-08-30.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Korabban is volt mar ilyen felmeres?",
+      "condensed": "Kor\u00E1bban is volt m\u00E1r ilyen laptop \u00E1llapotfelm\u00E9r\u00E9s?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "korabban",
+          "felmeres"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-34",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Meddig kell megujitani az utasbiztositast?",
+          "AnswerSummary": "2026-09-10-ig.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Dragabb lesz mint tavaly?",
+      "condensed": "Meddig kell megujitani az utasbiztos\u00EDt\u00E1st, \u00E9s dragabb lesz mint tavaly?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "tavaly",
+          "drag"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-35",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "When is Emma Wilson\u0027s follow-up appointment?",
+          "AnswerSummary": "3 August 2026.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kell elore idopontot foglalni?",
+      "condensed": "Kell el\u0151re id\u0151pontot foglalni Emma Wilson k\u00F6vet\u0151 megbesz\u00E9l\u00E9s\u00E9re?",
+      "expectedConcepts": [
+        [
+          "Emma",
+          "Wilson"
+        ],
+        [
+          "idopont",
+          "foglal"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-36",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "When does the Riverside Summer Festival start?",
+          "AnswerSummary": "15 August 2026, James Carter\u0027s ticket.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Atruhazhato masra a jegy?",
+      "condensed": "M\u00F3dos\u00EDthat\u00F3-e a jegy a Riverside Summer Festivalre?",
+      "expectedConcepts": [
+        [
+          "jegy",
+          "festival"
+        ],
+        [
+          "atruhaz"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-37",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "When is the home insurance renewal due?",
+          "AnswerSummary": "1 August 2026, 340 GBP.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi az osszeg?",
+      "condensed": "Mennyi az otthonbiztos\u00EDt\u00E1s fel\u00FClvizsg\u00E1lati d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "insurance",
+          "biztositas"
+        ],
+        [
+          "osszeg",
+          "340"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "ho-38",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mikor esedekes?",
+          "AnswerSummary": "Augusztus 10.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Hogyan lehet befizetni?",
+      "condensed": "Hogyan lehet befizetni a gazsz\u00E1mla fizetend\u0151 \u00F6sszeg\u00E9t?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "fizet",
+          "befizet",
+          "atutal"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-39",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Kell elore verlelet?",
+          "AnswerSummary": "Igen.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Melyik laborban?",
+      "condensed": "Melyik laborban van Kovacs Anna kontroll vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "verlelet",
+          "labor"
+        ],
+        [
+          "melyik",
+          "hol"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "ho-40",
+      "category": "mixed",
+      "conversation": [
+        {
+          "Question": "Mikor kezdodik a tanev?",
+          "AnswerSummary": "Szeptember 1-jen.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mi a beiratkozasi hatarido?",
+          "AnswerSummary": "Augusztus 22.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Kell hozni szuletesi anyakonyvi kivonatot?",
+          "AnswerSummary": "Igen.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es lakcimkartyat is?",
+      "condensed": "Kell hozni lakc\u00EDmk\u00E1rty\u00E1t is a beiratkoz\u00E1shoz?",
+      "expectedConcepts": [
+        [
+          "lakcimkartya"
+        ],
+        [
+          "kell",
+          "hozni"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-001",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor kell fizetni az aramszamlat?",
+          "AnswerSummary": "Augusztus 5-ig, 18 450 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a vizdijat mikorra kell?",
+      "condensed": "Mikor kell fizetni a v\u00EDzd\u00EDjat?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "mikor",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-002",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor kell fizetni az aramszamlat?",
+          "AnswerSummary": "Augusztus 5-ig, 18 450 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet reszletekben fizetni?",
+      "condensed": "Nem lehet r\u00E9szletekben fizetni az \u00E1ramsz\u00E1mla \u00F6sszeg\u00E9t?",
+      "expectedConcepts": [
+        [
+          "aram",
+          "villany"
+        ],
+        [
+          "reszlet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-003",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor kell fizetni az aramszamlat?",
+          "AnswerSummary": "Augusztus 5-ig, 18 450 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi tortenik ha nem fizetunk idoben?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem fizet\u00FCnk az \u00E1ramsz\u00E1mla hat\u00E1ridej\u00E9n id\u0151ben?",
+      "expectedConcepts": [
+        [
+          "aram",
+          "villany"
+        ],
+        [
+          "idoben",
+          "fizet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-004",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mikor kell fizetni az aramszamlat?",
+          "AnswerSummary": "Augusztus 5-ig, 18 450 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez tobb mint az elozo szamla?",
+      "condensed": "Az aramsz\u00E1mla \u00F6sszege t\u00F6bb, mint az el\u0151z\u0151 sz\u00E1mla?",
+      "expectedConcepts": [
+        [
+          "aram",
+          "villany"
+        ],
+        [
+          "elozo",
+          "tobb"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-005",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a telefonszamlat mikor kell fizetni?",
+      "condensed": "Mikor kell fizetni a telefonsz\u00E1mla \u00F6sszeget?",
+      "expectedConcepts": [
+        [
+          "telefon",
+          "internet"
+        ],
+        [
+          "mikor",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-006",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Azt csoportos beszedessel is lehet fizetni?",
+      "condensed": "A gazsz\u00E1mla fizetend\u0151 \u00F6sszege csoportos beszed\u00E9ssel is fizethet\u0151?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "csoportos",
+          "beszed"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-007",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha reklamalni akarunk?",
+      "condensed": "Mi van, ha reklam\u00E1lni akarunk a gazsz\u00E1mla fizetend\u0151 \u00F6sszeg\u00E9vel kapcsolatban?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "reklamacio",
+          "reklamal"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-008",
+      "category": "comparative",
+      "conversation": [
+        {
+          "Question": "Mennyi a gazszamla fizetendo osszege?",
+          "AnswerSummary": "32 700 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez a fogyasztas magasabb mint tavaly?",
+      "condensed": "Mennyi a gazsz\u00E1mla fizetend\u0151 \u00F6sszege, \u00E9s ez a fogyaszt\u00E1s magasabb, mint tavaly?",
+      "expectedConcepts": [
+        [
+          "gaz",
+          "fogyasztas"
+        ],
+        [
+          "tavaly",
+          "magas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-009",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mi a vizdij fizetesi hatarideje?",
+          "AnswerSummary": "Augusztus 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es az aramdijat mikorra kell rendezni?",
+      "condensed": "Mi az aramd\u00EDj fizet\u00E9si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "aram",
+          "villany"
+        ],
+        [
+          "mikor",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-010",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mi a vizdij fizetesi hatarideje?",
+          "AnswerSummary": "Augusztus 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem automatikus a levonas csoportos beszedesnel?",
+      "condensed": "Nem automatikus a levon\u00E1s csoportos beszed\u00E9sn\u00E9l?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "csoportos",
+          "beszed",
+          "automatikus"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-011",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mi a vizdij fizetesi hatarideje?",
+          "AnswerSummary": "Augusztus 20.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mennyi a fogyasztas?",
+          "AnswerSummary": "42 koebmeter.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez sokkal tobb mint az elozo idoszakban?",
+      "condensed": "Az elm\u00FAlt id\u0151szakhoz k\u00E9pest ez a fogyaszt\u00E1s (42 k\u00F6bm\u00E9ter) sokkal nagyobb?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "fogyasztas",
+          "elozo"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-012",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mi a vizdij fizetesi hatarideje?",
+          "AnswerSummary": "Augusztus 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi a fizetendo osszeg pontosan?",
+      "condensed": "Mennyi a vizdij fizetendo osszege pontosan?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "osszeg",
+          "fizet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-013",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi az internet es telefon havidij?",
+          "AnswerSummary": "9 990 Ft, hatarido augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a vizszamlae mikorra esedekes?",
+      "condensed": "Mikor esed\u00E9kes a v\u00EDzsz\u00E1mla?",
+      "expectedConcepts": [
+        [
+          "viz"
+        ],
+        [
+          "esedekes",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-014",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mennyi az internet es telefon havidij?",
+          "AnswerSummary": "9 990 Ft, hatarido augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha nem fizetunk masodik felszolitas utan sem?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem fizet\u00FCnk a m\u00E1sodik felh\u00EDv\u00E1s ut\u00E1n sem az internet \u00E9s telefon havid\u00EDjra?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "korlatoz",
+          "szolgaltatas"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-015",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mennyi az internet es telefon havidij?",
+          "AnswerSummary": "9 990 Ft, hatarido augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Annak a szamlaszama mennyi?",
+      "condensed": "Mennyi az internet \u00E9s telefon sz\u00E1mla sz\u00E1m?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "szamlaszam"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-016",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "Mennyi az internet es telefon havidij?",
+          "AnswerSummary": "9 990 Ft, hatarido augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a mosogep garanciaja meddig tart?",
+      "condensed": "Mennyi az internet \u00E9s telefon havid\u00EDja, valamint a mos\u00F3g\u00E9p garanci\u00E1ja meddig tart?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-017",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1., 64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a cascoert mennyit kell fizetni?",
+      "condensed": "Mennyi a casco biztos\u00EDt\u00E1s \u00E9ves d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "mennyi",
+          "fizet",
+          "osszeg"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-018",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1., 64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet reszletfizetest kerni?",
+      "condensed": "Nem lehet r\u00E9szletfizet\u00E9sre k\u00E9rni a lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDj\u00E1t?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "reszlet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-019",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1., 64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi tortenik ha 30 napon tul sem fizetunk?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha 30 napon t\u00FAl sem fizet\u00FCnk a lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDj\u00E1t?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "kotveny",
+          "megszunik"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-020",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a lakasbiztositas eves dija?",
+          "AnswerSummary": "2026. augusztus 1., 64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Annak mi a kotvenyszama?",
+      "condensed": "Milyen a lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDj\u00E1nak k\u00F6tv\u00E9nysz\u00E1ma?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "kotvenyszam"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-021",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco felulvizsgalat hatarideje?",
+          "AnswerSummary": "2026. szeptember 15.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es az egeszsegbiztositasi csomag mennyibe kerul?",
+      "condensed": "Mennyibe ker\u00FCl az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas"
+        ],
+        [
+          "mennyi",
+          "dij"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-022",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco felulvizsgalat hatarideje?",
+          "AnswerSummary": "2026. szeptember 15.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha elmulasztjuk a felulvizsgalatot?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmulasztjuk a casco fel\u00FClvizsg\u00E1lat hat\u00E1ridej\u00E9t?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "kart\u00E9r\u00EDt\u00E9s",
+          "szunetel",
+          "elmulaszt"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-023",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco felulvizsgalat hatarideje?",
+          "AnswerSummary": "2026. szeptember 15.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi az aktualis dij?",
+      "condensed": "Mennyi a casco fel\u00FClvizsg\u00E1lat aktu\u00E1lis d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "dij",
+          "osszeg"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-024",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco felulvizsgalat hatarideje?",
+          "AnswerSummary": "2026. szeptember 15.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a szuloi ertekezlet mikor lesz?",
+      "condensed": "Mikor lesz a sz\u00FCl\u0151i \u00E9rtekelet?",
+      "expectedConcepts": [
+        [
+          "szuloi",
+          "ertekez"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": true
+    },
+    {
+      "id": "h3-025",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi az egeszsegbiztositasi csomag havi dija?",
+          "AnswerSummary": "12 300 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es az utasbiztositas mennyibe kerul?",
+      "condensed": "Mennyi az utasbiztos\u00EDt\u00E1s havi d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "mennyi",
+          "dij",
+          "koltseg"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-026",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mennyi az egeszsegbiztositasi csomag havi dija?",
+          "AnswerSummary": "12 300 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem draga ez csak ket gyermekre?",
+      "condensed": "Mennyi az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag havi d\u00EDja k\u00E9t gyermekre?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas"
+        ],
+        [
+          "draga",
+          "csaladi"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-027",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mennyi az egeszsegbiztositasi csomag havi dija?",
+          "AnswerSummary": "12 300 Ft.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mit tartalmaz a csomag?",
+          "AnswerSummary": "Gyermek szureseket es szakorvosi konzultaciokat.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ebbe beletartozik a fogaszat is?",
+      "condensed": "Mennyi az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag havi d\u00EDja, \u00E9s mit tartalmaz?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas",
+          "csomag"
+        ],
+        [
+          "fogaszat"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-028",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Meddig kell megujitani az utasbiztositast?",
+          "AnswerSummary": "2026-09-10-ig.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha nem ujitjuk meg idoben?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem meguj\u00EDtjuk az utasbiztos\u00EDt\u00E1st id\u0151ben?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "megujit",
+          "idoben"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-029",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig kell megujitani az utasbiztositast?",
+          "AnswerSummary": "2026-09-10-ig.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a lakasbiztositas mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes a lak\u00E1sbiztos\u00EDt\u00E1s?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "esedekes",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-030",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Meddig kell megujitani az utasbiztositast?",
+          "AnswerSummary": "2026-09-10-ig.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Azt melyik biztosito adja?",
+      "condensed": "Melyik biztos\u00EDt\u00F3 adja az utasbiztos\u00EDt\u00E1st, amelynek hat\u00E1rideje 2026-09-10?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "biztosito",
+          "melyik"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-031",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a hutoszekreny garanciaja meddig tart?",
+      "condensed": "Mennyi a h\u0171t\u0151szekr\u00E9ny garanci\u00E1j\u00E1nak id\u0151tartama?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-032",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet meghosszabbitani a garanciat?",
+      "condensed": "Nem lehet meghosszabb\u00EDtani a mosogep garanci\u00E1j\u00E1nak id\u0151tartam\u00E1t?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "meghosszabbit",
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-033",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi kell a garancialis javitas igenylesehez?",
+      "condensed": "Milyen dokumentumokra van sz\u00FCks\u00E9g a mos\u00F3g\u00E9p garanci\u00E1lis jav\u00EDt\u00E1s\u00E1nak ig\u00E9nyl\u00E9s\u00E9hez?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "szamla",
+          "javitas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-034",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mikor volt a vasarlas datuma?",
+      "condensed": "Mikor volt a mosogep v\u00E1s\u00E1rl\u00E1s\u00E1nak d\u00E1tuma?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "vasarlas",
+          "datum"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-035",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+          "AnswerSummary": "2026. szeptember 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a laptop allapotfelmereset mikor kell csinaltatni?",
+      "condensed": "Mikor kell elv\u00E9gezni a laptop \u00E1llapotfelm\u00E9r\u00E9st?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "mikor",
+          "allapotfelmer"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-036",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+          "AnswerSummary": "2026. szeptember 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi tortenik ha elmulasztjuk a regisztraciot?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmulasztjuk a h\u0171t\u0151szekr\u00E9ny kiterjesztett garanci\u00E1j\u00E1nak regisztr\u00E1ci\u00F3j\u00E1t?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "kiterjesztett",
+          "alap"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-037",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+          "AnswerSummary": "2026. szeptember 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az mennyi ido az alap garanciahoz kepest?",
+      "condensed": "Meddig kell regisztr\u00E1lni a h\u0171t\u0151szekr\u00E9ny kiterjesztett garanci\u00E1j\u00E1t, az alap garancia id\u0151tartam\u00E1hoz k\u00E9pest?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "alap",
+          "36",
+          "honap"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-038",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptop allapotfelmeres idopontja?",
+          "AnswerSummary": "2026-08-30.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Ingyenes a felmeres?",
+          "AnswerSummary": "Igen, ingyenes.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kell elore bejelentkezni ra?",
+      "condensed": "Kell el\u0151re bejelentkezni a laptop \u00E1llapotfelm\u00E9r\u00E9sre?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "bejelentkez",
+          "idopont"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-039",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptop allapotfelmeres idopontja?",
+          "AnswerSummary": "2026-08-30.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a klima karbantartasa mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes a laptop \u00E1llapotfelm\u00E9r\u00E9s id\u0151pontja?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "karbantart",
+          "esedekes"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-040",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor van a klima eves kotelezo karbantartasa?",
+          "AnswerSummary": "2026. szeptember 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem eleg minden masodik evben csinaltatni?",
+      "condensed": "Nem el\u00E9g minden m\u00E1sodik \u00E9vben elv\u00E9geztetni a kl\u00EDma \u00E9ves k\u00F6telez\u0151 karbantart\u00E1s\u00E1t?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "eves",
+          "kotelezo"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-041",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van a klima eves kotelezo karbantartasa?",
+          "AnswerSummary": "2026. szeptember 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi tortenik ha nem csinaltatjuk meg?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem csin\u00E1ltatjuk meg a kl\u00EDma \u00E9ves k\u00F6telez\u0151 karbantart\u00E1s\u00E1t?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "garancia",
+          "ervenyet"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-042",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mikor van a klima eves kotelezo karbantartasa?",
+          "AnswerSummary": "2026. szeptember 20.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi a klima teljesitmenye?",
+      "condensed": "Mennyi a klima teljes\u00EDtm\u00E9nye?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "3.5",
+          "teljesitmeny",
+          "kw"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-043",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor kezdodik a 2026/2027-es tanev?",
+          "AnswerSummary": "Szeptember 1-jen.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a napkozis jelentkezes hatarideje mikor van?",
+      "condensed": "Mi a 2026/2027-es tan\u00E9v napk\u00F6zis jelentkez\u00E9si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "hatarid",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-044",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor kezdodik a 2026/2027-es tanev?",
+          "AnswerSummary": "Szeptember 1-jen.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet a tankonyveket korabban atvenni?",
+      "condensed": "Nem lehet kor\u00E1bban \u00E1tvenni a tank\u00F6nyveket a 2026/2027-es tan\u00E9vben?",
+      "expectedConcepts": [
+        [
+          "tankonyv"
+        ],
+        [
+          "atvetel",
+          "korabban"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-045",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mi a beiratkozasi hatarido uj tanuloknak?",
+          "AnswerSummary": "2026. augusztus 22.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha lekessuk a beiratkozast?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha lek\u00E9sik az \u00FAj tanul\u00F3k beiratkoz\u00E1s\u00E1t?",
+      "expectedConcepts": [
+        [
+          "beiratkoz"
+        ],
+        [
+          "hatarid",
+          "lekes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-046",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mi a beiratkozasi hatarido uj tanuloknak?",
+          "AnswerSummary": "2026. augusztus 22.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ahhoz kell szuletesi anyakonyvi kivonat is?",
+      "condensed": "Ahhoz kell sz\u00FClet\u00E9si anyak\u00F6nyvi kivonat is az \u00FAj tanul\u00F3k beiratkoz\u00E1si hat\u00E1rideje el\u0151tt?",
+      "expectedConcepts": [
+        [
+          "beiratkoz"
+        ],
+        [
+          "anyakonyvi",
+          "lakcimkartya"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-047",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a szuloi ertekezlet?",
+          "AnswerSummary": "2026. szeptember 8.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es az uszastanfolyam jelentkezesi hatarideje mikor van?",
+      "condensed": "Mi az uszastanfolyam jelentkez\u00E9si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "hatarid",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-048",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mikor van a szuloi ertekezlet?",
+          "AnswerSummary": "2026. szeptember 8.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mirol lesz szo?",
+          "AnswerSummary": "A tanev rendjerol es az osztalykirandulasrol.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kotelezo reszt venni rajta?",
+      "condensed": "K\u00F6telez\u0151 r\u00E9szt venni a sz\u00FCl\u0151i \u00E9rtekeleten?",
+      "expectedConcepts": [
+        [
+          "szuloi",
+          "ertekez"
+        ],
+        [
+          "kotelezo",
+          "reszt"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-049",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+          "AnswerSummary": "Orvosi igazolas szukseges.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha nem adjuk le idoben az igazolast?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem adjuk le id\u0151ben az orvosi igazol\u00E1st az uszastanfolyamra val\u00F3 jelentkez\u00E9shez?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "igazolas",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-050",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+          "AnswerSummary": "Orvosi igazolas szukseges.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyibe kerul a tanfolyam?",
+      "condensed": "Mennyibe ker\u00FCl az uszastanfolyam?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "mennyi",
+          "koltseg",
+          "ar"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-051",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Hol kell leadni a napkozis jelentkezesi lapot?",
+          "AnswerSummary": "Az iskolatitkarsagon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a beiratkozasi lapot hol kell leadni?",
+      "condensed": "Hol kell leadni a beiratkozasi lapot?",
+      "expectedConcepts": [
+        [
+          "beiratkoz"
+        ],
+        [
+          "hol",
+          "leadni"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-052",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Hol kell leadni a napkozis jelentkezesi lapot?",
+          "AnswerSummary": "Az iskolatitkarsagon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet emailben elkuldeni?",
+      "condensed": "Nem lehet emailben elk\u00FCldeni a napkozis jelentkez\u00E9si lapot?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "email",
+          "szemelyesen"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-053",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Hol kell leadni a napkozis jelentkezesi lapot?",
+          "AnswerSummary": "Az iskolatitkarsagon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha lekessuk a hataridot?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha lek\u00E9s\u00FCk a napkozis jelentkez\u00E9si lap lead\u00E1s\u00E1nak hat\u00E1ridej\u00E9t?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "hatarid",
+          "lekes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-054",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es Nagy Peter fogszabalyozasi kontrollja mikor van?",
+      "condensed": "Mikor van Nagy P\u00E9ter fogsab\u00E1lyoz\u00E1si kontrollja?",
+      "expectedConcepts": [
+        [
+          "Peter"
+        ],
+        [
+          "fogszabalyoz",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-055",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha nem tudunk elmenni idopontra?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha Kovacs Anna kontroll vizsg\u00E1lat\u00E1ra nem tudunk elmenni id\u0151pontra?",
+      "expectedConcepts": [
+        [
+          "Anna",
+          "kontroll"
+        ],
+        [
+          "atszervez",
+          "idopont"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-056",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet verlelet nelkul menni?",
+      "condensed": "Nem lehet Kovacs Anna kontroll vizsg\u00E1lata n\u00E9lk\u00FCl menni?",
+      "expectedConcepts": [
+        [
+          "Anna",
+          "kontroll"
+        ],
+        [
+          "verlelet"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-057",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mikor van Kovacs Anna kontroll vizsgalata?",
+          "AnswerSummary": "Augusztus 3-an.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mi a diagnozis?",
+          "AnswerSummary": "Legutobbi legzoszervi fertozes, gyogyulofelben.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Szedjen addig is gyogyszert?",
+      "condensed": "Szedjen Kovacs Anna kontroll vizsg\u00E1lata el\u0151tt is gy\u00F3gyszert?",
+      "expectedConcepts": [
+        [
+          "Anna"
+        ],
+        [
+          "gyogyszer"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-058",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+          "AnswerSummary": "Augusztus 18-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es Szabo Eszter szemeszeti szurese mikor van?",
+      "condensed": "Mikor van Szab\u00F3 Eszter szemeszeti sz\u0171r\u00E9s\u00E9nek k\u00F6vet\u0151 kontrollja?",
+      "expectedConcepts": [
+        [
+          "Eszter"
+        ],
+        [
+          "szemeszet",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-059",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+          "AnswerSummary": "Augusztus 18-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Neki fogkefevel is keszulnie kell?",
+      "condensed": "Nagypeternek fogkef\u00E9t is kell k\u00E9sz\u00FClnie a fogszab\u00E1lyoz\u00E1si kontrollja idej\u00E9n?",
+      "expectedConcepts": [
+        [
+          "Peter"
+        ],
+        [
+          "fogkefe",
+          "tisztit"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-060",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+          "AnswerSummary": "Augusztus 18-an.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha nem keszul fel ra rendesen?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha Nagy Peter fogszab\u00E1lyoz\u00E1si kontrollj\u00E1ra nem k\u00E9sz\u00FCl fel rendesen?",
+      "expectedConcepts": [
+        [
+          "Peter"
+        ],
+        [
+          "fogszabalyoz",
+          "vizsgalat"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-061",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van Szabo Eszter szemeszeti szurese?",
+          "AnswerSummary": "2026.09.02.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es Toth Balazs oltasa mikor van?",
+      "condensed": "Mikor van T\u00F3th Bal\u00E1zs szemeszeti sz\u0171r\u00E9s\u00E9nek hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-062",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mikor van Szabo Eszter szemeszeti szurese?",
+          "AnswerSummary": "2026.09.02.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi ideig tart a vizsgalat?",
+      "condensed": "Mennyi ideig tart Szabo Eszter szemeszeti sz\u0171r\u00E9s\u00E9nek vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "Eszter"
+        ],
+        [
+          "30",
+          "perc",
+          "ideig"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-063",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor van Szabo Eszter szemeszeti szurese?",
+          "AnswerSummary": "2026.09.02.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem kell rea elozetesen keszulni valamivel?",
+      "condensed": "Nem kell el\u0151zetesen k\u00E9sz\u00FClni valamivel Szabo Eszter szemeszeti sz\u00FCr\u00E9s\u00E9re?",
+      "expectedConcepts": [
+        [
+          "Eszter"
+        ],
+        [
+          "szemcsepp"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-064",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van Toth Balazs emlekeztetooltasa?",
+          "AnswerSummary": "2026-09-05.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha kihagyjuk az idopontot?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha kihagyjuk Toth Balazs emlekeztetoletanak az idopontjat?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas",
+          "idopont"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-065",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mikor van Toth Balazs emlekeztetooltasa?",
+          "AnswerSummary": "2026-09-05.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Azt hol kell csinaltatni?",
+      "condensed": "Hol kell elv\u00E9gezni Toth Balazs eml\u00E9keztet\u0151j\u00E9t?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "hol",
+          "rendelo"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-066",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "When is the electricity bill payment due?",
+          "AnswerSummary": "5 August 2026, GBP 62.40.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi a fogyasztas kWh-ban?",
+      "condensed": "Mennyi a villanyfogyaszt\u00E1s kWh-ban?",
+      "expectedConcepts": [
+        [
+          "electricity",
+          "villany",
+          "aram"
+        ],
+        [
+          "210",
+          "kwh",
+          "fogyasztas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-067",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "When is the electricity bill payment due?",
+          "AnswerSummary": "5 August 2026, GBP 62.40.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet keslekedni a fizetessel?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha kesleked\u00FCnk az elektromos \u00E1ramszolg\u00E1ltat\u00E1s sz\u00E1mla kifizet\u00E9s\u00E9vel?",
+      "expectedConcepts": [
+        [
+          "electricity",
+          "villany"
+        ],
+        [
+          "kamat",
+          "keses"
+        ]
+      ],
+      "matchedConcepts": 0,
+      "pass": false
+    },
+    {
+      "id": "h3-068",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "When is the home insurance renewal due?",
+          "AnswerSummary": "1 August 2026, GBP 340.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Van lehetoseg valtoztatni a szerzodesen?",
+      "condensed": "Van lehet\u0151s\u00E9g a h\u00E1zass\u00E1gi szerz\u0151d\u00E9s m\u00F3dos\u00EDt\u00E1s\u00E1ra?",
+      "expectedConcepts": [
+        [
+          "insurance",
+          "biztositas"
+        ],
+        [
+          "valtoztat",
+          "lejarat"
+        ]
+      ],
+      "matchedConcepts": 0,
+      "pass": false
+    },
+    {
+      "id": "h3-069",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "When is the home insurance renewal due?",
+          "AnswerSummary": "1 August 2026, GBP 340.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi az electricity szamla osszege?",
+      "condensed": "Mennyi az elektromos \u00E1ramszolg\u00E1ltat\u00E1s sz\u00E1mla \u00F6sszege?",
+      "expectedConcepts": [
+        [
+          "electricity",
+          "villany"
+        ],
+        [
+          "osszeg",
+          "62.40"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-070",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "When is Emma Wilson\u0027s follow-up appointment?",
+          "AnswerSummary": "3 August 2026.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha nem tud elmenni?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha Emma Wilson nem tud elmenni a k\u00F6vetkez\u0151 megbesz\u00E9l\u00E9s\u00E9re?",
+      "expectedConcepts": [
+        [
+          "Emma",
+          "Wilson"
+        ],
+        [
+          "atszervez",
+          "idopont"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-071",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "When is Emma Wilson\u0027s follow-up appointment?",
+          "AnswerSummary": "3 August 2026.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Neki kell tiz perccel korabban erkeznie?",
+      "condensed": "Emma Wilson k\u00F6vet\u0151 megbesz\u00E9l\u00E9s\u00E9nek id\u0151pontj\u00E1hoz k\u00E9pest kell tiz perccel kor\u00E1bban \u00E9rkeznie?",
+      "expectedConcepts": [
+        [
+          "Emma",
+          "Wilson"
+        ],
+        [
+          "korabban",
+          "erkez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-072",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "How long is the blender\u0027s warranty?",
+          "AnswerSummary": "24 months.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Meddig kell regisztralni a kiterjesztest?",
+      "condensed": "Meddig kell regisztr\u00E1lni a bl\u00E9zer kiterjesztett garanci\u00E1j\u00E1t?",
+      "expectedConcepts": [
+        [
+          "blender"
+        ],
+        [
+          "regisztral",
+          "kiterjeszt"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-073",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "How long is the blender\u0027s warranty?",
+          "AnswerSummary": "24 months.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem automatikus a kiterjesztett garancia?",
+      "condensed": "Nem automatikus a kiterjesztett garancia a kever\u0151g\u00E9p eset\u00E9n?",
+      "expectedConcepts": [
+        [
+          "blender"
+        ],
+        [
+          "regisztral",
+          "automatikus"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-074",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "When does the Riverside Summer Festival start?",
+          "AnswerSummary": "15 August 2026, James Carter\u0027s Weekend Pass.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kell fenykepes igazolvany is a belepeshez?",
+      "condensed": "Kell f\u00E9nyk\u00E9pes igazolv\u00E1ny is a Riverside Summer Festival bejut\u00E1s\u00E1hoz?",
+      "expectedConcepts": [
+        [
+          "festival",
+          "jegy"
+        ],
+        [
+          "igazolvany",
+          "belepes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-075",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "When does the Riverside Summer Festival start?",
+          "AnswerSummary": "15 August 2026, James Carter\u0027s Weekend Pass.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet visszateriteni a jegyet?",
+      "condensed": "Nem lehet visszat\u00E9r\u00EDteni a Riverside Summer Festival jegy\u00E9t?",
+      "expectedConcepts": [
+        [
+          "festival",
+          "jegy"
+        ],
+        [
+          "visszaterit"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-076",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a mosogep garanciaja?",
+          "AnswerSummary": "2027.08.01.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a laptop garanciaja meddig tart?",
+      "condensed": "Mikor jar le a laptop garanci\u00E1ja?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "24",
+          "honap",
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-077",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a mosogep garanciaja?",
+          "AnswerSummary": "2027.08.01.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mikor vasaroltuk a mosogepet?",
+      "condensed": "Mikor v\u00E1s\u00E1roltuk a mos\u00F3g\u00E9pet?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "2025",
+          "vasarlas"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-078",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor jar le a mosogep garanciaja?",
+          "AnswerSummary": "2027.08.01.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha meghibasodik utana?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha meghib\u00E1sodik a mos\u00F3g\u00E9p garanci\u00E1n k\u00EDv\u00FCl?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "szerviz",
+          "javitas"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-079",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mekkora a klima teljesitmenye?",
+          "AnswerSummary": "3.5 kW.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a hutoszekreny modellje mi?",
+      "condensed": "Mekkora a h\u0171t\u0151szekr\u00E9ny modellje?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "combi",
+          "400",
+          "model"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-080",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mekkora a klima teljesitmenye?",
+          "AnswerSummary": "3.5 kW.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem eleg csak a szurot tisztitani?",
+      "condensed": "Nem el\u00E9g csak a sz\u0171r\u0151t tiszt\u00EDtani a kl\u00EDma teljes\u00EDtm\u00E9ny\u00E9nek fenntart\u00E1sa \u00E9rdek\u00E9ben?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "karbantart"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-081",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Ki a lakasbiztositas szerzodoje?",
+          "AnswerSummary": "Kovacs Csalad.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ok mikor kotottek a szerzodest?",
+      "condensed": "Mikor k\u00F6t\u00F6tt\u00E9k meg a lak\u00E1sbiztos\u00EDt\u00E1s szerz\u0151d\u00E9st?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "szerzodes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-082",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Ki a lakasbiztositas szerzodoje?",
+          "AnswerSummary": "Kovacs Csalad.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a casco szerzodoje ki?",
+      "condensed": "Ki a casco biztos\u00EDt\u00E1s szerz\u0151d\u0151je?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "szerzodo",
+          "Nagy"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-083",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Milyen ingatlant fed a lakasbiztositas?",
+          "AnswerSummary": "Csaladi haz, Budapest.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha koltozunk?",
+      "condensed": "Mi van, ha koltoz\u00FCnk a lak\u00E1sbiztos\u00EDt\u00E1s keret\u00E9ben?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "koltoz",
+          "ingatlan"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-084",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mikor esedekes a lakasbiztositas dija?",
+          "AnswerSummary": "Augusztus 1.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mennyi a dij?",
+          "AnswerSummary": "64 500 Ft.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Van kedvezmeny ha egyben fizetjuk?",
+      "condensed": "Van kedvezm\u00E9ny, ha egyben fizetj\u00FCk a lak\u00E1sbiztos\u00EDt\u00E1s d\u00EDj\u00E1t?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "biztositas"
+        ],
+        [
+          "kedvezmeny",
+          "egyben"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-085",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Milyen gepjarmure vonatkozik a casco?",
+          "AnswerSummary": "ABC-123 rendszamu auto.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es az utasbiztositas kire vonatkozik?",
+      "condensed": "Milyen g\u00E9pj\u00E1rm\u0171re vonatkozik az utasbiztos\u00EDt\u00E1s?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "csalad",
+          "Toth"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-086",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Milyen gepjarmure vonatkozik a casco?",
+          "AnswerSummary": "ABC-123 rendszamu auto.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem szamit ha mas vezeti az autot?",
+      "condensed": "Milyen g\u00E9pj\u00E1rm\u0171re vonatkozik a casco, ha m\u00E1s vezeti az aut\u00F3t?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "vezeti",
+          "auto"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-087",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Milyen gepjarmure vonatkozik a casco?",
+          "AnswerSummary": "ABC-123 rendszamu auto.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha eladjuk az autot?",
+      "condensed": "Mi t\u00F6rt\u00E9nik a casco biztos\u00EDt\u00E1ssal, ha eladjuk az ABC-123 rendsz\u00E1m\u00FA aut\u00F3t?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "elad",
+          "auto"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-088",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Milyen konzultaciokat tartalmaz az egeszsegbiztositasi csomag?",
+          "AnswerSummary": "Gyermek szureseket es szakorvosi konzultaciokat.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a utasbiztositas mit fedez?",
+      "condensed": "Milyen konzult\u00E1ci\u00F3kat tartalmaz az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag, \u00E9s mit fedez a utasbiztos\u00EDt\u00E1s?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "fedez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-089",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Milyen konzultaciokat tartalmaz az egeszsegbiztositasi csomag?",
+          "AnswerSummary": "Gyermek szureseket es szakorvosi konzultaciokat.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyibe kerulne csak a szakorvosi resz kulon?",
+      "condensed": "Mennyibe ker\u00FClne az egeszsegbiztositasi csomagb\u00F3l k\u00FCl\u00F6n a szakorvosi konzultaci r\u00E9sz?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas"
+        ],
+        [
+          "mennyi",
+          "kulon",
+          "koltseg"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-090",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mit kell tenni ha nem tudunk elmenni a fogszabalyozasi kontrollra?",
+          "AnswerSummary": "Legalabb 24 oraval elotte at kell szervezni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a szemeszeti szures eseten is ennyi az ido?",
+      "condensed": "Mit kell tenni, ha nem tudunk elmenni a szemeszeti sz\u00FCr\u00E9si kontrollra?",
+      "expectedConcepts": [
+        [
+          "szemeszet",
+          "Eszter"
+        ],
+        [
+          "24",
+          "ora",
+          "atszervez"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-091",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Milyen dokumentumok kellenek a beiratkozashoz?",
+          "AnswerSummary": "Szuletesi anyakonyvi kivonat es lakcimkartya.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a napkozis jelentkezeshez mi kell?",
+      "condensed": "Milyen dokumentumok kellenek a napk\u00F6zis jelentkez\u00E9shez?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "jelentkezesi",
+          "lap"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-092",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Milyen dokumentumok kellenek a beiratkozashoz?",
+          "AnswerSummary": "Szuletesi anyakonyvi kivonat es lakcimkartya.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem eleg csak a lakcimkartya?",
+      "condensed": "Nem elegend\u0151 csak a lakc\u00EDmk\u00E1rtya a beiratkoz\u00E1shoz?",
+      "expectedConcepts": [
+        [
+          "beiratkoz"
+        ],
+        [
+          "anyakonyvi"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-093",
+      "category": "pronoun",
+      "conversation": [
+        {
+          "Question": "Mi tortenik ha elmarad a klima karbantartas?",
+          "AnswerSummary": "A garancia ervenyet vesztheti.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az a mosogepre is igaz?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmarad a mos\u00F3g\u00E9p karbantart\u00E1sa?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "h3-094",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mi tortenik ha elmarad a klima karbantartas?",
+          "AnswerSummary": "A garancia ervenyet vesztheti.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es ha csak keson csinaltatjuk meg?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha csak k\u00E9s\u0151n csin\u00E1ltatjuk meg a kl\u00EDma karbantart\u00E1s\u00E1t?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "karbantart",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-095",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mikor van a napkozis jelentkezes hatarideje?",
+          "AnswerSummary": "2026. augusztus 28.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Hol kell leadni?",
+          "AnswerSummary": "Az iskolatitkarsagon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Elektronikusan is elkuldheto?",
+      "condensed": "Elektronikusan is leadhat\u00F3 a napk\u00F6zis jelentkez\u00E9s?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "elektronikus",
+          "email"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-096",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Milyen fertozese volt Kovacs Annanak?",
+          "AnswerSummary": "Legzoszervi fertozes, gyogyulofelben.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es Toth Balazsnak milyen oltasa esedekes?",
+      "condensed": "Milyen olt\u00E1sa esed\u00E9kes T\u00F3th Bal\u00E1zsnak?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-097",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Milyen fertozese volt Kovacs Annanak?",
+          "AnswerSummary": "Legzoszervi fertozes, gyogyulofelben.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mennyi ideje van gyogyulasban?",
+      "condensed": "Mennyi ideje van Kovacs Ann\u00E1nak gy\u00F3gyul\u00E1sban?",
+      "expectedConcepts": [
+        [
+          "Anna"
+        ],
+        [
+          "gyogyul"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-098",
+      "category": "cross",
+      "conversation": [
+        {
+          "Question": "How long is the blender\u0027s warranty?",
+          "AnswerSummary": "24 months.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Es a villanyszamla hatarideje mikor van?",
+      "condensed": "Mi a villanysz\u00E1mla fizet\u00E9si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "villany",
+          "aram",
+          "electricity"
+        ],
+        [
+          "hatarid",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-099",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mennyi a mosogep garanciajanak idotartama?",
+          "AnswerSummary": "24 honap.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem hosszabbithato meg fizetve?",
+      "condensed": "Nem hosszabb\u00EDthat\u00F3 meg a mos\u00F3g\u00E9p garanci\u00E1ja fizetve?",
+      "expectedConcepts": [
+        [
+          "mosogep"
+        ],
+        [
+          "meghosszabbit",
+          "hosszabbit"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "h3-100",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van a napkozis jelentkezes hatarideje?",
+          "AnswerSummary": "2026. augusztus 28.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi van ha kesobb szeretnenk jelentkezni?",
+      "condensed": "Mi van, ha k\u00E9s\u0151bb szeretn\u00E9nk jelentkezni a napkozisra?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "hatarid",
+          "kesobb"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+Az alábbi beszélgetés korábbi fordulatai és egy új, önmagában nem
+értelmezhető követő kérdés alapján fogalmazd át a követő kérdést egy
+ÖNÁLLÓ, teljesen érthető kérdéssé, amely a korábbi kontextus nélkül is
+egyértelmű.
+
+Szabályok:
+1. Ne válaszolj a kérdésre, csak fogalmazd át.
+2. A lehető legkevesebbet változtass: csak azt told be, ami a korábbi
+   fordulatból hiányzik (pl. a témát/nevet, amire a követő kérdés utal).
+3. Ne adj hozzá olyan részletet, dátumot vagy állítást, ami nem szerepelt
+   sem a korábbi fordulatban, sem a követő kérdésben.
+4. Ügyelj a helyesírásra — ne írj el szavakat.
+5. Ha a bemeneti szöveg ékezetek nélkül van írva, a válaszodban akkor is
+   helyes, ékezetes magyar szavakat használj — de ügyelj arra, hogy NE
+   keverd össze hasonló hangzású, eltérő jelentésű szóval (pl. az
+   ékezet nélküli "ertekezlet" jelentése "értekezlet", NEM "értekelet";
+   a "mosogep" jelentése "mosógép", NEM "mosogató").
+6. A követő kérdés MINDIG egy ÚJ szempontot ad hozzá az előző fordulathoz
+   (pl. tagadás, feltétel, következmény, összehasonlítás) — a kondenzált
+   kérdésnek EZT az új szempontot kell tartalmaznia. SOHA ne csak
+   szó szerint megismételd az eredeti kérdést a követő kérdés tartalma
+   nélkül.
+
+Példák:
+
+Korábbi fordulatok:
+1. Kérdés: Mikor jár le a Toyota biztosítása?
+   Válasz-összegzés: 2026-09-14-én jár le.
+
+Követő kérdés: És a Fordé?
+Jó válasz: {"rewrittenQuestion": "Mikor jár le a Ford biztosítása?"}
+
+Korábbi fordulatok:
+1. Kérdés: Mi a vízdíj fizetési határideje?
+   Válasz-összegzés: Augusztus 20.
+
+Követő kérdés: Hát az internetszámláé?
+Jó válasz: {"rewrittenQuestion": "Mi az internetszámla fizetési határideje?"}
+
+Korábbi fordulatok:
+1. Kérdés: Mikor van a casco felülvizsgálat határideje?
+   Válasz-összegzés: 2026. szeptember 15.
+
+Követő kérdés: És ha elmulasztjuk?
+Jó válasz: {"rewrittenQuestion": "Mi történik, ha elmulasztjuk a casco felülvizsgálat határidejét?"}
+(A követő kérdés egy ÚJ szempontra — a mulasztás következményére — kérdez rá, nem
+csak megismétli az eredeti kérdést; a kondenzált kérdésnek ezt az új szempontot kell
+tükröznie, a korábbi fordulat témájával kiegészítve.)
+
+Korábbi fordulatok:
+1. Kérdés: Mikor van a klíma éves kötelező karbantartása?
+   Válasz-összegzés: 2026. szeptember 20.
+
+Követő kérdés: Nem lehet korábban elvégeztetni?
+Rossz válasz (NE ezt add): {"rewrittenQuestion": "Mikor van a klíma éves kötelező karbantartása?"}
+(HIBA: ez csak megismétli az eredeti kérdést, figyelmen kívül hagyva a követő kérdés
+saját tartalmát — a "nem lehet korábban" kérdést.)
+Jó válasz: {"rewrittenQuestion": "Nem lehet korábban elvégeztetni a klíma éves kötelező karbantartását?"}
+
+Most a valódi eset:
+
+Korábbi fordulatok:
+{{conversation}}
+
+Követő kérdés: {{question}}
+
+Válasz JSON formátumban:
+{"rewrittenQuestion": "..."}
