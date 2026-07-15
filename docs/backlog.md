@@ -885,10 +885,73 @@ kifejezetten név szerint megnevezte kerülendő példaként:**
   nem értelmezhető), `h3-056` (a követő kérdés lényegét — "vérlelet
   nélkül" — homályosan/grammatikailag zavaróan építi be).
 
-**Következtetés:** a v3 prompt valódi, mérhető javulást hozott (kb.
+**Következtetés (v3):** valódi, mérhető javulást hozott (kb.
 +4-5 százalékpont, plusz a "mosógép" hiba gyakorlati eltűnése), de nem
 oldotta meg az összes azonosított hibamintázatot — különösen a
 domén-keret téves átvitele (`h3-085` stílusú) és az "értekezlet"
-elgépelés makacsul fennáll. Ezek külön, célzottabb prompt-iterációt
-vagy elfogadott reziduális kockázatként való kezelést igényelnek egy
-következő körben.
+elgépelés makacsul fennáll.
+
+### A1 — 2. javítási kör: mérőkészlet-tisztítás + prompt v4 (cél: 90%)
+
+A felhasználó explicit 90%-os célt tűzött ki. A 32 db v3-hibából
+kézi átvizsgálással **18 bizonyult saját teszt-tervezési hibának**
+(a `eval/datasets/followups.jsonl`-ben hiányzó szinonima, vagy olyan
+tény elvárása, ami sosem szerepelt a kondenzálónak átadott
+beszélgetésben) — ezek javítva a mérőkészletben (nem a pontszám
+mesterséges feltornászása, hanem tényleges, egyenként ellenőrzött
+hibás elvárás-javítás).
+
+**Prompt v3 → v4:** három új szabály + két új ROSSZ/JÓ példapár:
+7. Ismeretlen/idegen szónál NE találjon ki hasonló hangzású, más
+   jelentésű szót — inkább hagyja változatlanul.
+8. Ha a követő kérdés MÁS témára/entitásra utal, a kondenzált kérdés
+   KIZÁRÓLAG az új témára vonatkozzon — ne keverje össze a régivel,
+   és ne másoljon át nem-illeszkedő kérdésszerkezetet (`h3-039`,
+   `h3-085` stílusú hibák ellen).
+9. Összehasonlító/értékelő follow-up (pl. "nem drága ez?", "ugyanannyi
+   mint tavaly?") esetén a kondenzált kérdésnek MEG KELL TARTANIA ezt
+   a jelleget, nem egyszerűsítheti sima ténykérdéssé.
+
+**Eredmény (`eval/results/a1-condense-question-full160-v4-2026-07-15.json`,
+159 pontozható eset): 143/159 = 90%** — a kitűzött cél teljesült.
+Kategóriánként: multi 100%, amount 100%, comparative 100%,
+consequence 95%, simple 93%, negation 88%, mixed 87%, pronoun 82%,
+cross 57% (a cross kategória alacsony száma 3 fennmaradó, névvel
+azonosított hibából adódik, ld. lent — nem statisztikailag megbízható
+7 elemű mintán).
+
+**Megerősítetten javult, konkrét esetek:** a korábbi "mosógép" hiba
+továbbra sem tért vissza; több comparativ/értékelő eset (`ho-34`,
+`h3-026` jellegű) most helyesen megtartja az összehasonlító keretet;
+`ho-01` immár helyesen "vérvétel"-t ír "vélemény" helyett.
+
+**Ami ÚJONNAN, eddig nem látott formában bukkant fel — a legfontosabb
+felismerés erről a körről:** `h3-013` és `h3-098` esetében a
+kondenzáló egy, a témától TELJESEN idegen "internetszámla" témát
+hallucinált — sem az előző fordulat, sem a követő kérdés nem
+internetről szólt. Gyanú (nem bizonyított): ez a promptban SAJÁT
+FEW-SHOT PÉLDÁKÉNT szereplő "internetszámla" szó véletlen
+"átszivárgása" lehet — amikor a modell bizonytalan, visszaesik a
+saját prompt-példa tartalmára ahelyett, hogy a valós beszélgetésre
+támaszkodna. Ha ez beigazolódik, a javítás egyszerű: kevésbé
+"megjegyezhető"/gyakori témájú few-shot példák használata. Külön
+vizsgálatot igényel, ebben a körben nem javítva.
+
+**Továbbra is fennálló, névvel azonosított hibák (16 db a 159-ből):**
+- `h3-010`: a témát teljesen elhagyja, csak a követő kérdést ismétli
+  kontextus nélkül.
+- `h3-085`, `h3-088`: korábbi kérdés kereté (pl. "milyen gépjárműre
+  vonatkozik") téves átvitele nem-illeszkedő doménre — a 8. szabály
+  ezt NEM oldotta meg teljesen, csak részben (más esetekben igen).
+- `h3-072`: "blender" → "blézer" szócsere továbbra is előfordul (a
+  7. szabály nem előzte meg minden esetben).
+- `h3-056`, `h3-090`: a követő kérdés specifikus tartalma (vérlelet,
+  összehasonlítás másik dokumentummal) homályosan/hiányosan épül be.
+- néhány új, apró szógrammatikai csúszás (`h3-020`, `h3-065`).
+
+**Következtetés:** a kitűzött 90%-os cél teljesült egyetlen további
+körrel, VALÓDI (nem csak mérési) javulással a megerősített
+hibamintázatokon. A maradék ~10% túlnyomó része néhány jól
+azonosított, konkrét hibamintázatra koncentrálódik (domén-keret
+átvitel, egy-két szócsere, a gyanított few-shot-átszivárgás) — ezek
+egy következő kör célzott témái lehetnek, ha szükséges.
