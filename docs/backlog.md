@@ -732,3 +732,58 @@ javítva/pótolva.
 finomítása) — ez explicit módon a `07-llm-melyebb-integracio.md` külön,
 már saját kapuval (F1+F2 merge) rendelkező, önálló kezdeményezésére van
 halasztva, nem a 06-terv hatóköre.
+
+## 07-llm-melyebb-integracio — 1. hullám
+
+### Kártya A1 — Többfordulós kontextus (query condensation)
+
+**Megvalósítva:** `SearchRequest.Conversation` (opcionális, null = mai
+egyfordulós viselkedés) · `IQuestionCondenser`/`OllamaQuestionCondenser` +
+`condense-question.v1.txt` prompt · `QaHandler.ShouldCondense` heurisztika
+(<40 karakter VAGY névmással/kötőszóval kezdődik: és/de/hát/akkor/az/azt/
+ő/őt/neki/ez/ezt/annak/ahhoz) · `AiCall` audit-bejegyzés minden
+kondenzálási körre (`entityType: "QuestionCondenser"`, eredeti+kondenzált
+kérdéssel) · FE: `search.facade.ts` `ask()` automatikusan felépíti az
+utolsó 6, valódi Q&A-választ kapott `history()`-bejegyzésből a
+`conversation`-t (Filter/Text/Semantic-módú bejegyzések, amiknek nincs
+`answer`-je, kimaradnak).
+
+**Mellékesen felfedezett, javított gap:** az "Auditálhatóság" MUST-
+invariáns ("minden LLM-kör `AiCall` audit-bejegyzés") a kártya
+megkezdésekor CSAK a `ToolCallPlanner` parse-hiba ágán teljesült — a
+sikeres tool-hívás, és a Classify/Summarize/Deadline/Task/QA hívások
+EGYIKE sem naplózott `AiCall`-t soha. A `QaHandler`-be bekötött
+kondenzálás-audit ÚJ, korábban nem létező mintát vezet be — a többi
+meglévő LLM-hívás retrofit-auditálása külön kezdeményezés (kívül esik
+A1 scope-ján, de érdemes felvenni egy jövőbeli kártyaként, ha az
+invariáns valóban MINDEN körre vonatkozik).
+
+**Élő verifikáció (`eval/datasets/followups.jsonl`,
+`eval/results/a1-condense-question-2026-07-15.json`, élő Ollama-stack,
+`qwen3-coder:30b`):** 6 kézzel írt magyar follow-up-pár ellenőrizve
+(kulcsszó-alapú, a `Metrics.ContainsKeyword` mintájával) — **4/6 PASS**.
+A 2 hibás eset:
+- `fu-05`: a modell elgépelte a választ ("értekelet" "értekezlet"
+  helyett) — LLM-helyesírási hiba, nem kondenzálás-logikai probléma.
+- `fu-06`: a follow-up ("Hát az internetszámláé?") önmagában
+  kétértelmű (ár vagy határidő?), a modell az ár-értelmezést
+  választotta, holott az előző fordulat kontextusa (`Mi a vízdíj
+  fizetési határideje?`) a határidő-értelmezést sugallta — valódi,
+  bár enyhe, kondenzálás-minőségi hiányosság kétértelmű follow-upokon.
+
+Egyik hiba sem blokkoló: a `CondenseAsync` parse-hiba esetén az EREDETI
+kérdésre esik vissza (soha nem dob), így a retrieval mindig kap egy
+használható kérdést; a fenti két eset is szintaktikailag helyes,
+csak szemantikailag pontatlan kondenzálást adott.
+
+**Tesztek:** BE unit (`QaHandlerTests.ShouldCondense_ReturnsExpected` —
+4 eset; `PipelineGoldenTests` 2 új stub-teszt a sikeres és a parse-hiba
+ágra) · FE vitest (`search.spec.ts` 4 új teszt: üres history = nincs
+`conversation` mező, follow-up felveszi az előző Q&A-fordulatot,
+nem-Q&A bejegyzések kimaradnak, 6-os limit + legrégebbi eldobása).
+**Nem került lefedésre** (Testcontainers/Docker Desktop npipe-korlát,
+lásd 06-terv záró jegyzet): `QaHandler.SearchAsync` teljes, élő
+integrációs tesztje — a `HybridSearchHandler`/`AggregateSearchHandler`
+`sealed` osztályok, valódi DB nélkül nem mockolhatók egységtesztben, az
+API-integrációs (`SearchExampleTests`-stílusú) verzió pedig
+Testcontainers Postgres-t igényelne, ami ezen a gépen nem indítható.

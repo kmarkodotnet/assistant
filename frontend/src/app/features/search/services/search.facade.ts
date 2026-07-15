@@ -7,7 +7,23 @@ import type {
   SearchResponse,
   SavedSearchDto,
   SearchEntry,
+  ConversationTurn,
 } from '../models/search.dto';
+
+/** Utolsó 6 forduló, amelyeknek valódi Q&A válaszuk volt (07-llm-melyebb-integracio A1) —
+ * Filter/Text/Semantic módú előzmény-bejegyzéseknek nincs answerSummary-juk, ezek kimaradnak. */
+const MAX_CONVERSATION_TURNS = 6;
+
+function buildConversation(history: SearchEntry[]): ConversationTurn[] {
+  return history
+    .filter(e => !!e.response.answer)
+    .slice(-MAX_CONVERSATION_TURNS)
+    .map(e => ({
+      question: e.query.query,
+      answerSummary: e.response.answer!,
+      referencedIds: e.response.answerSources ?? [],
+    }));
+}
 
 function findPendingEntry(
   history: SearchEntry[],
@@ -34,7 +50,10 @@ export class SearchFacade {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const response: SearchResponse = await firstValueFrom(this.api.search(query));
+      const conversation = buildConversation(this.history());
+      const requestWithConversation: SearchRequest =
+        conversation.length > 0 ? { ...query, conversation } : query;
+      const response: SearchResponse = await firstValueFrom(this.api.search(requestWithConversation));
       const entry: SearchEntry = {
         query,
         response,

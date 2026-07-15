@@ -1,5 +1,13 @@
 export type SearchMode = 'Auto' | 'Filter' | 'Text' | 'Semantic' | 'Qa' | 'Command';
 
+/** Egy korábbi beszélgetés-fordulat (07-llm-melyebb-integracio A1) — a kontextus a
+ * kérésben utazik, nincs szerveroldali beszélgetés-perzisztencia. */
+export interface ConversationTurn {
+  question: string;
+  answerSummary: string;
+  referencedIds: string[];
+}
+
 export interface SearchRequest {
   query: string;
   mode: SearchMode;
@@ -11,6 +19,8 @@ export interface SearchRequest {
   relatedFamilyMemberId?: string;
   page?: number;
   pageSize?: number;
+  /** Az utolsó néhány fordulat, régiről újra — csak Qa módban vesszük figyelembe. */
+  conversation?: ConversationTurn[];
 }
 
 export interface SearchHit {

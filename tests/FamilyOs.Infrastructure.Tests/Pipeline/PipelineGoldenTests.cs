@@ -258,6 +258,52 @@ public sealed class PipelineGoldenTests
         result.Summary.Should().NotBeNullOrEmpty();
     }
 
+    [Fact]
+    public async Task Pipeline_WithStubProvider_CondensesFollowUpQuestion()
+    {
+        // Arrange (07-llm-melyebb-integracio A1)
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.CondenseQuestion] = "{\"rewrittenQuestion\": \"Mikor jár le a Ford biztosítása?\"}",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var condenser = new OllamaQuestionCondenser(factory, NullLogger<OllamaQuestionCondenser>.Instance);
+        var conversation = new[]
+        {
+            new FamilyOs.Application.Search.Dtos.ConversationTurn(
+                "Mikor jár le a Toyota biztosítása?", "2026-09-14-én jár le.", ["chunk-1"]),
+        };
+
+        // Act
+        var result = await condenser.CondenseAsync("És a Fordé?", conversation);
+
+        // Assert
+        result.Should().Be("Mikor jár le a Ford biztosítása?");
+    }
+
+    [Fact]
+    public async Task Pipeline_WithStubProvider_CondenseInvalidJson_FallsBackToOriginalQuestion()
+    {
+        // Arrange
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.CondenseQuestion] = "This is not valid JSON",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var condenser = new OllamaQuestionCondenser(factory, NullLogger<OllamaQuestionCondenser>.Instance);
+        var conversation = new[]
+        {
+            new FamilyOs.Application.Search.Dtos.ConversationTurn("Q", "A", []),
+        };
+
+        // Act
+        var result = await condenser.CondenseAsync("És a Fordé?", conversation);
+
+        // Assert: parse failure must never throw — falls back to the original question so
+        // retrieval still runs (rather than surfacing an empty/broken query downstream).
+        result.Should().Be("És a Fordé?");
+    }
+
     /// <summary>
     /// Stub provider factory that always returns the in-memory provider.
     /// </summary>
