@@ -19,11 +19,16 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Prompts\*.txt" />
-    <!-- NTextCat language profile — copied to output so NTextCatLanguageDetector can load it -->
-    <None Include="$(NuGetPackageFolders)ntextcat\0.3.65\content\Core14.profile.xml"
+    <!-- NTextCat language profile — copied to output so NTextCatLanguageDetector can load it.
+         NuGetPackageFolders is a SEMICOLON-separated list (fallback folders included) — using it
+         directly here produced a garbled, non-existent path, so Exists() silently evaluated to
+         false and this file was NEVER actually deployed anywhere (confirmed absent from both the
+         test output directory and the running Workers container — 06-ai-minoseg-vegrehajtasi-terv
+         F8). NuGetPackageRoot is the single canonical global-packages-folder path instead. -->
+    <None Include="$(NuGetPackageRoot)ntextcat\0.3.65\content\Core14.profile.xml"
           CopyToOutputDirectory="PreserveNewest"
           Link="Core14.profile.xml"
-          Condition="Exists('$(NuGetPackageFolders)ntextcat\0.3.65\content\Core14.profile.xml')" />
+          Condition="Exists('$(NuGetPackageRoot)ntextcat\0.3.65\content\Core14.profile.xml')" />
   </ItemGroup>
 
 </Project>

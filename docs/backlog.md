@@ -525,3 +525,124 @@ külön kártyát igényel, F7 scope-ján kívül esik.
    null = globális `OllamaOptions.TimeoutSeconds`) — a `summarize`
    feladat 180s-ra van állítva (nagy dokumentumokon a 120s kevés lehet),
    a többi a globális 120s-on marad.
+
+## F8 — Nyelvkezelés és OCR (06-ai-minoseg-vegrehajtasi-terv)
+
+**Feltárt drift #1 — a NuGet nyelvi profil sosem került ki sehova (P1,
+javítva):** a `FamilyOs.Infrastructure.Ai.csproj` a `$(NuGetPackageFolders)`
+MSBuild property-t (pontosvesszővel elválasztott lista, fallback
+mappákkal együtt) egyetlen útvonalként kezelte a `Core14.profile.xml`
+másolásához — az `Exists()` feltétel emiatt mindig hamisra értékelődött,
+és a fájl SOHA nem került ki egyetlen output mappába sem, beleértve a
+futó Workers-konténert (`docker exec assistant2-workers-1 find /
+-iname "Core14*"` üres eredményt adott). Ennek következtében
+`NTextCatLanguageDetector.Detect()` csendben mindig `"unknown"`-t adott
+vissza — minden dokumentumra, minden környezetben, production-ben is.
+**Javítva:** a helyes, egyetlen kanonikus útvonalat adó
+`$(NuGetPackageRoot)` property-re cserélve; clean rebuild után a
+profil ténylegesen megjelenik mind az `Infrastructure.Ai`, mind a
+`Infrastructure.Tests` output mappájában.
+
+**Feltárt drift #2 — a bundled NTextCat profil nem ismeri a magyart (P2,
+NEM javítva, külön kezdeményezést igényel):** a fenti javítás UTÁN
+kiderült, hogy a NuGet-csomaggal érkező `Core14.profile.xml` saját XML
+fejléckommentje szerint mindössze 14 nyelvet fed le (`dan, deu, eng,
+fra, ita, jpn, kor, nld, nor, por, rus, spa, swe, zho`) — **magyar
+(`hun`) nincs köztük**. Empirikusan is megerősítve: több valós magyar
+szövegminta mindegyike más nyelvre (`en`, `es`, `no`) lett tévesen
+klasszifikálva, sosem `hu`-ra. Mivel a termék elsődlegesen magyar
+nyelvű dokumentumokat dolgoz fel, a `DetectLanguageJobRunner` jelenlegi
+egy-nyelvű rövidzárlata (`SupportedLanguages` egyetlen bejegyzés esetén
+a detektálás ki sem fut, minden dokumentum `"hu"`-nak számít) a
+GYAKORLATBAN pontosabb eredményt ad, mint a (magyarul tudatlan)
+detektor tényleges lefuttatása. **⛔ Emberi döntés (a felhasználó
+kifejezett választása alapján):** `Ai:Ollama:SupportedLanguages` marad
+egyetlen bejegyzés (`"hu"`) — a multi-nyelvű detektálás bekapcsolása
+(pl. `"hu;en"`) elvetve, amíg nincs magyarul is működő
+klasszifikátor/profil. Ez külön kezdeményezésként kezelendő (más
+NTextCat-profil beszerzése, vagy más klasszifikátor-könyvtár, pl.
+fastText/lingua bevezetése) — F8 scope-ján kívül esik. Regressziós
+teszt (`NTextCatLanguageDetectorTests.
+Detect_HungarianText_KnownGap_DoesNotDetectHu`) dokumentálja és őrzi ezt
+a viselkedést, hogy ha a profil valaha javul, az azonnal kiderüljön.
+
+**Feltárt drift #3 — a szkennelt/kép-alapú PDF-ek csendben nulla
+szöveget adnak (P2, NEM javítva ezen a kártyán, külön ADR-szintű
+döntést igényel):** a `CompositeDocumentTextExtractor.ExtractPdfAsync`
+`PdfTextLayerExtractor` (PdfPig) sikertelensége esetén a
+`TesseractOcrExtractor`-ra esik vissza, de az utóbbi `Pix.
+LoadFromMemory(bytes)`-t hív közvetlenül a nyers PDF-bájtokon — a
+Leptonica ezt nem tudja értelmezni (nem raszterkép-formátum), belül
+dob egy hibát, amit a meglévő try/catch némán elnyel, üres
+`ExtractionResult`-tal térve vissza. Gyakorlatban: egy szkennelt/kép-
+alapú PDF feltöltésekor NULLA kinyert szöveg keletkezik, LÁTHATÓ HIBA
+NÉLKÜL. **⛔ Emberi döntés (a felhasználó kifejezett választása
+alapján):** F8 scope-ja a ténylegesen működő útvonalra (közvetlen
+képfeltöltés) korlátozódik; a szkennelt-PDF javítás egy új PDF-
+raszterizáló függőséget igényelne (pl. PDFtoImage/PDFium, Ghostscript),
+aminek RPi-deploy hatása van — külön kártya/ADR-döntés szükséges,
+jelenleg csak dokumentálva.
+
+**OCR-előfeldolgozás mérése (`eval/scanned/`) — a binarizálás dobva,
+a card feltevésével ellentétben:** két szintetikus, enyhén elforgatott,
+zajos, alacsony JPEG-minőségű "telefonos scan"-t szimuláló mintát
+generáltunk (`en-invoice-01-scan.jpg`, `szamla-01-scan.jpg`, mellettük
+a pontos ground-truth szöveggel), és egy egyszeri, eldobható
+Levenshtein-alapú CER-mérő konzolalkalmazással hasonlítottuk össze a
+`TesseractOcrExtractor` új `Preprocess` lépéseinek hatását ugyanazon a
+két mintán, angol és magyar nyelven, több paraméter-kombinációval:
+
+| lépés | en CER | hu CER |
+|---|---|---|
+| (nincs előfeldolgozás) | 3,7% | 3,2% |
+| **deskew** | **3,1%** | **2,9%** |
+| Otsu-adaptive (48,48,9,9,0.1 — a kártya eredeti feltevezett paraméterei) | 52,0% | 38,3% |
+| Otsu-adaptive (200,200,20,20,0.1) | 25,1% | 41,7% |
+| Otsu-adaptive (400,400,40,40,0.1) | 66,7% | 3,2% |
+| Sauvola (window=15) | 4,8% | 4,1% |
+| Sauvola (window=35) | 4,5% | 47,8% |
+
+A `deskew` lépés (Tesseract/Leptonica `Pix.Deskew()`) konzisztensen,
+kis mértékben JAVÍT mindkét mintán, és eleve biztonságos — alacsony
+bizalmi szint esetén Leptonica saját maga esik vissza az eredeti kép
+klónjára. Ezzel szemben a binarizálás (akár Otsu-adaptive, akár
+Sauvola) ERŐSEN paraméter- és tartalomfüggő: NINCS olyan egyetlen
+paraméter-beállítás, amely mindkét mintán biztonságos lenne — minden
+kipróbált beállítás vagy nem segített érdemben, vagy drasztikusan
+(15-20×) rontotta a felismerési pontosságot legalább az egyik nyelven.
+**⛔ Emberi döntés (a felhasználó kifejezett választása alapján):** a
+`TesseractOcrExtractor.Preprocess` VÉGLEGESEN csak a `deskew` lépést
+tartalmazza; a binarizálás NEM került bevezetésre. Külön kezdeményezés
+szükséges hozzá: több és valósághűbb minta (változatos fényviszony/zaj/
+elforgatás) + szélesebb paramétersweep, mielőtt bármilyen binarizálási
+lépés bevezethető lenne éles kockázat nélkül.
+
+**Élő verifikáció (acceptance criteria — "angol számla-minta végigmegy
+a pipeline-on: classify + deadline"):** a `dotnet test tests/
+FamilyOs.Eval --filter "Category=Eval"` xUnit-harness ezen a gépen NEM
+futtatható — a Testcontainers Postgres-indítás a Docker Desktop npipe
+végpontján bukik (`npipe:////pipe/dockerDesktopLinuxEngine is not a
+valid npipe URI`, ugyanaz a környezeti korlát, ami a
+`MigrationsTests`-t is blokkolja, Testcontainers-independens ok). Emiatt
+a valós, futó fejlesztői docker-compose Ollama-példány ellen egy
+eldobható konzolalkalmazással (`EvalFixture` Ollama-huzalozását
+tükrözve, Postgres nélkül, mivel classify/deadline/QA nem igényel
+adatbázist) közvetlenül futtattuk le mind az 5 új angol dokumentumot:
+
+- Mind az 5 dokumentum (`en-invoice-01`, `en-insurance-01`,
+  `en-medical-01`, `en-warranty-01`, `en-ticket-01`) helyesen
+  klasszifikálva (`Financial`×2, `Medical`, `Warranty`, `null`) ÉS a
+  helyes határidő-dátummal kinyerve — **5/5 PASS**.
+- Mellékesen megfigyelve (NEM hiba, a már dokumentált, nyelvfüggetlen
+  `sysprefix.v2.txt` #2 szabály várt következménye): az összefoglalók
+  angol forrásdokumentumok esetén is magyarul készülnek (pl. "62,40
+  font", "2026. augusztus 5-éig"), ezért az angol `summaryMustContain`
+  kulcsszavak (pl. "August", "62.40") gyakran nem egyeznek szó szerint
+  — ez a summarize-kulcsszó-lefedettség metrikát mesterségesen
+  alacsonyan tartja angol dokumentumokon, de NEM classify/deadline
+  hibát jelez.
+- q-17 (a szándékosan vegyes nyelvű teszteset — magyar kérdés, angol
+  forrásdokumentum) helyesen válaszolt magyarul, helyes dátummal
+  (`2026-08-05`) és helyes forrás-hivatkozással — a
+  `sysprefix.v2.txt` #2 szabálya a gyakorlatban is kezeli a vegyes
+  nyelvű bemenetet.

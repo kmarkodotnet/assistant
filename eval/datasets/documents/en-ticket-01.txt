@@ -1,0 +1,11 @@
+EVENT TICKET CONFIRMATION
+Event: Riverside Summer Festival
+Venue: Riverside Park, Manchester
+
+Ticket holder: James Carter
+Ticket type: Weekend Pass
+
+Event date: 15 August 2026, gates open at 12:00 PM.
+
+Please bring this confirmation and a valid photo ID for entry.
+Tickets are non-refundable and non-transferable.

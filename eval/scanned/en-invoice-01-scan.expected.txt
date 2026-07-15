@@ -1,0 +1,12 @@
+ELECTRICITY BILL
+Supplier: National Power Company Ltd.
+Customer: Smith Family, London
+
+Billing period: 2026-06-01 to 2026-06-30
+Consumption: 210 kWh
+Amount due: GBP 62.40
+
+PAYMENT DUE DATE: 5 August 2026
+
+Please settle the amount by the due date above via bank transfer or
+standing order. Late payment will incur interest at the standard rate.
