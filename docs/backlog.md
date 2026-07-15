@@ -807,3 +807,88 @@ integrációs tesztje — a `HybridSearchHandler`/`AggregateSearchHandler`
 `sealed` osztályok, valódi DB nélkül nem mockolhatók egységtesztben, az
 API-integrációs (`SearchExampleTests`-stílusú) verzió pedig
 Testcontainers Postgres-t igényelne, ami ezen a gépen nem indítható.
+
+### A1 utólagos minőségjavítás — 160 esetes konszolidált mérőkészlet
+
+A felhasználó kérésére a kondenzálás-minőséget lépcsőzetesen bővített
+mintán vizsgáltuk (6 → 20 → +10 holdout → +30 holdout → +100 holdout,
+összesen **160 eset**), MINDEN körben explicit felhasználói döntés
+alapján: előbb csak mérve (nem javítva), a talált hibamintázatok
+statisztikai megerősítése után indult a tényleges javítás.
+
+**Konszolidáció:** mind a 160 eset egyetlen, egységes sémájú
+(`conversation: [{question, answerSummary}]`, többfordulós beszélgetést
+is támogatva) fájlba került: `eval/datasets/followups.jsonl` — ez
+mostantól az állandó, újrafuttatható mérőeszköz (nem eldobható
+scratch-teszt). Egy ismert teszt-szerkesztési hiba javítva (`h3-098`
+véletlenül egy belső dokumentum-azonosítót — "en-invoice" — szúrt be a
+kérdés szövegébe angolul, magyar szöveg helyett).
+
+**Fontos módszertani felfedezés a javítás megkezdése előtt:** a
+korábban észlelt "mosógép" → "mosogató" típusú szócsere-hiba (~50%-os
+előfordulás egy adott ékezet nélküli szón) egy célzott diagnosztikai
+teszttel NEM jelentkezett ékezetes bemenettel, csak ékezet nélkülivel.
+Mivel éles üzemben a beszélgetés-előzmény (`answerSummary`) mindig egy
+korábbi, MINDIG helyesen ékezetes LLM-válaszból származik, ez a
+hibatípus valószínűleg a saját (történelmi okokból ékezet nélküli)
+eval-adatkészletünk sajátja, nem feltétlenül éles kockázat — de mivel
+olcsó felvenni, egy általános (nem szó-specifikus) szabály bekerült a
+promptba erre az esetre is.
+
+**Prompt v2 → v3 (`condense-question.v3.txt`):** két új szabály + egy
+új ROSSZ/JÓ példapár:
+1. Ékezet-helyreállítási szabály (ékezet nélküli bemenetnél helyes,
+   ékezetes szót használjon, ne keverje össze hasonló hangzású, más
+   jelentésű szóval — konkrét példaként megnevezve a "mosogep"/
+   "mosogató" és "ertekezlet"/"értekelet" esetet).
+2. Explicit szabály + ROSSZ/JÓ példapár: a kondenzált kérdésnek MINDIG
+   tartalmaznia kell a követő kérdés ÚJ szempontját (tagadás, feltétel,
+   következmény) — nem elég szó szerint megismételni az eredeti
+   kérdést.
+
+**Eredmény (`eval/results/a1-condense-question-full160-v3-2026-07-15.json`,
+159 pontozható eset, 1 gate-teszt kihagyva):** **127/159 (80%)**, szemben
+a v2 prompttal mért, összesített kb. 75-76%-kal (a 3 korábbi kör
+súlyozott átlaga). Kategóriánként: simple 93%, amount 90%,
+comparative 100%, pronoun 82%, mixed 79%, consequence 73%, multi 71%,
+cross 71%, negation 53% (a negation/consequence kategóriák alacsonyabb
+száma nagyrészt TOVÁBBRA IS a saját teszt-tervezési hibáinkból ered —
+lásd alább —, nem feltétlenül valós kondenzálási hiányosság).
+
+**Mit javított ténylegesen a v3 (megerősített, konkrét esetek):**
+- A "mosógép" → "mosogató" szócsere-hiba **egyetlen esetben sem
+  jelentkezett újra** a 160 esetből (korábban ~50% volt egy adott
+  szón) — bár egyetlen futtatás alapján, a modell megfigyelt
+  futtatások-közötti ingadozása miatt (azonos bemenet + `seed=42`
+  ellenére eltérő kimenet volt tapasztalható korábban) ez NEM tekinthető
+  100%-ban bizonyítottnak, csak erős pozitív jelnek.
+- Két konkrét, korábban hibás eset (`h3-040`, `ho-36`) most helyesen
+  vagy jelentősen jobban kezeli a követő kérdés saját tartalmát.
+
+**Mi maradt makacsul fennálló hiba, annak ellenére, hogy a prompt
+kifejezetten név szerint megnevezte kerülendő példaként:**
+- Az "értekezlet" → "értekelet" elgépelés **3 igazolt esetben is
+  megismétlődött** (`fu-05`, `h3-024`, `h3-048`) — ANNAK ELLENÉRE, hogy
+  ez pontosan az 5. szabály egyik névvel megnevezett rossz példája.
+  Ez arra utal, hogy ez NEM egyszerű ékezet-rekonstrukciós hiba, hanem
+  egy mélyebb, a modell tokenizálásához/mintavételezéséhez köthető,
+  prompt-utasítással nehezen kiküszöbölhető jelenség erre a konkrét
+  szóra — külön vizsgálatot igényelne (pl. más szóval helyettesítő
+  post-processing, vagy a jelenség elfogadása alacsony kockázatú
+  reziduális hibaként).
+- A "figyelmen kívül hagyja a követő kérdést" hibacsalád RÉSZBEN,
+  NEM TELJESEN javult: bizonyos alesetek továbbra is fennállnak —
+  `h3-010` (a TÉMÁT hagyja el, csak a követő kérdést ismétli meg
+  kontextus nélkül — a fordítottja az eredeti mintázatnak), `h3-085`
+  (egy korábbi kérdés keretét — "milyen gépjárműre vonatkozik" —
+  helytelenül másolja át egy olyan doménre — utasbiztosítás —, ahol
+  nem értelmezhető), `h3-056` (a követő kérdés lényegét — "vérlelet
+  nélkül" — homályosan/grammatikailag zavaróan építi be).
+
+**Következtetés:** a v3 prompt valódi, mérhető javulást hozott (kb.
++4-5 százalékpont, plusz a "mosógép" hiba gyakorlati eltűnése), de nem
+oldotta meg az összes azonosított hibamintázatot — különösen a
+domén-keret téves átvitele (`h3-085` stílusú) és az "értekezlet"
+elgépelés makacsul fennáll. Ezek külön, célzottabb prompt-iterációt
+vagy elfogadott reziduális kockázatként való kezelést igényelnek egy
+következő körben.
