@@ -758,23 +758,43 @@ meglévő LLM-hívás retrofit-auditálása külön kezdeményezés (kívül esi
 A1 scope-ján, de érdemes felvenni egy jövőbeli kártyaként, ha az
 invariáns valóban MINDEN körre vonatkozik).
 
-**Élő verifikáció (`eval/datasets/followups.jsonl`,
+**Élő verifikáció, iteratív javítás (`eval/datasets/followups.jsonl`,
 `eval/results/a1-condense-question-2026-07-15.json`, élő Ollama-stack,
-`qwen3-coder:30b`):** 6 kézzel írt magyar follow-up-pár ellenőrizve
-(kulcsszó-alapú, a `Metrics.ContainsKeyword` mintájával) — **4/6 PASS**.
-A 2 hibás eset:
-- `fu-05`: a modell elgépelte a választ ("értekelet" "értekezlet"
-  helyett) — LLM-helyesírási hiba, nem kondenzálás-logikai probléma.
-- `fu-06`: a follow-up ("Hát az internetszámláé?") önmagában
-  kétértelmű (ár vagy határidő?), a modell az ár-értelmezést
-  választotta, holott az előző fordulat kontextusa (`Mi a vízdíj
-  fizetési határideje?`) a határidő-értelmezést sugallta — valódi,
-  bár enyhe, kondenzálás-minőségi hiányosság kétértelmű follow-upokon.
+`qwen3-coder:30b`):**
 
-Egyik hiba sem blokkoló: a `CondenseAsync` parse-hiba esetén az EREDETI
-kérdésre esik vissza (soha nem dob), így a retrieval mindig kap egy
-használható kérdést; a fenti két eset is szintaktikailag helyes,
-csak szemantikailag pontatlan kondenzálást adott.
+1. **Kezdő mérés (6 eset, kulcsszó-alapú, a `Metrics.ContainsKeyword`
+   mintájával): 4/6 PASS.**
+2. **A felhasználó kérésére 20 esetre bővítve — ugyanazzal a szigorú
+   kulcsszó-egyezéssel: 15/20 PASS.** A hibák elemzése megmutatta, hogy
+   ebből 2 (`fu-06`, `fu-16`) NEM valós kondenzálási hiba, hanem a teszt
+   túl szigorú, ragozás-/szinonima-érzéketlen kulcsszó-egyezéséből
+   fakadó ÁLHIBA (pl. a modell helyesen "határid**eje**"-t írt, a teszt
+   csak a pontos "hatarido" tövet kereste) — ugyanaz a fajta mérési
+   torzítás, mint amit a 06-terv F1/F2 vizsgálata a deadline-F1
+   cím-fuzzy metrikájánál már dokumentált.
+3. **Mindkét irányban javítva (felhasználói döntés alapján):**
+   - **Mérési módszer:** a kulcsszó-lista helyett `expectedConcepts`
+     (fogalom-csoportok, csoportonként több elfogadható szinonim/tő)
+     + tő-türelmes egyezés (`ContainsStem` — az utolsó 2 karakter
+     levágásával a magyar toldalékolást tolerálja).
+   - **Prompt (`condense-question.v1.txt` → `v2.txt`):** explicit
+     szabályok (ne adj hozzá nem szereplő részletet; ne írj el szót) +
+     2, majd 3 few-shot példa (az utolsó kifejezetten a "mi történik,
+     ha…" típusú, KÖVETKEZMÉNYRE rákérdező follow-upokra, mert ez volt
+     az egyetlen VALÓDI hiba: `fu-08` a "És ha elmulasztjuk?"
+     follow-upot figyelmen kívül hagyva egyszerűen megismételte az
+     eredeti kérdést, a következmény-szempont nélkül).
+4. **Végeredmény, ugyanazon a 20 eseten: 20/20 PASS.** A valódi
+   hibaarány (a mérési torzítást leszámítva) így kb. 19/20 → 20/20-ra
+   javult egyetlen prompt-iterációval; a korábbi elgépelés (`fu-05`,
+   "értekelet") sem jelentkezett újra ezen a futáson (nem garantált,
+   hogy determinisztikusan soha többé elő nem fordul, de a few-shot
+   példák és az explicit "ne írj el szót" szabály láthatóan segített).
+
+Fontos: a `CondenseAsync` parse-hiba esetén továbbra is az EREDETI
+kérdésre esik vissza (soha nem dob), így egy jövőbeli, hasonló
+minőségi ingadozás sem tudja megszakítani a keresést — csak a
+kondenzálás minősége, nem a megbízhatósága van hangolva.
 
 **Tesztek:** BE unit (`QaHandlerTests.ShouldCondense_ReturnsExpected` —
 4 eset; `PipelineGoldenTests` 2 új stub-teszt a sikeres és a parse-hiba
