@@ -77,7 +77,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
             } @else {
               @for (entry of facade.history(); track entry.timestamp) {
                 <app-chat-user-message [query]="entry.query" />
-                <app-chat-answer-message [response]="entry.response" />
+                <app-chat-answer-message [response]="entry.response" [streaming]="!!entry.streaming" />
                 @if (entry.response.toolCallProposal; as proposal) {
                   <app-tool-call-proposal-card
                     [proposal]="proposal"

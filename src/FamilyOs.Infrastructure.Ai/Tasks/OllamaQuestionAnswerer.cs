@@ -12,7 +12,9 @@ namespace FamilyOs.Infrastructure.Ai.Tasks;
 
 public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
 {
-    private const string FallbackAnswer =
+    // internal — reused by OllamaQuestionAnswererStreaming (A2), which parses the same
+    // {"answer","citedSourceIds","confidence"} JSON shape once its stream completes.
+    internal const string FallbackAnswer =
         "Nincs erre vonatkozó adat a rendelkezésre álló dokumentumokban.";
 
     private readonly IAiProviderFactory _providerFactory;
@@ -78,7 +80,7 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
         }
     }
 
-    private static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources, int snippetChars)
+    internal static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources, int snippetChars)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < sources.Count; i++)
@@ -91,7 +93,7 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
         return sb.ToString();
     }
 
-    private static AnswerResult ParseAnswer(JsonElement root)
+    internal static AnswerResult ParseAnswer(JsonElement root)
     {
         var answer = root.TryGetProperty("answer", out var answerEl)
             ? answerEl.GetString() ?? FallbackAnswer

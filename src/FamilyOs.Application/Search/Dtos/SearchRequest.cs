@@ -23,4 +23,19 @@ public sealed class SearchRequest
     /// <summary>Last few conversation turns, oldest first (07-llm-melyebb-integracio A1). Null/empty
     /// = today's single-turn behavior, fully backward compatible. Only consulted in Qa mode.</summary>
     public ConversationTurn[]? Conversation { get; set; }
+
+    /// <summary>Opt-in streamed answer (07-llm-melyebb-integracio A2) — false/null preserves
+    /// today's behavior exactly (POST /search returns the full answer synchronously). Only
+    /// honored in Qa mode; <see cref="ConnectionId"/> and <see cref="RequestId"/> are required
+    /// when true.</summary>
+    public bool Stream { get; set; }
+
+    /// <summary>The client's own SignalR connection id to the qa-stream hub — chunks are pushed
+    /// ONLY to this connection, never broadcast.</summary>
+    public string? ConnectionId { get; set; }
+
+    /// <summary>Client-generated correlation id echoed back on every streamed event, so the
+    /// frontend can match events to the chat bubble that triggered them even if a second question
+    /// is asked before the first stream finishes.</summary>
+    public string? RequestId { get; set; }
 }

@@ -21,6 +21,13 @@ export interface SearchRequest {
   pageSize?: number;
   /** Az utolsó néhány fordulat, régiről újra — csak Qa módban vesszük figyelembe. */
   conversation?: ConversationTurn[];
+  /** Streamelt válasz kérése (07-llm-melyebb-integracio A2) — csak akkor van hatása, ha a
+   * feloldott mód Qa; más módoknál a backend egyszerűen figyelmen kívül hagyja. */
+  stream?: boolean;
+  /** A hívó SignalR connectionId-je a qa-stream hubhoz — kötelező, ha stream=true. */
+  connectionId?: string;
+  /** Kliens-generált korrelációs azonosító, minden streamelt eseményben visszakapva. */
+  requestId?: string;
 }
 
 export interface SearchHit {
@@ -82,4 +89,22 @@ export interface SearchEntry {
   /** Csak akkor releváns, ha response.toolCallProposal jelen van. */
   toolCallStatus?: ToolCallStatus;
   toolCallResult?: ToolCallResult;
+  /** Igaz, amíg a válasz szövege a qa-stream hubon keresztül folyamatosan épül
+   * (07-llm-melyebb-integracio A2) — a chat-buborék ez alapján mutat "gépel..." jelzést. */
+  streaming?: boolean;
+  /** A streameléshez használt korrelációs azonosító — csak akkor van, ha streaming valaha
+   * igaz volt erre a bejegyzésre. */
+  requestId?: string;
+}
+
+/** A qa-stream hub záró eseménye (`qaStreamDone`). */
+export interface QaStreamDoneEvent {
+  requestId: string;
+  answer: string;
+  citedSourceIds: string[];
+  confidence: number;
+  /** Igaz, ha a HallucinationGuard elutasította a választ, vagy a záró JSON nem volt
+   * feldolgozható — a kliensnek EL KELL DOBNIA a bufferelt szöveget, és ezt az answer
+   * mezőt kell megjelenítenie helyette. */
+  fallback: boolean;
 }

@@ -1,9 +1,53 @@
+using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Search.Handlers;
 
 namespace FamilyOs.Application.Tests.Search;
 
 public sealed class QaHandlerTests
 {
+    // 07-llm-melyebb-integracio A2 — ResolveStreamDone (guard + fallback detection for streaming)
+
+    [Fact]
+    public void ResolveStreamDone_ParseFailed_ReturnsFallbackWithoutRunningGuard()
+    {
+        var done = new AnswerStreamDone(
+            new AnswerResult("Nincs erre vonatkozó adat a rendelkezésre álló dokumentumokban.", [], 0.0),
+            ParseFailed: true);
+
+        var result = QaHandler.ResolveStreamDone(done, retrievedChunkIds: ["chunk-1"]);
+
+        Assert.True(result.Fallback);
+        Assert.Empty(result.CitedSourceIds);
+    }
+
+    [Fact]
+    public void ResolveStreamDone_ValidCitations_PassesThroughUnchanged()
+    {
+        var done = new AnswerStreamDone(
+            new AnswerResult("Augusztus 5-én jár le.", ["chunk-1"], 0.9),
+            ParseFailed: false);
+
+        var result = QaHandler.ResolveStreamDone(done, retrievedChunkIds: ["chunk-1", "chunk-2"]);
+
+        Assert.False(result.Fallback);
+        Assert.Equal("Augusztus 5-én jár le.", result.Answer);
+        Assert.Equal(0.9, result.Confidence);
+    }
+
+    [Fact]
+    public void ResolveStreamDone_CitesChunkNotInRetrievedSet_GuardRejectsAsFallback()
+    {
+        var done = new AnswerStreamDone(
+            new AnswerResult("Augusztus 5-én jár le.", ["chunk-not-retrieved"], 0.9),
+            ParseFailed: false);
+
+        var result = QaHandler.ResolveStreamDone(done, retrievedChunkIds: ["chunk-1"]);
+
+        Assert.True(result.Fallback);
+        Assert.Empty(result.CitedSourceIds);
+        Assert.Equal(0.0, result.Confidence);
+    }
+
     [Theory]
     // Short question (< 40 chars) — always condensed regardless of wording.
     [InlineData("És a Fordé?", true)]

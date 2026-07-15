@@ -43,6 +43,40 @@ public sealed class OllamaHttpClientTests
         }
     }
 
+    /// <summary>Returns a fixed NDJSON body simulating Ollama's <c>stream:true</c> response —
+    /// one JSON object per line, content split across several lines, a final line with
+    /// <c>done:true</c>. Also captures whether the request itself asked for streaming.</summary>
+    private sealed class StreamingHttpMessageHandler : HttpMessageHandler
+    {
+        public bool? LastRequestStreamFlag { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Content is not null)
+            {
+                var body = await request.Content.ReadAsStringAsync(cancellationToken);
+                using var doc = JsonDocument.Parse(body);
+                LastRequestStreamFlag = doc.RootElement.GetProperty("stream").GetBoolean();
+            }
+
+            var lines = new[]
+            {
+                Line("{\"answer\": \""),
+                Line("Augusztus 5"),
+                Line("-én jár le.\", \"citedSourceIds\": [\"chunk-1\"], \"confidence\": 0.9}"),
+                "{\"done\":true}",
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(string.Join('\n', lines) + '\n', Encoding.UTF8, "application/x-ndjson"),
+            };
+        }
+
+        private static string Line(string content) =>
+            JsonSerializer.Serialize(new { message = new { role = "assistant", content }, done = false });
+    }
+
     private sealed class DelayingHttpMessageHandler(TimeSpan delay) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(
@@ -256,5 +290,39 @@ public sealed class OllamaHttpClientTests
         var act = () => client.PostChatAsync("llama3.2:3b", "system", "user", opts);
 
         await act.Should().NotThrowAsync("the response comes back well within the 120s global default");
+    }
+
+    /// <summary>07-llm-melyebb-integracio A2 — streaming request/response shape.</summary>
+    [Fact]
+    public async Task PostChatStreamAsync_RequestSetsStreamTrue()
+    {
+        var handler = new StreamingHttpMessageHandler();
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 10 });
+        var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
+
+        await foreach (var _ in client.PostChatStreamAsync("llama3.2:3b", "system", "user", new OllamaInferenceOptions()))
+        {
+        }
+
+        handler.LastRequestStreamFlag.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PostChatStreamAsync_ConcatenatedDeltas_ReconstructTheFullRawContent()
+    {
+        var handler = new StreamingHttpMessageHandler();
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 10 });
+        var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
+
+        var deltas = new List<string>();
+        await foreach (var delta in client.PostChatStreamAsync("llama3.2:3b", "system", "user", new OllamaInferenceOptions()))
+        {
+            deltas.Add(delta);
+        }
+
+        var full = string.Concat(deltas);
+        full.Should().Be("{\"answer\": \"Augusztus 5-én jár le.\", \"citedSourceIds\": [\"chunk-1\"], \"confidence\": 0.9}");
     }
 }

@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SearchApiService } from './search.api';
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { QaStreamService } from '../../../core/realtime/qa-stream.service';
 import type {
   SearchRequest,
   SearchResponse,
@@ -9,6 +10,12 @@ import type {
   SearchEntry,
   ConversationTurn,
 } from '../models/search.dto';
+
+function generateRequestId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 /** Utolsó 6 forduló, amelyeknek valódi Q&A válaszuk volt (07-llm-melyebb-integracio A1) —
  * Filter/Text/Semantic módú előzmény-bejegyzéseknek nincs answerSummary-juk, ezek kimaradnak. */
@@ -40,6 +47,7 @@ function findPendingEntry(
 export class SearchFacade {
   private api = inject(SearchApiService);
   private notify = inject(NotificationService);
+  private qaStream = inject(QaStreamService);
 
   readonly history = signal<SearchEntry[]>([]);
   readonly loading = signal(false);
@@ -51,16 +59,43 @@ export class SearchFacade {
     this.error.set(null);
     try {
       const conversation = buildConversation(this.history());
-      const requestWithConversation: SearchRequest =
-        conversation.length > 0 ? { ...query, conversation } : query;
-      const response: SearchResponse = await firstValueFrom(this.api.search(requestWithConversation));
+      const requestId = generateRequestId();
+
+      // Opt-in streaming (07-llm-melyebb-integracio A2): if the hub can't be reached, silently
+      // fall back to the plain request — a broken SignalR connection must never break search.
+      let connectionId: string | null = null;
+      try {
+        connectionId = await this.qaStream.ensureConnected();
+      } catch {
+        connectionId = null;
+      }
+
+      const requestToSend: SearchRequest = {
+        ...query,
+        ...(conversation.length > 0 ? { conversation } : {}),
+        ...(connectionId ? { stream: true, connectionId, requestId } : {}),
+      };
+
+      const response: SearchResponse = await firstValueFrom(this.api.search(requestToSend));
+
+      // The backend only ever leaves `answer` unset for a Qa-mode request when it actually
+      // started streaming (aggregate/no-data/non-Qa responses always populate it synchronously)
+      // — so this combination is an unambiguous "wait for SignalR" signal.
+      const isStreaming = connectionId != null && response.modeUsed === 'Qa' && response.answer == null;
+
       const entry: SearchEntry = {
         query,
         response,
         timestamp: new Date(),
+        streaming: isStreaming,
+        ...(isStreaming ? { requestId } : {}),
         ...(response.toolCallProposal ? { toolCallStatus: 'pending' as const } : {}),
       };
       this.history.update(h => [...h, entry]);
+
+      if (isStreaming) {
+        await this.consumeStream(requestId);
+      }
     } catch (err) {
       // Distinguish HTTP 501 (Command mode not enabled) from other errors
       const errorMessage = this.getErrorMessage(err);
@@ -69,6 +104,40 @@ export class SearchFacade {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private async consumeStream(requestId: string): Promise<void> {
+    const appendChunk = (text: string) => {
+      this.history.update(h =>
+        h.map(e =>
+          e.requestId === requestId
+            ? { ...e, response: { ...e.response, answer: (e.response.answer ?? '') + text } }
+            : e,
+        ),
+      );
+    };
+
+    const done = await this.qaStream.streamAnswer(requestId, appendChunk);
+
+    this.history.update(h =>
+      h.map(e =>
+        e.requestId === requestId
+          ? {
+              ...e,
+              streaming: false,
+              // fallback:true means HallucinationGuard rejected the answer (or the closing JSON
+              // never parsed) — discard whatever was buffered from PushChunkAsync and show the
+              // fallback text instead, exactly like the non-streamed path always has.
+              response: {
+                ...e.response,
+                answer: done.answer,
+                answerSources: done.fallback ? [] : done.citedSourceIds,
+                confidence: done.confidence,
+              },
+            }
+          : e,
+      ),
+    );
   }
 
   private getErrorMessage(error: unknown): string {
