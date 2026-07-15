@@ -1,0 +1,1025 @@
+{
+  "date": "2026-07-15",
+  "model": "qwen3-coder:30b",
+  "card": "07-llm-melyebb-integracio A1 \u2014 FRESH round4 (40 realistic, longer, accented cases), prompt v4",
+  "scoredTotal": 40,
+  "passed": 33,
+  "passRate": 0.825,
+  "categoryBreakdown": {
+    "simple": {
+      "pass": 17,
+      "total": 18
+    },
+    "consequence": {
+      "pass": 7,
+      "total": 9
+    },
+    "negation": {
+      "pass": 6,
+      "total": 9
+    },
+    "multi": {
+      "pass": 2,
+      "total": 2
+    },
+    "amount": {
+      "pass": 1,
+      "total": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "r4-001",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyi az \u00E1ramsz\u00E1ml\u00E1nk ebben a h\u00F3napban, \u00E9s mikorra kell befizetni?",
+          "AnswerSummary": "Az \u00E1ramsz\u00E1mla \u00F6sszesen 18 450 forint erre az elsz\u00E1mol\u00E1si id\u0151szakra, \u00E9s augusztus 5-ig kell rendezni, k\u00FCl\u00F6nben k\u00E9sedelmi kamatot sz\u00E1m\u00EDtanak fel a k\u00E9sedelmes napokra.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Rendben, \u00E9s akkor a g\u00E1zsz\u00E1ml\u00E1n\u00E1l is hasonl\u00F3 a helyzet, vagy az egy m\u00E1sik h\u00F3napra vonatkozik?",
+      "condensed": "Mennyi a g\u00E1zsz\u00E1mla \u00F6sszege ebben a h\u00F3napban, \u00E9s mikorra kell befizetni?",
+      "expectedConcepts": [
+        [
+          "g\u00E1z"
+        ],
+        [
+          "mikor",
+          "hat\u00E1rid",
+          "fizet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-002",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mennyi az \u00E1ramsz\u00E1ml\u00E1nk ebben a h\u00F3napban, \u00E9s mikorra kell befizetni?",
+          "AnswerSummary": "Az \u00E1ramsz\u00E1mla \u00F6sszesen 18 450 forint erre az elsz\u00E1mol\u00E1si id\u0151szakra, \u00E9s augusztus 5-ig kell rendezni, k\u00FCl\u00F6nben k\u00E9sedelmi kamatot sz\u00E1m\u00EDtanak fel a k\u00E9sedelmes napokra.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "\u00C9s ha esetleg egy-k\u00E9t napot cs\u00FAszunk vele, az t\u00E9nyleg sz\u00E1mottev\u0151 pluszk\u00F6lts\u00E9get jelent, vagy ink\u00E1bb csak formalit\u00E1s?",
+      "condensed": "Az \u00E1ramsz\u00E1mla k\u00E9sedelmi kamat\u00E1nak fel\u00E1ll\u00EDt\u00E1sa augusztus 5-ig val\u00F3 rendez\u00E9s eset\u00E9n t\u00E9nyleg sz\u00E1mottev\u0151 pluszk\u00F6lts\u00E9get jelent, vagy ink\u00E1bb csak formalit\u00E1s?",
+      "expectedConcepts": [
+        [
+          "\u00E1ram",
+          "villany"
+        ],
+        [
+          "kamat",
+          "k\u00E9sed"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-003",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyibe ker\u00FCl a g\u00E1zsz\u00E1ml\u00E1nk ebben a h\u00F3napban?",
+          "AnswerSummary": "A g\u00E1zsz\u00E1mla 32 700 forintra r\u00FAg a m\u00E1jusi elsz\u00E1mol\u00E1si id\u0151szakra, \u00E9s augusztus 10-ig kell rendezni banki \u00E1tutal\u00E1ssal, mivel nincs csoportos beszed\u00E9s\u00FCnk be\u00E1ll\u00EDtva.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "J\u00F3, \u00E9s a v\u00EDzd\u00EDjjal kapcsolatban is szeretn\u00E9m tudni, hogy mennyi id\u0151nk van m\u00E9g h\u00E1tra a befizet\u00E9sre, mert azt hiszem az hamarosan esed\u00E9kes lesz.",
+      "condensed": "Mennyi id\u0151nk van m\u00E9g h\u00E1tra a v\u00EDzd\u00EDj befizet\u00E9s\u00E9re?",
+      "expectedConcepts": [
+        [
+          "v\u00EDz"
+        ],
+        [
+          "mikor",
+          "hat\u00E1rid",
+          "esed\u00E9kes"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "r4-004",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mennyibe ker\u00FCl a g\u00E1zsz\u00E1ml\u00E1nk ebben a h\u00F3napban?",
+          "AnswerSummary": "A g\u00E1zsz\u00E1mla 32 700 forintra r\u00FAg a m\u00E1jusi elsz\u00E1mol\u00E1si id\u0151szakra, \u00E9s augusztus 10-ig kell rendezni banki \u00E1tutal\u00E1ssal, mivel nincs csoportos beszed\u00E9s\u00FCnk be\u00E1ll\u00EDtva.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehetne ink\u00E1bb be\u00E1ll\u00EDtani r\u00E1 is egy csoportos beszed\u00E9st, hogy ne kelljen mindig k\u00FCl\u00F6n utalnom, ahogy a v\u00EDzn\u00E9l is van?",
+      "condensed": "Nem lehet be\u00E1ll\u00EDtani csoportos beszed\u00E9st a g\u00E1zsz\u00E1ml\u00E1ra, ahogy a v\u00EDzn\u00E9l is van?",
+      "expectedConcepts": [
+        [
+          "g\u00E1z"
+        ],
+        [
+          "csoportos",
+          "beszed"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-005",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Mennyi a v\u00EDzd\u00EDjunk ebben a negyed\u00E9vben?",
+          "AnswerSummary": "A v\u00EDzd\u00EDj 14 200 forint a m\u00E1sodik negyed\u00E9vre vonatkoz\u00F3an, \u00E9s augusztus 20-ig esed\u00E9kes.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Ez automatikusan levon\u00E1sra ker\u00FCl, vagy nekem kell utalnom?",
+          "AnswerSummary": "Mivel csoportos beszed\u00E9s\u00FCnk van be\u00E1ll\u00EDtva, a levon\u00E1s automatikusan megt\u00F6rt\u00E9nik a hat\u00E1rid\u0151 napj\u00E1n.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Akkor gyakorlatilag nem is kell semmit tennem ezzel kapcsolatban, csak arra kell figyelnem, hogy legyen el\u00E9g fedezet a sz\u00E1ml\u00E1n a h\u00F3nap v\u00E9g\u00E9n?",
+      "condensed": "Az automatikus v\u00EDzd\u00EDjlevon\u00E1s miatt nem kell semmit tennem, csak arra kell figyelnem, hogy legyen el\u00E9g fedezet a sz\u00E1ml\u00E1n a h\u00F3nap v\u00E9g\u00E9n?",
+      "expectedConcepts": [
+        [
+          "fedezet",
+          "sz\u00E1mla",
+          "egyenleg"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": true
+    },
+    {
+      "id": "r4-006",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mennyi a v\u00EDzd\u00EDjunk ebben a negyed\u00E9vben?",
+          "AnswerSummary": "A v\u00EDzd\u00EDj 14 200 forint a m\u00E1sodik negyed\u00E9vre vonatkoz\u00F3an, \u00E9s augusztus 20-ig esed\u00E9kes.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez a fogyaszt\u00E1s mennyivel t\u00E9r el att\u00F3l, amit az el\u0151z\u0151 negyed\u00E9vben fizett\u00FCnk, mert nekem \u00FAgy t\u0171nik, hogy most kicsit t\u00F6bbet mutat a sz\u00E1mla?",
+      "condensed": "Mennyivel t\u00E9r el a jelenlegi v\u00EDzd\u00EDj az el\u0151z\u0151 negyed\u00E9vi v\u00EDzd\u00EDjt\u00F3l, mivel \u00FAgy t\u0171nik, hogy most kicsit t\u00F6bbet mutat a sz\u00E1mla?",
+      "expectedConcepts": [
+        [
+          "v\u00EDz"
+        ],
+        [
+          "el\u0151z\u0151",
+          "negyed\u00E9v",
+          "t\u00E9r",
+          "t\u00F6bb"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-007",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mennyibe ker\u00FCl havonta az internet \u00E9s a telefon egy\u00FCtt?",
+          "AnswerSummary": "Az internet \u00E9s telefon szolg\u00E1ltat\u00E1s havid\u00EDja 9 990 forint, a fizet\u00E9si hat\u00E1rid\u0151 minden h\u00F3napban augusztus 12-e k\u00F6r\u00FCli id\u0151pont, jelen esetben pontosan augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "\u00C9s eml\u00E9kszel v\u00E9letlen\u00FCl, hogy a lak\u00E1sbiztos\u00EDt\u00E1sunk \u00E9ves d\u00EDja mikor esed\u00E9kes, mert azt hiszem az is hamarosan aktu\u00E1lis lesz id\u00E9n ny\u00E1ron?",
+      "condensed": "Mikor esed\u00E9kes a lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "lak\u00E1sbiztos\u00EDt\u00E1s",
+          "biztos\u00EDt\u00E1s"
+        ],
+        [
+          "mikor",
+          "esed\u00E9kes",
+          "hat\u00E1rid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-008",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mennyibe ker\u00FCl havonta az internet \u00E9s a telefon egy\u00FCtt?",
+          "AnswerSummary": "Az internet \u00E9s telefon szolg\u00E1ltat\u00E1s havid\u00EDja 9 990 forint, a fizet\u00E9si hat\u00E1rid\u0151 minden h\u00F3napban augusztus 12-e k\u00F6r\u00FCli id\u0151pont, jelen esetben pontosan augusztus 12.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi t\u00F6rt\u00E9nik pontosan akkor, ha valami\u00E9rt k\u00E9tszer egym\u00E1s ut\u00E1n elmulasztjuk a befizet\u00E9st, korl\u00E1tozz\u00E1k r\u00F6gt\u00F6n a szolg\u00E1ltat\u00E1st, vagy kapunk m\u00E9g egy es\u00E9lyt el\u0151tte?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha valami\u00E9rt k\u00E9tszer egym\u00E1s ut\u00E1n elmulasztjuk az internet \u00E9s telefon szolg\u00E1ltat\u00E1s havi d\u00EDj\u00E1nak befizet\u00E9s\u00E9t, korl\u00E1tozz\u00E1k r\u00F6gt\u00F6n a szolg\u00E1ltat\u00E1st, vagy kapunk m\u00E9g egy es\u00E9lyt el\u0151tte?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "korl\u00E1toz",
+          "felsz\u00F3l\u00EDt\u00E1s",
+          "szolg\u00E1ltat\u00E1s"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-009",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor esed\u00E9kes a lak\u00E1sbiztos\u00EDt\u00E1sunk \u00E9ves d\u00EDja, \u00E9s mennyi az \u00F6sszege?",
+          "AnswerSummary": "A lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDja 64 500 forint, ami augusztus 1-j\u00E9n esed\u00E9kes, \u00E9s ha 30 napon bel\u00FCl nem fizetj\u00FCk be, a k\u00F6tv\u00E9ny megsz\u0171nik.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "\u00C9s a casco biztos\u00EDt\u00E1sunkn\u00E1l is hasonl\u00F3an szigor\u00FA a t\u00FCrelmi id\u0151, vagy ott m\u00E1s szab\u00E1lyok vonatkoznak a k\u00E9sedelmes fizet\u00E9sre?",
+      "condensed": "Milyen t\u00FCrelmi id\u0151 van a casco biztos\u00EDt\u00E1s eset\u00E9n a k\u00E9sedelmes fizet\u00E9sre, \u00E9s hasonl\u00F3an szigor\u00FA-e, mint a lak\u00E1sbiztos\u00EDt\u00E1sn\u00E1l?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "t\u00FCrelm",
+          "fizet",
+          "hat\u00E1rid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-010",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor esed\u00E9kes a lak\u00E1sbiztos\u00EDt\u00E1sunk \u00E9ves d\u00EDja, \u00E9s mennyi az \u00F6sszege?",
+          "AnswerSummary": "A lak\u00E1sbiztos\u00EDt\u00E1s \u00E9ves d\u00EDja 64 500 forint, ami augusztus 1-j\u00E9n esed\u00E9kes, \u00E9s ha 30 napon bel\u00FCl nem fizetj\u00FCk be, a k\u00F6tv\u00E9ny megsz\u0171nik.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehets\u00E9ges esetleg r\u00E9szletekben kifizetni ezt az \u00F6sszeget, mert egyben el\u00E9g megterhel\u0151 lenne most ny\u00E1ron a csal\u00E1di k\u00F6lts\u00E9gvet\u00E9snek?",
+      "condensed": "Nem lehets\u00E9ges r\u00E9szletekben kifizetni a 64 500 forintos lak\u00E1sbiztos\u00EDt\u00E1si d\u00EDjat, mert egyben el\u00E9g megterhel\u0151 lenne a csal\u00E1di k\u00F6lts\u00E9gvet\u00E9snek ny\u00E1ron?",
+      "expectedConcepts": [
+        [
+          "lak\u00E1sbiztos\u00EDt\u00E1s",
+          "biztos\u00EDt\u00E1s"
+        ],
+        [
+          "r\u00E9szlet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-011",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco biztos\u00EDt\u00E1sunk \u00E9ves fel\u00FClvizsg\u00E1lata, \u00E9s mennyibe ker\u00FCl id\u00E9n?",
+          "AnswerSummary": "A casco biztos\u00EDt\u00E1s \u00E9ves fel\u00FClvizsg\u00E1lat\u00E1t \u00E9s d\u00EDjfizet\u00E9s\u00E9t szeptember 15-ig kell elv\u00E9gezni, a jelenlegi d\u00EDj 48 900 forint.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si kieg\u00E9sz\u00EDt\u0151 csomagunkn\u00E1l is van ilyen \u00E9ves fel\u00FClvizsg\u00E1lat, vagy az egy teljesen m\u00E1s t\u00EDpus\u00FA szerz\u0151d\u00E9s, ahol csak a havi d\u00EDjat kell fizetni?",
+      "condensed": "Az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si kieg\u00E9sz\u00EDt\u0151 csomagunkn\u00E1l is van ilyen \u00E9ves fel\u00FClvizsg\u00E1lat, mint a casco biztos\u00EDt\u00E1sn\u00E1l, vagy az egy teljesen m\u00E1s t\u00EDpus\u00FA szerz\u0151d\u00E9s, ahol csak a havi d\u00EDjat kell fizetni?",
+      "expectedConcepts": [
+        [
+          "eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1s"
+        ],
+        [
+          "havi",
+          "d\u00EDj"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-012",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor van a casco biztos\u00EDt\u00E1sunk \u00E9ves fel\u00FClvizsg\u00E1lata, \u00E9s mennyibe ker\u00FCl id\u00E9n?",
+          "AnswerSummary": "A casco biztos\u00EDt\u00E1s \u00E9ves fel\u00FClvizsg\u00E1lat\u00E1t \u00E9s d\u00EDjfizet\u00E9s\u00E9t szeptember 15-ig kell elv\u00E9gezni, a jelenlegi d\u00EDj 48 900 forint.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi lenne, ha valami\u00E9rt egyszer\u0171en kics\u00FAszn\u00E1nk ebb\u0151l a hat\u00E1rid\u0151b\u0151l, mondjuk elfeledkez\u00FCnk r\u00F3la nyaral\u00E1s k\u00F6zben, teljesen elvesz\u00EDtj\u00FCk ut\u00E1na a k\u00E1rt\u00E9r\u00EDt\u00E9si jogosults\u00E1gunkat?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha az esed\u00E9kess\u00E9get t\u00FAl\u00E1ljuk a casco biztos\u00EDt\u00E1s \u00E9ves fel\u00FClvizsg\u00E1lata miatt, p\u00E9ld\u00E1ul nyaral\u00E1s k\u00F6zben elfelejtj\u00FCk, \u00E9s elvesz\u00EDtj\u00FCk a k\u00E1rt\u00E9r\u00EDt\u00E9si jogosults\u00E1gunkat?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "k\u00E1rt\u00E9r\u00EDt\u00E9s",
+          "sz\u00FCnetel"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-013",
+      "category": "amount",
+      "conversation": [
+        {
+          "Question": "Mennyibe ker\u00FCl havonta az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si kieg\u00E9sz\u00EDt\u0151 csomagunk, ami a gyerekeket is fedezi?",
+          "AnswerSummary": "Az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si kieg\u00E9sz\u00EDt\u0151 csomag havi 12 300 forintba ker\u00FCl a csal\u00E1di csomag eset\u00E9n, ami tartalmazza a gyerekek sz\u0171r\u00E9seit \u00E9s a szakorvosi konzult\u00E1ci\u00F3kat is.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ez a 12 300 forint most is aktu\u00E1lis, vagy tavaly ilyenkor m\u00E9g kevesebbet fizett\u00FCnk ugyanez\u00E9rt a szolg\u00E1ltat\u00E1s\u00E9rt, mert eml\u00E9keim szerint emelkedett valamennyit az \u00E1r?",
+      "condensed": "Tavaly ilyenkor m\u00E9g kevesebbet fizett\u00FCnk ugyanez\u00E9rt a szolg\u00E1ltat\u00E1s\u00E9rt, mert eml\u00E9keim szerint emelkedett valamennyit az \u00E1r?",
+      "expectedConcepts": [
+        [
+          "eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1s"
+        ],
+        [
+          "tavaly",
+          "emelked",
+          "t\u00F6bb"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "r4-014",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mennyibe ker\u00FCl havonta az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si kieg\u00E9sz\u00EDt\u0151 csomagunk, ami a gyerekeket is fedezi?",
+          "AnswerSummary": "Az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si kieg\u00E9sz\u00EDt\u0151 csomag havi 12 300 forintba ker\u00FCl a csal\u00E1di csomag eset\u00E9n, ami tartalmazza a gyerekek sz\u0171r\u00E9seit \u00E9s a szakorvosi konzult\u00E1ci\u00F3kat is.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem gondolod, hogy ez egy kicsit sok p\u00E9nz havonta csak az\u00E9rt, hogy a k\u00E9t gyerek sz\u0171r\u00E9seit fedezze, van esetleg olcs\u00F3bb, csak-gyerek csomag is?",
+      "condensed": "L\u00E9tezik-e olcs\u00F3bb, csak-gyerekre sz\u00F3l\u00F3 eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag a k\u00E9t gyermekes csal\u00E1di csomagn\u00E1l?",
+      "expectedConcepts": [
+        [
+          "eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1s"
+        ],
+        [
+          "dr\u00E1g",
+          "olcs\u00F3bb",
+          "sok"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-015",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig kell meg\u00FAj\u00EDtanunk az utasbiztos\u00EDt\u00E1sunkat, mert ny\u00E1ron utazni tervez\u00FCnk?",
+          "AnswerSummary": "Az utasbiztos\u00EDt\u00E1s jelenlegi szerz\u0151d\u00E9se hamarosan lej\u00E1r, a meg\u00FAj\u00EDt\u00E1si hat\u00E1rid\u0151 szeptember 10., \u00E9s mivel ny\u00E1ron utazni tervez\u00FCnk, \u00E9rdemes id\u0151ben int\u00E9zni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "\u00C9s a mos\u00F3g\u00E9p\u00FCnk garanci\u00E1j\u00E1val kapcsolatban is szeretn\u00E9m tudni, hogy meddig \u00E9rv\u00E9nyes m\u00E9g pontosan, mert most volt egy furcsa hangja mos\u00E1s k\u00F6zben.",
+      "condensed": "Meddig \u00E9rv\u00E9nyes a mos\u00F3g\u00E9p garanci\u00E1ja, mert most volt egy furcsa hangja mos\u00E1s k\u00F6zben?",
+      "expectedConcepts": [
+        [
+          "mos\u00F3g\u00E9p"
+        ],
+        [
+          "garanci",
+          "meddig",
+          "\u00E9rv\u00E9nyes"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-016",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Meddig kell meg\u00FAj\u00EDtanunk az utasbiztos\u00EDt\u00E1sunkat, mert ny\u00E1ron utazni tervez\u00FCnk?",
+          "AnswerSummary": "Az utasbiztos\u00EDt\u00E1s jelenlegi szerz\u0151d\u00E9se hamarosan lej\u00E1r, a meg\u00FAj\u00EDt\u00E1si hat\u00E1rid\u0151 szeptember 10., \u00E9s mivel ny\u00E1ron utazni tervez\u00FCnk, \u00E9rdemes id\u0151ben int\u00E9zni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ha esetleg nem siker\u00FClne id\u0151ben meg\u00FAj\u00EDtani ezt szeptember 10-ig, akkor gyakorlatilag biztos\u00EDt\u00E1s n\u00E9lk\u00FCl utazn\u00E1nk el, vagy van valamilyen t\u00FCrelmi id\u0151 ilyenkor is?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha nem siker\u00FCl id\u0151ben meg\u00FAj\u00EDtani az utasbiztos\u00EDt\u00E1st szeptember 10-ig, \u00E9s van-e t\u00FCrelmi id\u0151szak?",
+      "expectedConcepts": [
+        [
+          "utasbiztos\u00EDt\u00E1s"
+        ],
+        [
+          "t\u00FCrelm",
+          "biztos\u00EDt\u00E1s n\u00E9lk\u00FCl",
+          "meg\u00FAj\u00EDt"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-017",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig \u00E9rv\u00E9nyes m\u00E9g a mos\u00F3g\u00E9p\u00FCnk garanci\u00E1ja, \u00E9s mikor van a k\u00F6vetkez\u0151 karbantart\u00E1s?",
+          "AnswerSummary": "A mos\u00F3g\u00E9p garanci\u00E1ja 24 h\u00F3napig \u00E9rv\u00E9nyes a 2025 augusztusi v\u00E1s\u00E1rl\u00E1st\u00F3l sz\u00E1m\u00EDtva, teh\u00E1t 2027 augusztus\u00E1ig van r\u00E1 garancia, \u00E9s augusztus 25-\u00E9n van az els\u0151 ingyenes karbantart\u00E1si \u00E1tvizsg\u00E1l\u00E1s.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "A h\u0171t\u0151szekr\u00E9ny\u00FCnkn\u00E9l is hasonl\u00F3an kell elj\u00E1rnunk a garancia meghosszabb\u00EDt\u00E1sa \u00E9rdek\u00E9ben, vagy ott teljesen m\u00E1s a regisztr\u00E1ci\u00F3s folyamat?",
+      "condensed": "A h\u0171t\u0151szekr\u00E9ny garanci\u00E1ja meghosszabb\u00EDt\u00E1sa sor\u00E1n is hasonl\u00F3an kell elj\u00E1rni, mint a mos\u00F3g\u00E9pn\u00E9l, vagy teljesen m\u00E1s a regisztr\u00E1ci\u00F3s folyamat?",
+      "expectedConcepts": [
+        [
+          "h\u0171t\u0151szekr\u00E9ny"
+        ],
+        [
+          "regisztr\u00E1l",
+          "kiterjesztett",
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-018",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Meddig \u00E9rv\u00E9nyes m\u00E9g a mos\u00F3g\u00E9p\u00FCnk garanci\u00E1ja, \u00E9s mikor van a k\u00F6vetkez\u0151 karbantart\u00E1s?",
+          "AnswerSummary": "A mos\u00F3g\u00E9p garanci\u00E1ja 24 h\u00F3napig \u00E9rv\u00E9nyes a 2025 augusztusi v\u00E1s\u00E1rl\u00E1st\u00F3l sz\u00E1m\u00EDtva, teh\u00E1t 2027 augusztus\u00E1ig van r\u00E1 garancia, \u00E9s augusztus 25-\u00E9n van az els\u0151 ingyenes karbantart\u00E1si \u00E1tvizsg\u00E1l\u00E1s.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem musz\u00E1j elmenn\u00FCnk pontosan augusztus 25-\u00E9n erre a karbantart\u00E1si \u00E1tvizsg\u00E1l\u00E1sra, vagy k\u00F6telez\u0151 betartani ezt az id\u0151pontot a garancia megtart\u00E1s\u00E1hoz?",
+      "condensed": "Nem musz\u00E1j elmenn\u00FCnk pontosan augusztus 25-\u00E9n a mos\u00F3g\u00E9p karbantart\u00E1si \u00E1tvizsg\u00E1l\u00E1s\u00E1ra, vagy k\u00F6telez\u0151 betartani ezt az id\u0151pontot a garancia megtart\u00E1s\u00E1hoz?",
+      "expectedConcepts": [
+        [
+          "mos\u00F3g\u00E9p"
+        ],
+        [
+          "k\u00F6telez",
+          "karbantart"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-019",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztr\u00E1lnunk a h\u0171t\u0151szekr\u00E9ny\u00FCnk kiterjesztett garanci\u00E1j\u00E1t, hogy tov\u00E1bb tartson az alap 24 h\u00F3napn\u00E1l?",
+          "AnswerSummary": "A h\u0171t\u0151szekr\u00E9ny alapb\u00F3l 24 h\u00F3nap garanci\u00E1t kapott, de ha szeptember 12-ig regisztr\u00E1ljuk a kiterjesztett garanci\u00E1t, az \u00F6sszesen 36 h\u00F3napra n\u0151.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "A laptopunkn\u00E1l is van ilyen kiterjeszt\u00E9si lehet\u0151s\u00E9g, vagy ott csak az az egy \u00E1llapotfelm\u00E9r\u00E9s van, amir\u0151l kor\u00E1bban besz\u00E9lt\u00FCnk?",
+      "condensed": "Laptopunkn\u00E1l is van ilyen kiterjeszt\u00E9si lehet\u0151s\u00E9g a garanci\u00E1ra, mint a h\u0171t\u0151szekr\u00E9ny eset\u00E9ben, vagy ott csak az egy \u00E1llapotfelm\u00E9r\u00E9s van, amir\u0151l kor\u00E1bban besz\u00E9lt\u00FCnk?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "\u00E1llapotfelm\u00E9r"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-020",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Meddig kell regisztr\u00E1lnunk a h\u0171t\u0151szekr\u00E9ny\u00FCnk kiterjesztett garanci\u00E1j\u00E1t, hogy tov\u00E1bb tartson az alap 24 h\u00F3napn\u00E1l?",
+          "AnswerSummary": "A h\u0171t\u0151szekr\u00E9ny alapb\u00F3l 24 h\u00F3nap garanci\u00E1t kapott, de ha szeptember 12-ig regisztr\u00E1ljuk a kiterjesztett garanci\u00E1t, az \u00F6sszesen 36 h\u00F3napra n\u0151.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ha elfelejten\u00E9nk regisztr\u00E1lni ezt szeptember 12-ig, akkor teljesen elvesz\u00EDtj\u00FCk a lehet\u0151s\u00E9get, vagy ut\u00F3lag is lehet m\u00E9g p\u00F3tolni valahogy ezt a regisztr\u00E1ci\u00F3t?",
+      "condensed": "Ha elfelejten\u00E9nk regisztr\u00E1lni a h\u0171t\u0151szekr\u00E9ny kiterjesztett garanci\u00E1j\u00E1t szeptember 12-ig, akkor elvesz\u00EDtj\u00FCk teljesen a lehet\u0151s\u00E9get, vagy ut\u00F3lag is lehet m\u00E9g p\u00F3tolni a regisztr\u00E1ci\u00F3t?",
+      "expectedConcepts": [
+        [
+          "h\u0171t\u0151szekr\u00E9ny"
+        ],
+        [
+          "kiterjesztett",
+          "alap",
+          "24"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-021",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptopunk \u00E1llapotfelm\u00E9r\u00E9se, \u00E9s kell-e hozz\u00E1 el\u0151re id\u0151pontot foglalni?",
+          "AnswerSummary": "A laptop garanci\u00E1ja 24 h\u00F3napig tart, \u00E9s augusztus 30-\u00E1n van egy ingyenes \u00E1llapotfelm\u00E9r\u00E9s \u00E9s szoftverfriss\u00EDt\u00E9s, amihez el\u0151re id\u0151pontot kell foglalni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "A kl\u00EDmaberendez\u00E9s\u00FCnk \u00E9ves k\u00F6telez\u0151 karbantart\u00E1s\u00E1val kapcsolatban is szeretn\u00E9m tudni, hogy pontosan mikorra esed\u00E9kes id\u00E9n, mert azt hiszem szeptemberben lesz esed\u00E9kes az is.",
+      "condensed": "Mikor esed\u00E9kes a kl\u00EDmaberendez\u00E9s\u00FCnk \u00E9ves k\u00F6telez\u0151 karbantart\u00E1sa szeptemberben?",
+      "expectedConcepts": [
+        [
+          "kl\u00EDma"
+        ],
+        [
+          "mikor",
+          "esed\u00E9kes",
+          "karbantart"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-022",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor van a laptopunk \u00E1llapotfelm\u00E9r\u00E9se, \u00E9s kell-e hozz\u00E1 el\u0151re id\u0151pontot foglalni?",
+          "AnswerSummary": "A laptop garanci\u00E1ja 24 h\u00F3napig tart, \u00E9s augusztus 30-\u00E1n van egy ingyenes \u00E1llapotfelm\u00E9r\u00E9s \u00E9s szoftverfriss\u00EDt\u00E9s, amihez el\u0151re id\u0151pontot kell foglalni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehetne ezt egyszer\u0171en csak \u00FAgy, bejelent\u00E9s n\u00E9lk\u00FCl elint\u00E9zni, ha \u00E9ppen arra j\u00E1runk a szervizpont mellett valamelyik nap?",
+      "condensed": "Nem lehet egyszer\u0171en csak \u00FAgy, bejelent\u00E9s n\u00E9lk\u00FCl elint\u00E9zni a laptop \u00E1llapotfelm\u00E9r\u00E9s\u00E9t, ha \u00E9ppen arra j\u00E1runk a szervizpont mellett valamelyik nap?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "id\u0151pont",
+          "foglal",
+          "el\u0151re"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "r4-023",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor esed\u00E9kes id\u00E9n a kl\u00EDmaberendez\u00E9s\u00FCnk k\u00F6telez\u0151 \u00E9ves karbantart\u00E1sa?",
+          "AnswerSummary": "A kl\u00EDma 60 h\u00F3napos garanci\u00E1val rendelkezik, de ehhez \u00E9vente k\u00F6telez\u0151 karbantart\u00E1st kell v\u00E9geztetni, aminek id\u00E9n szeptember 20. a hat\u00E1rideje, k\u00FCl\u00F6nben a garancia \u00E9rv\u00E9ny\u00E9t vesztheti.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "A tan\u00E9vkezd\u00E9ssel kapcsolatban is lenne k\u00E9rd\u00E9sem, mert szeretn\u00E9m tudni, hogy pontosan mikor kezd\u0151dik a gyerekek \u00FAj tan\u00E9ve szeptemberben.",
+      "condensed": "Mikor kezd\u0151dik a gyerekek \u00FAj tan\u00E9ve szeptemberben?",
+      "expectedConcepts": [
+        [
+          "tan\u00E9v"
+        ],
+        [
+          "mikor",
+          "kezd\u0151d",
+          "szeptember"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-024",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mikor esed\u00E9kes id\u00E9n a kl\u00EDmaberendez\u00E9s\u00FCnk k\u00F6telez\u0151 \u00E9ves karbantart\u00E1sa?",
+          "AnswerSummary": "A kl\u00EDma 60 h\u00F3napos garanci\u00E1val rendelkezik, de ehhez \u00E9vente k\u00F6telez\u0151 karbantart\u00E1st kell v\u00E9geztetni, aminek id\u00E9n szeptember 20. a hat\u00E1rideje, k\u00FCl\u00F6nben a garancia \u00E9rv\u00E9ny\u00E9t vesztheti.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ha csak egy-k\u00E9t h\u00E9ttel k\u00E9s\u0151bb csin\u00E1ltatjuk meg ezt a karbantart\u00E1st a szeptember 20-i hat\u00E1rid\u0151h\u00F6z k\u00E9pest, az m\u00E1r ugyanolyan s\u00FAlyos k\u00F6vetkezm\u00E9nnyel j\u00E1r, mint ha egy\u00E1ltal\u00E1n nem csin\u00E1ln\u00E1nk meg?",
+      "condensed": "Ha csak egy-k\u00E9t h\u00E9ttel k\u00E9s\u0151bb csin\u00E1ltatjuk meg a kl\u00EDma \u00E9ves karbantart\u00E1s\u00E1t a szeptember 20-i hat\u00E1rid\u0151h\u00F6z k\u00E9pest, az ugyanolyan s\u00FAlyos k\u00F6vetkezm\u00E9nnyel j\u00E1r, mint ha egy\u00E1ltal\u00E1n nem csin\u00E1ln\u00E1nk meg?",
+      "expectedConcepts": [
+        [
+          "kl\u00EDma"
+        ],
+        [
+          "garanci",
+          "elvesz\u00EDt",
+          "\u00E9rv\u00E9ny\u00E9t"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "r4-025",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Pontosan mikor kezd\u0151dik a gyerekek \u00FAj tan\u00E9ve szeptemberben, \u00E9s mit kell addig elint\u00E9zn\u00FCnk?",
+          "AnswerSummary": "A 2026/2027-es tan\u00E9v szeptember 1-j\u00E9n kezd\u0151dik, az \u00FAj tanul\u00F3knak augusztus 22-ig kell beiratkozniuk, \u00E9s a tank\u00F6nyvcsomagokat a port\u00E1n vehetik \u00E1t.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az els\u0151 sz\u00FCl\u0151i \u00E9rtekezlet is valamikor szeptember elej\u00E9n lesz, vagy azt ink\u00E1bb egy kicsit k\u00E9s\u0151bb szokt\u00E1k megtartani az iskolakezd\u00E9s ut\u00E1n?",
+      "condensed": "Az els\u0151 sz\u00FCl\u0151i \u00E9rtekezlet szeptember elej\u00E9n vagy k\u00E9s\u0151bb van megadva az iskolakezd\u00E9s ut\u00E1n?",
+      "expectedConcepts": [
+        [
+          "sz\u00FCl\u0151i",
+          "\u00E9rtekez"
+        ],
+        [
+          "mikor",
+          "szeptember"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-026",
+      "category": "multi",
+      "conversation": [
+        {
+          "Question": "Pontosan mikor kezd\u0151dik a gyerekek \u00FAj tan\u00E9ve szeptemberben, \u00E9s mit kell addig elint\u00E9zn\u00FCnk?",
+          "AnswerSummary": "A 2026/2027-es tan\u00E9v szeptember 1-j\u00E9n kezd\u0151dik, az \u00FAj tanul\u00F3knak augusztus 22-ig kell beiratkozniuk, \u00E9s a tank\u00F6nyvcsomagokat a port\u00E1n vehetik \u00E1t.",
+          "ReferencedIds": []
+        },
+        {
+          "Question": "Mit kell magunkkal vinn\u00FCnk a beiratkoz\u00E1shoz?",
+          "AnswerSummary": "Sz\u00FCks\u00E9g lesz a gyermek sz\u00FClet\u00E9si anyak\u00F6nyvi kivonat\u00E1ra \u00E9s a csal\u00E1di lakc\u00EDmk\u00E1rty\u00E1ra is.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ezeken fel\u00FCl kell m\u00E9g b\u00E1rmi egy\u00E9b igazol\u00E1s vagy dokumentum, amire esetleg nem gondoln\u00E1nk els\u0151re, miel\u0151tt elmegy\u00FCnk beiratkozni?",
+      "condensed": "Milyen egy\u00E9b igazol\u00E1sokra vagy dokumentumokra van sz\u00FCks\u00E9g a beiratkoz\u00E1shoz, amelyekre esetleg nem gondoln\u00E1nk els\u0151re?",
+      "expectedConcepts": [
+        [
+          "beiratkoz",
+          "dokumentum",
+          "igazol\u00E1s"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": true
+    },
+    {
+      "id": "r4-027",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mikor lesz az els\u0151 \u0151szi sz\u00FCl\u0151i \u00E9rtekezlet, \u00E9s mir\u0151l fognak besz\u00E9lni rajta?",
+          "AnswerSummary": "Az els\u0151 \u0151szi sz\u00FCl\u0151i \u00E9rtekezletet szeptember 8-\u00E1n tartj\u00E1k, ahol sz\u00F3 lesz a tan\u00E9v rendj\u00E9r\u0151l \u00E9s az oszt\u00E1lykir\u00E1ndul\u00E1sr\u00F3l is.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Az \u00FAsz\u00E1stanfolyamra val\u00F3 jelentkez\u00E9si hat\u00E1rid\u0151 is hasonl\u00F3 id\u0151szakra esik, vagy azt sokkal kor\u00E1bban kell elint\u00E9zn\u00FCnk, mint ezt az \u00E9rtekezletet?",
+      "condensed": "Az \u00FAsz\u00E1stanfolyamra val\u00F3 jelentkez\u00E9si hat\u00E1rideje hasonl\u00F3 id\u0151pont\u00FA, mint az \u0151szi sz\u00FCl\u0151i \u00E9rtekezlet, vagy sokkal kor\u00E1bban kell elint\u00E9zn\u00FCnk?",
+      "expectedConcepts": [
+        [
+          "\u00FAsz\u00E1stanfolyam"
+        ],
+        [
+          "jelentkez",
+          "hat\u00E1rid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-028",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Mikor lesz az els\u0151 \u0151szi sz\u00FCl\u0151i \u00E9rtekezlet, \u00E9s mir\u0151l fognak besz\u00E9lni rajta?",
+          "AnswerSummary": "Az els\u0151 \u0151szi sz\u00FCl\u0151i \u00E9rtekezletet szeptember 8-\u00E1n tartj\u00E1k, ahol sz\u00F3 lesz a tan\u00E9v rendj\u00E9r\u0151l \u00E9s az oszt\u00E1lykir\u00E1ndul\u00E1sr\u00F3l is.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehet elk\u00FCldeni magunk helyett esetleg a nagymam\u00E1t erre az \u00E9rtekezletre, ha mi \u00E9ppen nem \u00E9r\u00FCnk r\u00E1 dolgozni kell?",
+      "condensed": "Nem lehet elk\u00FCldeni magunk helyett esetleg a nagymam\u00E1t az els\u0151 \u0151szi sz\u00FCl\u0151i \u00E9rtekezletre, ha mi \u00E9ppen nem \u00E9r\u00FCnk r\u00E1 dolgozni kell?",
+      "expectedConcepts": [
+        [
+          "sz\u00FCl\u0151i",
+          "\u00E9rtekez"
+        ],
+        [
+          "helyette",
+          "nagymam"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-029",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Mi sz\u00FCks\u00E9ges ahhoz, hogy a gyerek jelentkezhessen az \u0151szi \u00FAsz\u00E1stanfolyamra?",
+          "AnswerSummary": "Az \u0151szi \u00FAsz\u00E1stanfolyamra szeptember 5-ig kell jelentkezni, \u00E9s a jelentkez\u00E9shez orvosi igazol\u00E1s sz\u00FCks\u00E9ges, amit legk\u00E9s\u0151bb az els\u0151 napon kell leadni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "A napk\u00F6zis ell\u00E1t\u00E1sra val\u00F3 jelentkez\u00E9shez is kell valamilyen hasonl\u00F3 orvosi pap\u00EDr, vagy ott csak egy egyszer\u0171 jelentkez\u00E9si lapot kell kit\u00F6lteni?",
+      "condensed": "A napk\u00F6zis ell\u00E1t\u00E1sra val\u00F3 jelentkez\u00E9shez is kell orvosi igazol\u00E1s, mint az \u0151szi \u00FAsz\u00E1stanfolyamra, vagy csak egy egyszer\u0171 jelentkez\u00E9si lapot kell kit\u00F6lteni?",
+      "expectedConcepts": [
+        [
+          "napk\u00F6zi"
+        ],
+        [
+          "jelentkez",
+          "lap"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-030",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Mi sz\u00FCks\u00E9ges ahhoz, hogy a gyerek jelentkezhessen az \u0151szi \u00FAsz\u00E1stanfolyamra?",
+          "AnswerSummary": "Az \u0151szi \u00FAsz\u00E1stanfolyamra szeptember 5-ig kell jelentkezni, \u00E9s a jelentkez\u00E9shez orvosi igazol\u00E1s sz\u00FCks\u00E9ges, amit legk\u00E9s\u0151bb az els\u0151 napon kell leadni.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi t\u00F6rt\u00E9nik akkor, ha addigra m\u00E9g nem siker\u00FCl id\u0151pontot kapnunk az orvosn\u00E1l ehhez az igazol\u00E1shoz, kiz\u00E1rj\u00E1k emiatt a gyereket a tanfolyamr\u00F3l?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha az orvosi igazol\u00E1sra szeptember 5-ig m\u00E9g nem siker\u00FCl id\u0151pontot kapni, \u00E9s a gyerek kiz\u00E1r\u00E1sra ker\u00FCl a tanfolyamr\u00F3l?",
+      "expectedConcepts": [
+        [
+          "\u00FAsz\u00E1stanfolyam"
+        ],
+        [
+          "igazol\u00E1s",
+          "orvos"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "r4-031",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Meddig kell jelentkezn\u00FCnk a napk\u00F6zis ell\u00E1t\u00E1sra, \u00E9s hova kell leadni a pap\u00EDrokat?",
+          "AnswerSummary": "A napk\u00F6zis ell\u00E1t\u00E1sra augusztus 28-ig kell jelentkezni, a jelentkez\u00E9si lapot szem\u00E9lyesen kell leadni az iskolatitk\u00E1rs\u00E1gon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Kov\u00E1cs Anna soron k\u00F6vetkez\u0151 kontroll vizsg\u00E1lat\u00E1val kapcsolatban is szeretn\u00E9k k\u00E9rdezni valamit, konkr\u00E9tan hogy pontosan mikorra van m\u00E1r megint be\u00FCtemezve.",
+      "condensed": "Mikorra van be\u00FCtemezve Kov\u00E1cs Anna k\u00F6vetkez\u0151 kontroll vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "Anna",
+          "kontroll"
+        ],
+        [
+          "mikor",
+          "augusztus"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-032",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Meddig kell jelentkezn\u00FCnk a napk\u00F6zis ell\u00E1t\u00E1sra, \u00E9s hova kell leadni a pap\u00EDrokat?",
+          "AnswerSummary": "A napk\u00F6zis ell\u00E1t\u00E1sra augusztus 28-ig kell jelentkezni, a jelentkez\u00E9si lapot szem\u00E9lyesen kell leadni az iskolatitk\u00E1rs\u00E1gon.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehetne ezt ink\u00E1bb online elint\u00E9zni, mert nekem el\u00E9g neh\u00E9z lesz szem\u00E9lyesen bemenni az iskolatitk\u00E1rs\u00E1gra munkaid\u0151ben?",
+      "condensed": "Nem lehetne a napk\u00F6zis ell\u00E1t\u00E1sra val\u00F3 jelentkez\u00E9st ink\u00E1bb online elint\u00E9zni, mert nekem el\u00E9g neh\u00E9z lesz szem\u00E9lyesen bemenni az iskolatitk\u00E1rs\u00E1gra munkaid\u0151ben?",
+      "expectedConcepts": [
+        [
+          "napk\u00F6zi"
+        ],
+        [
+          "online",
+          "szem\u00E9lyesen",
+          "email"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-033",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Pontosan mikorra van be\u00FCtemezve Kov\u00E1cs Anna soron k\u00F6vetkez\u0151 kontroll vizsg\u00E1lata?",
+          "AnswerSummary": "Kov\u00E1cs Anna legut\u00F3bbi l\u00E9gz\u0151szervi fert\u0151z\u00E9se gy\u00F3gyul\u00F3f\u00E9lben van, a k\u00F6vetkez\u0151 kontroll vizsg\u00E1lata augusztus 3-\u00E1n lesz, \u00E9s el\u0151tte v\u00E9rlelet k\u00E9sz\u00EDt\u00E9se sz\u00FCks\u00E9ges egy egyeztetett laborban.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nagy P\u00E9ter fogszab\u00E1lyoz\u00E1si kontrollj\u00E1val kapcsolatban is van egy k\u00E9rd\u00E9sem, m\u00E9gpedig hogy sz\u00FCks\u00E9ges-e od\u00E1ig valamilyen speci\u00E1lis el\u0151k\u00E9sz\u00FClet t\u0151le.",
+      "condensed": "Nagy P\u00E9ter fogszab\u00E1lyoz\u00E1si kontrollj\u00E1val kapcsolatban sz\u00FCks\u00E9ges-e od\u00E1ig valamilyen speci\u00E1lis el\u0151k\u00E9sz\u00FClet?",
+      "expectedConcepts": [
+        [
+          "P\u00E9ter"
+        ],
+        [
+          "fogszab\u00E1lyoz",
+          "el\u0151k\u00E9sz\u00FClet",
+          "csin\u00E1l"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-034",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Pontosan mikorra van be\u00FCtemezve Kov\u00E1cs Anna soron k\u00F6vetkez\u0151 kontroll vizsg\u00E1lata?",
+          "AnswerSummary": "Kov\u00E1cs Anna legut\u00F3bbi l\u00E9gz\u0151szervi fert\u0151z\u00E9se gy\u00F3gyul\u00F3f\u00E9lben van, a k\u00F6vetkez\u0151 kontroll vizsg\u00E1lata augusztus 3-\u00E1n lesz, \u00E9s el\u0151tte v\u00E9rlelet k\u00E9sz\u00EDt\u00E9se sz\u00FCks\u00E9ges egy egyeztetett laborban.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Ha valami\u00E9rt nem siker\u00FClne id\u0151ben elv\u00E9geztetn\u00FCnk ezt az el\u0151zetes v\u00E9rv\u00E9telt a kontroll el\u0151tt, akkor el kell halasztanunk mag\u00E1t a vizsg\u00E1latot is?",
+      "condensed": "Ha valami\u00E9rt nem siker\u00FClne id\u0151ben elv\u00E9geztetni az el\u0151zetes v\u00E9rv\u00E9telt a kontroll vizsg\u00E1lat el\u0151tt, akkor el kell halasztani mag\u00E1t a vizsg\u00E1latot is?",
+      "expectedConcepts": [
+        [
+          "v\u00E9rlelet",
+          "v\u00E9rv\u00E9tel",
+          "labor"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": true
+    },
+    {
+      "id": "r4-035",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Nagy P\u00E9ternek mikor lesz a fogszab\u00E1lyoz\u00E1si kontrollja, \u00E9s mire kell od\u00E1ig figyelnie?",
+          "AnswerSummary": "Nagy P\u00E9ternek fogszab\u00E1lyoz\u00E1si kontrollja lesz augusztus 18-\u00E1n, \u00E9s k\u00E9rik, hogy el\u0151tte alaposan tiszt\u00EDtsa meg a fogait fogkef\u00E9vel \u00E9s fogselyemmel.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Szab\u00F3 Eszter szem\u00E9szeti sz\u0171r\u00E9s\u00E9n\u00E9l is hasonl\u00F3an fontos ez az el\u0151zetes felk\u00E9sz\u00FCl\u00E9s, vagy ott egy\u00E1ltal\u00E1n nem kell semmit tenni el\u0151tte?",
+      "condensed": "Szab\u00F3 Eszter szem\u00E9szeti sz\u0171r\u00E9s\u00E9n\u00E9l is hasonl\u00F3an fontos az el\u0151zetes felk\u00E9sz\u00FCl\u00E9s, mint Nagy P\u00E9ter fogszab\u00E1lyoz\u00E1si kontrollj\u00E1n\u00E1l, vagy ott egy\u00E1ltal\u00E1n nem kell semmit tenni el\u0151tte?",
+      "expectedConcepts": [
+        [
+          "Eszter",
+          "szem\u00E9szet"
+        ],
+        [
+          "el\u0151zetes",
+          "felk\u00E9sz\u00FCl",
+          "szemcsepp"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-036",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Nagy P\u00E9ternek mikor lesz a fogszab\u00E1lyoz\u00E1si kontrollja, \u00E9s mire kell od\u00E1ig figyelnie?",
+          "AnswerSummary": "Nagy P\u00E9ternek fogszab\u00E1lyoz\u00E1si kontrollja lesz augusztus 18-\u00E1n, \u00E9s k\u00E9rik, hogy el\u0151tte alaposan tiszt\u00EDtsa meg a fogait fogkef\u00E9vel \u00E9s fogselyemmel.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem mindegy igaz\u00E1b\u00F3l, hogy pontosan mikor tiszt\u00EDtja meg a fog\u00E1t aznap, vagy kifejezetten k\u00F6zvetlen\u00FCl a vizsg\u00E1lat el\u0151tt kell megtennie?",
+      "condensed": "Nem mindegy igaz\u00E1b\u00F3l, hogy pontosan mikor tiszt\u00EDtja meg a fog\u00E1t a fogszab\u00E1lyoz\u00E1si kontroll el\u0151tt, vagy kifejezetten k\u00F6zvetlen\u00FCl a vizsg\u00E1lat el\u0151tt kell megtennie?",
+      "expectedConcepts": [
+        [
+          "P\u00E9ter"
+        ],
+        [
+          "tiszt\u00EDt",
+          "fogkefe"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    },
+    {
+      "id": "r4-037",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Szab\u00F3 Eszternek mikor lesz a k\u00F6telez\u0151 szem\u00E9szeti sz\u0171r\u00E9se, \u00E9s mennyi ideig tart?",
+          "AnswerSummary": "Szab\u00F3 Eszternek iskolai el\u0151\u00EDr\u00E1s szerint szem\u00E9szeti sz\u0171r\u00E9sre kell mennie szeptember 2-\u00E1n, ami k\u00F6r\u00FClbel\u00FCl 30 percet vesz ig\u00E9nybe \u00E9s szemcsepp-alkalmaz\u00E1ssal j\u00E1r.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "T\u00F3th Bal\u00E1zs eml\u00E9keztet\u0151 olt\u00E1s\u00E1val kapcsolatban is szeretn\u00E9k k\u00E9rdezni valamit, konkr\u00E9tan hogy pontosan mikorra van betervezve az id\u0151pontja.",
+      "condensed": "Mikorra van betervezve T\u00F3th Bal\u00E1zs eml\u00E9keztet\u0151 olt\u00E1s\u00E1nak id\u0151pontja?",
+      "expectedConcepts": [
+        [
+          "Bal\u00E1zs"
+        ],
+        [
+          "olt\u00E1s",
+          "mikor"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-038",
+      "category": "consequence",
+      "conversation": [
+        {
+          "Question": "Szab\u00F3 Eszternek mikor lesz a k\u00F6telez\u0151 szem\u00E9szeti sz\u0171r\u00E9se, \u00E9s mennyi ideig tart?",
+          "AnswerSummary": "Szab\u00F3 Eszternek iskolai el\u0151\u00EDr\u00E1s szerint szem\u00E9szeti sz\u0171r\u00E9sre kell mennie szeptember 2-\u00E1n, ami k\u00F6r\u00FClbel\u00FCl 30 percet vesz ig\u00E9nybe \u00E9s szemcsepp-alkalmaz\u00E1ssal j\u00E1r.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Mi t\u00F6rt\u00E9nik akkor, ha a szemcseppt\u0151l \u00E1tmenetileg rosszul l\u00E1t ut\u00E1na, biztons\u00E1gos lesz egy\u00E1ltal\u00E1n hazavezetnem \u0151t aznap a vizsg\u00E1lat ut\u00E1n?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha Szab\u00F3 Eszter szemcsepp-alkalmaz\u00E1s ut\u00E1n \u00E1tmenetileg rosszul l\u00E1tszott, \u00E9s biztons\u00E1gos volt-e sz\u00E1m\u00E1ra hazavezetni aznap a vizsg\u00E1lat ut\u00E1n?",
+      "expectedConcepts": [
+        [
+          "Eszter",
+          "szem\u00E9szet"
+        ],
+        [
+          "szemcsepp",
+          "l\u00E1t"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-039",
+      "category": "simple",
+      "conversation": [
+        {
+          "Question": "Pontosan mikorra van betervezve T\u00F3th Bal\u00E1zs eml\u00E9keztet\u0151 olt\u00E1s\u00E1nak id\u0151pontja?",
+          "AnswerSummary": "T\u00F3th Bal\u00E1zsnak szeptember 5-\u00E9n esed\u00E9kes az eml\u00E9keztet\u0151 olt\u00E1sa, \u00E9s k\u00E9rik, hogy hozza mag\u00E1val az olt\u00E1si k\u00F6nyv\u00E9t.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Visszat\u00E9rve m\u00E9g egyszer az \u00E1ramsz\u00E1ml\u00E1nkra, abban biztos vagy, hogy pontosan augusztus 5. volt a fizet\u00E9si hat\u00E1rid\u0151, nem t\u00E9vesztetted \u00F6ssze esetleg egy m\u00E1sik sz\u00E1ml\u00E1val?",
+      "condensed": "Biztos vagy benne, hogy pontosan augusztus 5. volt a fizet\u00E9si hat\u00E1rid\u0151 az \u00E1ramsz\u00E1ml\u00E1n, \u00E9s nem t\u00E9vesztetted \u00F6ssze egy m\u00E1sik sz\u00E1ml\u00E1val?",
+      "expectedConcepts": [
+        [
+          "\u00E1ram",
+          "villany"
+        ],
+        [
+          "augusztus",
+          "5",
+          "hat\u00E1rid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "r4-040",
+      "category": "negation",
+      "conversation": [
+        {
+          "Question": "Pontosan mikorra van betervezve T\u00F3th Bal\u00E1zs eml\u00E9keztet\u0151 olt\u00E1s\u00E1nak id\u0151pontja?",
+          "AnswerSummary": "T\u00F3th Bal\u00E1zsnak szeptember 5-\u00E9n esed\u00E9kes az eml\u00E9keztet\u0151 olt\u00E1sa, \u00E9s k\u00E9rik, hogy hozza mag\u00E1val az olt\u00E1si k\u00F6nyv\u00E9t.",
+          "ReferencedIds": []
+        }
+      ],
+      "followUp": "Nem lehetne ezt az id\u0151pontot esetleg egy h\u00E9ttel el\u0151r\u00E9bb hozni, mert szeptember els\u0151 het\u00E9ben am\u00FAgy is elutazunk n\u00E9h\u00E1ny napra?",
+      "condensed": "Nem lehetne a szeptember 5-\u00E9n esed\u00E9kes eml\u00E9keztet\u0151 olt\u00E1s id\u0151pontj\u00E1t egy h\u00E9ttel el\u0151r\u00E9bb hozni, mivel szeptember els\u0151 het\u00E9ben elutaznak n\u00E9h\u00E1ny napra?",
+      "expectedConcepts": [
+        [
+          "Bal\u00E1zs"
+        ],
+        [
+          "el\u0151r\u00E9bb",
+          "id\u0151pont",
+          "\u00E1thelyez"
+        ]
+      ],
+      "matchedConcepts": 1,
+      "pass": false
+    }
+  ]
+}

@@ -955,3 +955,57 @@ hibamintázatokon. A maradék ~10% túlnyomó része néhány jól
 azonosított, konkrét hibamintázatra koncentrálódik (domén-keret
 átvitel, egy-két szócsere, a gyanított few-shot-átszivárgás) — ezek
 egy következő kör célzott témái lehetnek, ha szükséges.
+
+### A1 — 3-4. kör: életszerű, hosszú bemenetek (140 új eset), prompt v5
+
+A felhasználó kérésére a mérőkészletet ÉLETSZERŰ, hosszabb, ékezetes,
+természetes mondatokkal bővítettük (nem rövid, adatszerű kérdésekkel),
+hogy megvizsgáljuk, mennyire általánosít a v4 prompt valós, összetett
+follow-upokra. Két kör: **40 eset (round4)**, majd **100 eset
+(round5)** — mind bekerült a végleges `eval/datasets/followups.jsonl`-be
+(összesen **300 eset** a teljes mérőkészletben).
+
+**Round4 (40 eset, v4 prompt, változtatás nélkül): 33/40 (82,5%).**
+Kézi átvizsgálás után ~92-93%-os valós minőség (a hibák nagy része
+saját mérési szigor), DE egy ÚJ mintázat bukkant fel: a kondenzáló
+néhány esetben elhagyja a konkrét nevet/témát (pl. "Balázs",
+"úszástanfolyam"), homályos, csak kontextusban érthető megfogalmazást
+adva — a rövidebb teszteken ez alig volt látható.
+
+**Round5 (100 eset, v4 prompt, változtatás nélkül): 83/100 (83%).**
+Nagyobb mintán ez a névelhagyás-mintázat lett a **domináns hibaforrás**
+(~8 eset), plusz két ÚJ, megismétlődő szócsere-hiba csatlakozott a
+listához: "úszástanfolyam" → "úszátanfolyam" (4×) és "önerő" → "önere".
+
+**Prompt v4 → v5:** két új szabály + két új ROSSZ/JÓ példapár:
+10. A LEGFONTOSABB szabály: a kondenzált kérdésnek egy kívülálló
+    számára is TELJESEN érthetőnek kell lennie — MINDIG nevezze meg a
+    konkrét személyt/terméket/témát, még ha a követő kérdés csak
+    névmással utal is rá.
+11. Tulajdonneveket, terméknevet, szakkifejezéseket MÁSOLJON PONTOSAN,
+    ne írja át vagy fogalmazza át saját szavaival.
+
+**Eredmény (`eval/results/a1-condense-question-round5-v5-2026-07-15.json`):
+92/100 (92%)** — jelentős, valódi javulás a névelhagyás-mintázaton
+(gyakorlatilag megszűnt).
+
+**A maradék ~8% szinte kizárólag egy szűk, 3-4 szóból álló, makacs
+elgépelés-családra korlátozódik** (úszástanfolyam→úszátanfolyam,
+önerő→önere, értekezlet→értekelet, korábban mosógép→mosogató).
+**Kísérlet ennek további javítására:** a problémás szavak név szerinti
+megnevezése a promptban (ami korábban a "mosógép" esetén bevált) —
+**megismételt futtatáskor NEM javított megbízhatóan, sőt egy futás
+rosszabb eredményt (89/100) hozott ugyanazzal a promptlogikával.** Ez
+arra utal, hogy a modell nem teljesen determinisztikus (`seed=42`
+ellenére futásonként eltérő kimenet), és ez a konkrét hibacsalád egy
+makacs, szó-specifikus generálási jelenség, amit tiszta
+prompt-instrukcióval NEM lehet megbízhatóan kiküszöbölni.
+
+**⛔ Emberi döntés (a felhasználó kifejezett választása alapján):** a
+promptolás-alapú finomítás itt lezárva, ~90-92%-os, futásonként kissé
+ingadozó eredménnyel. Egy determinisztikus, kódszintű utófeldolgozó
+lépés (a néhány ISMERT hibás szóalak szótár-alapú cseréje a
+kondenzáló kimenetén) felajánlva, de a felhasználó a folytatás helyett
+a következő kártyára (A2 — streamelt válasz) lépett tovább — ez az
+ötlet dokumentálva marad egy jövőbeli kezdeményezésként, ha a
+hibacsalád később zavaróvá válna éles használatban.
