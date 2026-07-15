@@ -40,7 +40,8 @@ public sealed class TesseractOcrExtractor : IDocumentTextExtractor
         try
         {
             using var engine = new TesseractEngine(_options.DataPath, _options.Languages, EngineMode.Default);
-            using var img = Pix.LoadFromMemory(bytes);
+            using var loaded = Pix.LoadFromMemory(bytes);
+            using var img = Preprocess(loaded);
             using var page = engine.Process(img);
 
             var text = page.GetText()?.Trim() ?? string.Empty;
@@ -52,6 +53,30 @@ public sealed class TesseractOcrExtractor : IDocumentTextExtractor
         {
             // If Tesseract fails (e.g. tessdata missing in test env), return empty
             return Task.FromResult(new ExtractionResult(string.Empty, "TesseractOcr", null));
+        }
+    }
+
+    /// <summary>
+    /// Deskew before OCR (06-ai-minoseg-vegrehajtasi-terv F8). Phone-photo and flatbed-scan
+    /// uploads are rarely perfectly level. <see cref="Pix.Deskew()"/> is safe by construction —
+    /// Leptonica falls back to a clone of the original when skew-angle confidence is low — and is
+    /// empirically measured to reduce character error rate slightly on synthetic skewed samples
+    /// (see eval/scanned/). Binarization was evaluated and deliberately dropped: it was measured to
+    /// be highly parameter-sensitive and, at every parameter set tried, either failed to help or
+    /// actively corrupted OCR output (CER up to 15-20x baseline) on at least one of the two
+    /// language samples — see backlog.md F8 for the measurement. Do not re-add binarization
+    /// without a broader, validated parameter sweep across more real-world-like samples.
+    /// </summary>
+    private static Pix Preprocess(Pix original)
+    {
+        try
+        {
+            return original.Deskew();
+        }
+        catch
+        {
+            // Low-confidence or unsupported skew estimation — use the original.
+            return original.Clone();
         }
     }
 

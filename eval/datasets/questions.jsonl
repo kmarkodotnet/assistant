@@ -13,3 +13,5 @@
 {"id": "q-13", "question": "Mikor van az elso szuloi ertekezlet?", "sourceDocId": "iskola-02", "expectedFacts": ["szeptember", "8"]}
 {"id": "q-14", "question": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?", "sourceDocId": "iskola-03", "expectedFacts": ["orvosi igazolas"]}
 {"id": "q-15", "question": "Hol kell leadni a napkozis jelentkezesi lapot?", "sourceDocId": "iskola-04", "expectedFacts": ["iskolatitkarsag"]}
+{"id": "q-16", "question": "When is the electricity bill payment due?", "sourceDocId": "en-invoice-01", "expectedFacts": ["August", "5"]}
+{"id": "q-17", "question": "Mikor esedekes a villanyszamla fizetese?", "sourceDocId": "en-invoice-01", "expectedFacts": ["5"]}

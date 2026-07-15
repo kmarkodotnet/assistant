@@ -6,6 +6,14 @@ public sealed class OllamaOptions
     public string BaseUrl { get; set; } = "http://ollama:11434";
     public string DefaultModel { get; set; } = "llama3.2:3b";
     public int TimeoutSeconds { get; set; } = 120;
+    /// <summary>Semicolon-separated ISO 639-1 codes (06-ai-minoseg-vegrehajtasi-terv F8). More
+    /// than one entry makes DetectLanguageJobRunner actually run
+    /// <see cref="Application.Abstractions.Ai.ILanguageDetector"/> instead of assuming the sole
+    /// configured language for every document. Stays single-language ("hu") for now: NTextCat's
+    /// bundled Core14.profile.xml has no Hungarian model at all (confirmed via the profile's own
+    /// language list and empirically — real Hungarian text never classifies as "hu"), so enabling
+    /// detection here would mistag the majority of real documents instead of correctly assuming
+    /// Hungarian. Revisit once a Hungarian-capable classifier/profile is adopted (see backlog).</summary>
     public string SupportedLanguages { get; set; } = "hu";
 
     /// <summary>Caps concurrent Ollama HTTP requests from THIS process (06-ai-minoseg-
