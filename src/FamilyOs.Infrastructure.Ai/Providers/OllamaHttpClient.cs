@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FamilyOs.Application.Common.Errors;
@@ -93,6 +94,97 @@ public sealed class OllamaHttpClient
         );
     }
 
+    /// <summary>
+    /// Streaming variant (07-llm-melyebb-integracio A2) — yields each NDJSON line's
+    /// <c>message.content</c> delta as Ollama produces it, instead of waiting for the full
+    /// response. Same request shape as <see cref="PostChatAsync"/> otherwise (model, format,
+    /// options, concurrency gate, per-task timeout) — only <c>stream</c> differs.
+    /// </summary>
+    public async IAsyncEnumerable<string> PostChatStreamAsync(
+        string model,
+        string systemPrompt,
+        string userPrompt,
+        OllamaInferenceOptions inferenceOpts,
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        var request = new OllamaChatRequest
+        {
+            Model = model,
+            Messages =
+            [
+                new OllamaMessage { Role = "system", Content = systemPrompt },
+                new OllamaMessage { Role = "user",   Content = userPrompt   },
+            ],
+            Stream = true,
+            Format = inferenceOpts.JsonMode ? "json" : null,
+            KeepAlive = inferenceOpts.KeepAlive,
+            Options = new OllamaRequestOptions
+            {
+                NumCtx = inferenceOpts.NumCtx,
+                Temperature = inferenceOpts.Temperature,
+                Seed = inferenceOpts.Seed,
+            },
+        };
+
+        var timeoutSeconds = inferenceOpts.TimeoutSeconds ?? _options.TimeoutSeconds;
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+        using var lease = await _gate.AcquireAsync(ct);
+
+        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/chat")
+        {
+            Content = JsonContent.Create(request, options: JsonOptions),
+        };
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await _http.SendAsync(
+                requestMessage, HttpCompletionOption.ResponseHeadersRead, linkedCts.Token);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiProviderUnavailableException($"Ollama chat stream request failed: {ex.Message}", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new AiProviderUnavailableException("Ollama chat stream request timed out.", ex);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(linkedCts.Token);
+            throw new AiProviderUnavailableException(
+                $"Ollama returned HTTP {(int)response.StatusCode}: {body}");
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(linkedCts.Token);
+        using var reader = new StreamReader(stream);
+
+        while (true)
+        {
+            var line = await reader.ReadLineAsync(linkedCts.Token);
+            if (line is null) yield break;
+            if (line.Length == 0) continue;
+
+            OllamaChatResponse? chunk;
+            try
+            {
+                chunk = JsonSerializer.Deserialize<OllamaChatResponse>(line, JsonOptions);
+            }
+            catch (JsonException)
+            {
+                continue; // malformed line — skip rather than abort an otherwise-good stream
+            }
+
+            if (chunk?.Message?.Content is { Length: > 0 } content)
+                yield return content;
+
+            if (chunk?.Done == true)
+                yield break;
+        }
+    }
+
     // ----- DTOs -----
 
     private sealed class OllamaChatRequest
@@ -147,5 +239,8 @@ public sealed class OllamaHttpClient
 
         [JsonPropertyName("eval_count")]
         public int EvalCount { get; set; }
+
+        [JsonPropertyName("done")]
+        public bool Done { get; set; }
     }
 }

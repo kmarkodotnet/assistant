@@ -9,7 +9,9 @@ import { AnswerSourcesComponent } from './components/answer-sources.component';
 import { ToolCallProposalCardComponent } from './components/tool-call-proposal-card.component';
 import { SearchPage } from './search.page';
 import { NotificationService } from '../../core/notifications/notification.service';
+import { QaStreamService } from '../../core/realtime/qa-stream.service';
 import type {
+  QaStreamDoneEvent,
   SearchMode,
   SearchHit,
   SearchRequest,
@@ -17,6 +19,30 @@ import type {
   ToolCallProposal,
   ToolCallResult,
 } from './models/search.dto';
+
+// ─── QaStreamService test doubles (07-llm-melyebb-integracio A2) ──────────────
+
+/** Simulates "SignalR unreachable" — ensureConnected() rejects, so SearchFacade.ask() falls
+ * back to the plain (non-streamed) request path, exactly matching pre-A2 test expectations. */
+function noSignalRQaStreamMock(): QaStreamService {
+  return {
+    ensureConnected: () => Promise.reject(new Error('no signalr in test')),
+    streamAnswer: vi.fn(),
+  } as unknown as QaStreamService;
+}
+
+/** Simulates a working connection: ensureConnected() resolves with a fixed id, and
+ * streamAnswer() replays the given chunks through the onChunk callback before resolving with
+ * doneEvent — deterministic, no real timers/sockets involved. */
+function connectedQaStreamMock(connectionId: string, chunks: string[], doneEvent: QaStreamDoneEvent): QaStreamService {
+  return {
+    ensureConnected: () => Promise.resolve(connectionId),
+    streamAnswer: vi.fn((_requestId: string, onChunk: (text: string) => void) => {
+      for (const chunk of chunks) onChunk(chunk);
+      return Promise.resolve(doneEvent);
+    }),
+  } as unknown as QaStreamService;
+}
 
 // ─── Pure logic helpers mirrored from components ──────────────────────────────
 
@@ -362,6 +388,7 @@ describe('SearchFacade — tool-call proposal flow', () => {
     const injector = Injector.create({
       providers: [
         { provide: SearchApiService, useValue: apiMock },
+        { provide: QaStreamService, useValue: noSignalRQaStreamMock() },
         { provide: NotificationService, useValue: notifyMock },
       ],
     });
@@ -473,6 +500,7 @@ describe('SearchFacade — conversation history a Q&A follow-up kérdésekhez', 
     const injector = Injector.create({
       providers: [
         { provide: SearchApiService, useValue: apiMock },
+        { provide: QaStreamService, useValue: noSignalRQaStreamMock() },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
       ],
     });
@@ -558,6 +586,7 @@ describe('SearchFacade — HTTP 501 error handling', () => {
     const injector = Injector.create({
       providers: [
         { provide: SearchApiService, useValue: apiMock },
+        { provide: QaStreamService, useValue: noSignalRQaStreamMock() },
         { provide: NotificationService, useValue: notifyMock },
       ],
     });
@@ -594,5 +623,102 @@ describe('SearchFacade — HTTP 501 error handling', () => {
 
     expect(facade.error()).toBe('Nem sikerült végrehajtani a keresést.');
     expect(notifyMock.error).toHaveBeenCalledWith('Nem sikerült végrehajtani a keresést.');
+  });
+});
+
+// ─── SearchFacade — streamelt Q&A válasz (07-llm-melyebb-integracio A2) ───────
+
+describe('SearchFacade — streamelt Q&A válasz', () => {
+  let facade: SearchFacade;
+  let apiMock: { search: ReturnType<typeof vi.fn> } & Record<string, ReturnType<typeof vi.fn>>;
+
+  function buildFacade(qaStream: QaStreamService): void {
+    apiMock = {
+      search: vi.fn(),
+      getSaved: vi.fn(),
+      saveSearch: vi.fn(),
+      deleteSaved: vi.fn(),
+      confirmToolCall: vi.fn(),
+      rejectToolCall: vi.fn(),
+    };
+    const injector = Injector.create({
+      providers: [
+        { provide: SearchApiService, useValue: apiMock },
+        { provide: QaStreamService, useValue: qaStream },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    });
+    facade = runInInjectionContext(injector, () => new SearchFacade());
+  }
+
+  it('builds the answer incrementally from chunks, then finalizes with sources/confidence', async () => {
+    buildFacade(connectedQaStreamMock('conn-1', ['Augusztus ', '5-én ', 'jár le.'], {
+      requestId: 'irrelevant-because-mock-ignores-it',
+      answer: 'Augusztus 5-én jár le.',
+      citedSourceIds: ['chunk-1'],
+      confidence: 0.9,
+      fallback: false,
+    }));
+    // The Qa-mode POST response itself has no answer yet — that's the streaming signal.
+    apiMock.search.mockReturnValue(of({ hits: [], totalCount: 0, modeUsed: 'Qa' } as SearchResponse));
+
+    await facade.ask({ query: 'Mikor jár le?', mode: 'Qa' });
+
+    expect(facade.history()).toHaveLength(1);
+    const entry = facade.history()[0];
+    expect(entry.streaming).toBe(false); // finished by the time ask() resolves
+    expect(entry.response.answer).toBe('Augusztus 5-én jár le.');
+    expect(entry.response.answerSources).toEqual(['chunk-1']);
+    expect(entry.response.confidence).toBe(0.9);
+
+    // The outgoing request carried streaming metadata.
+    const sentRequest = apiMock.search.mock.calls[0][0] as SearchRequest;
+    expect(sentRequest.stream).toBe(true);
+    expect(sentRequest.connectionId).toBe('conn-1');
+    expect(typeof sentRequest.requestId).toBe('string');
+  });
+
+  it('fallback:true discards the buffered text and shows the fallback answer instead', async () => {
+    buildFacade(connectedQaStreamMock('conn-1', ['Ez a rész', 'leges szöveg soha nem jelenik meg.'], {
+      requestId: 'irrelevant-because-mock-ignores-it',
+      answer: 'Nincs erre vonatkozó adat a rendelkezésre álló dokumentumokban.',
+      citedSourceIds: [],
+      confidence: 0.0,
+      fallback: true,
+    }));
+    apiMock.search.mockReturnValue(of({ hits: [], totalCount: 0, modeUsed: 'Qa' } as SearchResponse));
+
+    await facade.ask({ query: 'Kérdés?', mode: 'Qa' });
+
+    const entry = facade.history()[0];
+    expect(entry.response.answer).toBe('Nincs erre vonatkozó adat a rendelkezésre álló dokumentumokban.');
+    expect(entry.response.answer).not.toContain('részleges szöveg');
+    expect(entry.response.answerSources).toEqual([]);
+  });
+
+  it('falls back to a plain (non-streamed) request when the hub is unreachable', async () => {
+    buildFacade(noSignalRQaStreamMock());
+    apiMock.search.mockReturnValue(
+      of({ hits: [], totalCount: 0, modeUsed: 'Qa', answer: 'Teljes válasz.', confidence: 0.8 } as SearchResponse),
+    );
+
+    await facade.ask({ query: 'Kérdés?', mode: 'Qa' });
+
+    const sentRequest = apiMock.search.mock.calls[0][0] as SearchRequest;
+    expect(sentRequest.stream).toBeUndefined();
+    expect(sentRequest.connectionId).toBeUndefined();
+    expect(facade.history()[0].streaming).toBe(false);
+    expect(facade.history()[0].response.answer).toBe('Teljes válasz.');
+  });
+
+  it('non-Qa responses are never treated as streaming even if a connection is available', async () => {
+    buildFacade(connectedQaStreamMock('conn-1', [], {
+      requestId: 'unused', answer: '', citedSourceIds: [], confidence: 0, fallback: false,
+    }));
+    apiMock.search.mockReturnValue(of({ hits: [{ entityType: 'document', entityId: '1', title: 'X', score: 1 }], totalCount: 1, modeUsed: 'Filter' } as SearchResponse));
+
+    await facade.ask({ query: 'Mutasd a dokumentumokat', mode: 'Filter' });
+
+    expect(facade.history()[0].streaming).toBe(false);
   });
 });

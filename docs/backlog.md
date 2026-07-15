@@ -1009,3 +1009,66 @@ kondenzáló kimenetén) felajánlva, de a felhasználó a folytatás helyett
 a következő kártyára (A2 — streamelt válasz) lépett tovább — ez az
 ötlet dokumentálva marad egy jövőbeli kezdeményezésként, ha a
 hibacsalád később zavaróvá válna éles használatban.
+
+## 07-llm-melyebb-integracio — A2: Streamelt válasz
+
+**Megvalósítva:**
+- `OllamaHttpClient.PostChatStreamAsync` — NDJSON-soronkénti olvasás
+  (`stream: true`), `IAsyncEnumerable<string>` a `message.content`
+  deltákra, ugyanaz a konkurencia-gate/timeout mint a nem-streamelő
+  hívásnál.
+- `AnswerFieldStreamExtractor` — a `{"answer": "...", "citedSourceIds":
+  [...], "confidence": ...}` JSON-ból (qa-magyar.v1.txt séma,
+  VÁLTOZATLAN) inkrementálisan kivágja az `answer` mező szövegét, ahogy
+  épül — kezeli a JSON-escape-eket (`\"`, `\\`, `\n`, ...) még akkor is,
+  ha egy escape-szekvencia két `Feed()`-hívás határán töredezik szét.
+- `OllamaQuestionAnswererStreaming` — az `OllamaHttpClient`-et
+  közvetlenül használja (nem az `IAiProvider`-absztrakción át, mert a
+  streamelés hívási alakja ettől eltér, és a kártya kifejezetten
+  Ollama-specifikus).
+- `QaStreamHub` (`[Authorize]`, `/hubs/qa-stream`) + `IHubContext`-alapú
+  `SignalRQaStreamPublisher` — kapcsolat-szkópolt, NEM broadcast: a
+  kliens saját `connectionId`-ja alapján `Clients.Client(...)`-tel megy
+  ki minden esemény.
+- `QaHandler.SearchStreamAsync` — a kondenzálás+retrieval megegyezik a
+  nem-streamelő úttal (közös `ResolveAndRetrieveAsync` metódusba
+  kiemelve), utána egy ELVÁLASZTOTT (fire-and-forget) taszkban fut a
+  tényleges streamelés — ez biztonságos, mert a taszk KIZÁRÓLAG a
+  `IQuestionAnswerStreamService`-t (sima HTTP-kliens) és az
+  `IQaStreamPublisher`-t (singleton `IHubContext`) éri el, egyik sem
+  DbContext-alapú, tehát túléli a HTTP-kérés scope-jának
+  felszabadulását.
+- `HallucinationGuard` VÁLTOZATLAN marad — a stream VÉGÉN, a teljes
+  válaszon fut (`QaHandler.ResolveStreamDone`), soha nem részleges
+  szövegen; elutasítás vagy JSON-parse-hiba esetén `fallback: true` +
+  a fallback-szöveg megy ki, a kliens ez alapján cseréli le a bufferelt
+  szöveget.
+- FE: első SignalR-kliens ebben a projektben (`@microsoft/signalr` új
+  függőség, `QaStreamService`) — `search.facade.ts` `ask()` opportunista
+  streamelést próbál (ha a hub elérhetetlen, csendben visszaesik a régi,
+  szinkron útra); a chat-buborék `streaming` jelzés alapján "gépel..."
+  animációt mutat, amíg épül a szöveg.
+
+**Élő mérés (elfogadási kritérium — "first-token láthatóan gyorsabb,
+mint a teljes válasz"):** azonos, MELEGÍTETT modellel (a hideg-indítási
+torzítás kiszűrve, F1/F7 tanulság) mérve: nem-streamelő teljes válasz
+**2160 ms**, streamelt első token **425 ms** — kb. **5×-ös** különbség
+az észlelt válaszidőben.
+
+**Tesztek:** BE unit (`AnswerFieldStreamExtractorTests` — 8 eset,
+escape-szekvencia chunk-határon átívelve is; `OllamaHttpClientTests` — 2
+új teszt a `stream:true` kérésre és a delták összefűzésére;
+`OllamaQuestionAnswererStreamingTests` — jólformált válasz + parse-hiba
+fallback; `QaHandlerTests.ResolveStreamDone` — guard-integráció és
+fallback-detektálás, kiemelve pure function-ként, mert a teljes
+`QaHandler` `sealed` DB-függő osztályok miatt nem konstruálható
+egységtesztben). FE vitest (`search.spec.ts` — buborék-inkrementális
+építés, fallback-csere, hub-elérhetetlenség esetén sima útra esés,
+nem-Qa válasz sosem "streaming").
+**Nem került lefedésre:** Playwright e2e a fallback-cserére — a teljes
+SignalR-handshake (negotiate + WS/long-poll) hiteles mockolása
+Playwrightban aránytalanul nagy erőfeszítés lett volna ehhez a
+kártyához képest, és a viselkedést a facade-szintű vitest-tesztek már
+determinisztikusan lefedik. A MEGLÉVŐ 7 keresés-e2e teszt (amik nem
+mockolják a `/hubs/qa-stream`-et) már ma is igazolja a sima útra
+esést — ha a hub elérhetetlen, a keresés változatlanul működik.

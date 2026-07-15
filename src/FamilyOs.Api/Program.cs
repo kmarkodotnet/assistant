@@ -5,6 +5,7 @@ using FamilyOs.Api.Realtime;
 using FamilyOs.Application;
 using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Abstractions.Notifications;
+using FamilyOs.Application.Search.Qa;
 using FamilyOs.Infrastructure;
 using FamilyOs.Infrastructure.Ai.DependencyInjection;
 using FamilyOs.Infrastructure.Health;
@@ -119,6 +120,11 @@ builder.Services.AddSingleton<IProcessingProgressNotifier, SignalRProgressNotifi
 // Override NullNotificationPusher with real SignalR implementation
 builder.Services.AddScoped<IInAppNotificationPusher, SignalRNotificationPusher>();
 
+// Streamed Q&A (07-llm-melyebb-integracio A2) — singleton like the other SignalR-backed
+// publishers: IHubContext<T> is itself singleton, and PushChunkAsync/PushDoneAsync hold no
+// per-request state.
+builder.Services.AddSingleton<IQaStreamPublisher, SignalRQaStreamPublisher>();
+
 builder.Services.ConfigureHttpJsonOptions(opts =>
     opts.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -189,6 +195,7 @@ app.MapToolCallsEndpoints();
 // SignalR hubs
 app.MapHub<DocumentsHub>("/hubs/documents");
 app.MapHub<NotificationsHub>("/hubs/notifications");
+app.MapHub<QaStreamHub>("/hubs/qa-stream");
 
 // System endpoints
 app.MapGet("/api/v1/system/heartbeat",

@@ -573,6 +573,45 @@ backend egy `condense-question.v1.txt` prompttal önálló kérdéssé alakítja
 a `query`-t a meglévő retrieval-be adás ELŐTT — a keresési pipeline
 (FTS+szemantikus+RRF) maga nem változik.
 
+**`stream`/`connectionId`/`requestId`** (07-llm-melyebb-integracio A2,
+opcionális, csak `qa` módban van hatása): ha `stream: true` és a kliens
+csatlakozott a `/hubs/qa-stream` SignalR hubhoz, a backend a válasz
+szövegét fokozatosan, a `qaStreamChunk`/`qaStreamDone` eseményeken
+keresztül küldi a `connectionId`-nak megfelelő kapcsolatra — a
+`POST /api/v1/search` maga rögtön visszatér, mihelyt a retrieval
+elkészült (`hits`/`totalCount` kitöltve, `answer: null`). Hiányzó vagy
+hamis `stream` esetén a válasz pontosan úgy viselkedik, mint eddig
+(szinkron, teljes `answer`-rel) — teljesen visszafele-kompatibilis.
+`requestId`-t a kliens generálja, és minden kapcsolódó SignalR-esemény
+visszaadja, hogy egy kapcsolaton belül több egyidejű kérdés is
+szétválasztható legyen.
+
+**SignalR-események (`/hubs/qa-stream`, `[Authorize]`, cookie-alapú
+munkamenet-hitelesítés — nincs külön token szükséges azonos eredetű
+kapcsolatnál):**
+```json
+// qaStreamChunk — minden újonnan elkészült szövegdarabra
+{ "requestId": "…", "text": "Augusztus 5-" }
+
+// qaStreamDone — záró esemény, a strukturált mezőkkel
+{
+  "requestId": "…",
+  "answer": "Augusztus 5-én jár le.",
+  "citedSourceIds": ["chunk-1"],
+  "confidence": 0.9,
+  "fallback": false
+}
+```
+- `fallback: true` esetén (a `HallucinationGuard` elutasította a választ,
+  VAGY a záró JSON nem volt feldolgozható) a kliensnek EL KELL DOBNIA a
+  `qaStreamChunk`-okból addig összeépített szöveget, és az `answer`
+  mezőt kell megjelenítenie helyette — pontosan úgy, ahogy a nem-streamelt
+  út is mindig a guard utáni végleges szöveget adja vissza.
+- A guard maga NEM gyengült és NEM változott: a streamelt út is
+  ugyanazt a `HallucinationGuard.Validate`-et hívja, csak a stream
+  VÉGÉN, a teljes (már összerakott) válasz és a valódi `citedSourceIds`
+  ismeretében — soha nem fut részleges/köztes szövegen.
+
 Response (mode függő):
 ```json
 {
