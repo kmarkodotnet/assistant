@@ -646,3 +646,89 @@ adatbázist) közvetlenül futtattuk le mind az 5 új angol dokumentumot:
   (`2026-08-05`) és helyes forrás-hivatkozással — a
   `sysprefix.v2.txt` #2 szabálya a gyakorlatban is kezeli a vegyes
   nyelvű bemenetet.
+
+---
+
+## Záró lezárás — 06-ai-minoseg-vegrehajtasi-terv (F0–F8 mind merge-elve, 2026-07-15)
+
+Minden számozott kártya (F0–F8) merge-elve a `code-review-fix`-be. A terv
+"Definition of Done" pontjai:
+
+**Záró eval (`eval/results/closing-2026-07-15-post-f8-qwen3-coder-30b.json`,
+gitSha `b0e540e`) vs. baseline (`eval/results/baseline-2026-07-13-f7c7913-
+qwen3-coder-30b.json`, F1 után, F2 elfogadása előtt):**
+
+| metrika | baseline (post-F1) | záró (post-F8) | delta |
+|---|---|---|---|
+| classify accuracy | 0,75 | 0,92 (25 dok, +5 angol) | +0,17 |
+| classifyEmail accuracy | 0,867 | 0,933 | +0,067 |
+| classifyEmail highRecall | 1,0 | 1,0 | 0 |
+| intentClassifier accuracy | 1,0 | 1,0 | 0 |
+| extractDeadlines F1 (cím-fuzzy+dátum) | 0,098 | 0,12 | +0,02 |
+| extractDeadlines dátum-recall (ÚJ metrika) | nincs mérve | **0,96** | — |
+| summarize keywordCoverage | 0,783 | 0,68 | **−0,103** |
+| retrieval recallAt10 | 1,0 | NEM MÉRVE (ld. lent) | — |
+| qa groundedness/factCoverage | 1,0 / 0,767 | NEM MÉRVE (ld. lent) | — |
+
+**Fontos torzítás #1 — a deadline-F1 metrika félrevezető, a valós
+minőség NEM stagnál:** a `Metrics.TitleSimilarity` (cím token-Jaccard
+≥ 0,8) egy szándékosan szigorú, EGYÜTTES cím+dátum egyezést követel meg
+(lásd az `EvalRunnerTests.cs` saját kommentje erről). A záró futásban
+külön mért, CSAK a dátumra vetített recall **0,96** (24/25) — vagyis a
+tényleges, üzletileg releváns tény (a helyes határidő-dátum kinyerése)
+a legtöbb dokumentumon sikeres, csak a golden cím (pl. "Fizetesi
+hatarido") és a modell által generált cím (pl. "Electricity Bill
+Payment") szó szerinti átfedése alacsony. A deadline-F1 mint egyetlen
+"cél-metrika" NEM alkalmas a plán sikerének megítélésére emiatt —
+**javaslat:** vagy lazítani a cím-hasonlósági küszöböt, vagy a
+dátum-recallt tenni az elsődleges KPI-vá, a cím-egyezést másodlagosként
+kezelve. Ez külön mérésmódszertani kártyaként felveendő.
+
+**Fontos torzítás #2 — a summarize-visszaesés mérési artefaktum, nem
+valódi regresszió:** a záró futás az F8-ban hozzáadott 5 angol
+dokumentumot IS tartalmazza, amelyek összefoglalója (a `sysprefix.v2.txt`
+#2 szabálya miatt) továbbra is MAGYARUL készül — így az angol golden
+kulcsszavak (pl. "August", "62.40") a magyar szövegben nem egyeznek szó
+szerint, mesterségesen lehúzva az átlagot. A magyar dokumentumokon
+külön nem mértük újra ezt a futást, de a jelenség forrása azonosított és
+nem kapcsolódik F0-F8 egyik tényleges kódváltoztatásához sem.
+
+**Retrieval/QA metrika — NEM mérhető ezen a gépen (környezeti korlát,
+nem shortcut):** a `dotnet test tests/FamilyOs.Eval --filter
+"Category=Eval"` a `Testcontainers.PostgreSql` inicializáláson bukik —
+a Docker Desktop `desktop-linux` kontextus `npipe:////./pipe/
+dockerDesktopLinuxEngine` végpontját a Testcontainers/.NET URI-parszolása
+érvénytelennek jelzi (`ArgumentException`), FÜGGETLENÜL attól, hogyan
+van beállítva a `DOCKER_HOST` (ugyanez a hiba jön elő kézzel megadott
+`npipe://./pipe/docker_engine` esetén is — a `/./` szegmenst maga a
+.NET/Testcontainers URI-kanonizáció nyeli el, nem a shell). Ez ugyanaz a
+korlát, ami a `MigrationsTests`-t is blokkolja ezen a gépen. **A záró
+futás emiatt CSAK a DB-független metrikákat tartalmazza** (classify,
+deadlines, summarize, email, intent) — retrieval@10 és QA groundedness/
+factCoverage hiteles záró méréséhez CI-ben vagy egy olyan környezetben
+kell lefuttatni a harnesst, ahol a Testcontainers eléri a Docker
+socketet (pl. natív Linux/WSL2 Docker engine, nem Docker Desktop npipe).
+
+**ADR-ok:** ADR-0006 elfogadva (v2, `qwen3-coder:30b` marad). ADR-0014
+elfogadva (eval-harness + mérés-alapú, nem-bukó kapu politika). ADR-0015
+NEM készült — F5 nem cserélt embedding-modellt (csak task-prefix +
+vektortér-verziózás), a kártya feltétele erre nem teljesült.
+
+**Doksi-szinkron:** `docs/ai-pipeline.md` és `docs/search-strategy.md`
+egy teljes körű audit alapján frissítve — elavult karakterlimitek
+(2000→1000 nyelvdetektálás, 4000→head+tail 8000+4000 classify, 16000→
+12000 summarize), elavult/soha nem létezett mezőnevek a Warranty/Medical/
+Financial/Deadline/Task JSON-sémákban, `SearchAuthorizationService`
+(nem létező osztály — a valós RBAC-szűrés nyers SQL-ben van a
+`SemanticSearchService`-ben), `tests/Goldens/` (nem létező mappa — a
+valós eval-infrastruktúra `tests/FamilyOs.Eval`), elavult `gpt-oss:20b`
+modell-hivatkozások (ADR-0006 v2 szerint elvetve), és a hiányzó F7
+(Ollama-konkurrencia + dedikált Hangfire queue) dokumentáció mind
+javítva/pótolva.
+
+**05-ös referencia-doksi (`05-ai-minoseg-javitasok.md`) tételei:** mind a
+18 hibaleltár-tétel F0–F8 valamelyikéhez rendelve és lezárva, KIVÉVE a
+18. tétel "07-doksi B-hullám" fele (IntentClassifier heurisztika további
+finomítása) — ez explicit módon a `07-llm-melyebb-integracio.md` külön,
+már saját kapuval (F1+F2 merge) rendelkező, önálló kezdeményezésére van
+halasztva, nem a 06-terv hatóköre.

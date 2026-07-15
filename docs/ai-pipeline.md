@@ -145,8 +145,14 @@ a UI polling/refresh útján frissül.
 - **Algoritmus:**
   1. MIME alapján megnézi: PDF → próbáljon szöveg-réteget kinyerni (`PdfPig`).
      Ha a kinyert text > 100 char és > 80% nyomtatható, OK.
-  2. Egyébként **Tesseract OCR** (`hun + eng` nyelvi csomag, `--oem 3 --psm 6`).
-  3. Kép → közvetlenül Tesseract.
+  2. Egyébként **Tesseract OCR** (`hun + eng` nyelvi csomag, `EngineMode.Default`).
+     OCR előtt deskew-előfeldolgozás fut (`Pix.Deskew()`, 06-ai-minoseg-
+     vegrehajtasi-terv F8) — biztonságos, alacsony bizalmi szint esetén az
+     eredeti kép klónjára esik vissza. Binarizálás **nem** fut: mérve lett
+     (2 szintetikus scan, több paraméter-kombináció) és minden kipróbált
+     beállítás rontotta a felismerést legalább az egyik nyelven — lásd
+     `docs/backlog.md` F8 szakasz.
+  3. Kép → közvetlenül Tesseract (ugyanaz a deskew-előfeldolgozás).
   4. TXT / DOCX → natív parser (DOCX-hez `DocumentFormat.OpenXml`).
   5. EmailMessage body → már elérhető a `EmailMessage.BodyText`-ben; csak
      copy.
@@ -165,8 +171,12 @@ a UI polling/refresh útján frissül.
 ### 3.3 Nyelvdetektálás (`JobType = DetectLanguage`)
 
 - **Cél:** `Document.Language` kitöltése.
-- **Algoritmus:** Lokális, NEM AI provider hívás. `NTextCat` vagy
-  `LanguageDetection` csomag, a `DocumentText.Content` első 2000 karakteréből.
+- **Algoritmus:** Lokális, NEM AI provider hívás. `NTextCat` csomag, a
+  `DocumentText.Content` első 1000 karakteréből. A bundled `Core14.profile.xml`
+  nyelvi profil NEM ismeri a magyart (06-ai-minoseg-vegrehajtasi-terv F8) —
+  ezért `Ai:Ollama:SupportedLanguages` egyetlen bejegyzésen (`"hu"`) marad, és
+  a detektálás ténylegesen NEM fut (minden dokumentum `"hu"`-nak számít);
+  lásd `docs/backlog.md` F8 szakasz.
 - **Indok a külön lépésre:** olcsó, gyors, de nem kell minden írásnál újra
   futtatni; külön job-ként jól mérhető és retry-olható.
 - **Eredmény:** `Document.Language` (`hu`, `en`, …); ha eltér a feltöltéskor
@@ -181,18 +191,20 @@ a UI polling/refresh útján frissül.
 - **Cél:** Topic(ok) és Tag(ek) javaslat + facet típus felismerés (ez egy
   Warranty / MedicalRecord / FinancialRecord-e?).
 - **Bemenet:**
-  - A `DocumentText.Content` első 4000 karaktere (vagy a teljes, ha rövidebb).
+  - A `DocumentText.Content` head+tail ablaka (`AiTextWindow.HeadTail`:
+    első 8000 + utolsó 4000 karakter, F3/F4 — a határidők/összegek gyakran
+    a dokumentum VÉGÉN vannak, ezért nem elég egy flat első-N-karakter vágás).
   - A topic-taxonómia (`Topic` tábla — lapos lista a slug-okkal).
 - **Prompt template (magyar):** lásd 4.1.
-- **Kimenet (várt JSON):**
+- **Kimenet (várt JSON, `OllamaDocumentClassifier.ParseResult`):**
   ```json
   {
     "topics": ["kotelezo", "biztositas"],
     "tags":   ["axa", "2026"],
-    "facet":  "Financial",     // "Warranty" | "Medical" | "Financial" | null
-    "confidence": 0.84
+    "facetType": "Financial"     // "Warranty" | "Medical" | "Financial" | null
   }
   ```
+  Nincs `confidence` mező — a `ClassificationResult` nem tartalmaz ilyet.
   A `topics` elemek **slug-ok** (a `topic.slug` mező, globálisan egyedi,
   `/` nélkül) — a prompt-taxonómia a lapos slug-listát adja át, a
   hierarchia csak megjelenítési kérdés. A tag-nevek lowercase-normalizáltak.
@@ -210,8 +222,9 @@ a UI polling/refresh útján frissül.
 ### 3.5 Összefoglaló (`JobType = Summarize`)
 
 - **Cél:** 3–5 magyar mondat tömör összefoglaló a dokumentumról.
-- **Bemenet:** `DocumentText.Content` (max 16 000 char-ig; ha hosszabb,
-  map-reduce: chunkonként mini-összefoglaló → meta-összefoglaló).
+- **Bemenet:** `DocumentText.Content` (max 12 000 char-ig; ha hosszabb,
+  map-reduce: 4000 char-os chunkonként mini-összefoglaló → meta-összefoglaló —
+  `OllamaDocumentSummarizer.MaxSinglePassChars`/`ChunkSize`).
 - **Prompt template:** 4.2.
 - **Kimenet:** JSON `{ "summary": string }` (a 6.3 parse-validáció miatt
   minden LLM-kimenet JSON).
@@ -225,29 +238,31 @@ a UI polling/refresh útján frissül.
 
 - **Cél:** Strukturált `DeadlineSuggestion` lista a dokumentum szövegéből.
 - **Bemenet:**
-  - `DocumentText.Content` első ~8000 char (a határidők jellemzően az elején
-    vagy a végén vannak — itt a teljes egészét adjuk MVP-ben, költség viseli).
+  - `DocumentText.Content` head+tail ablaka (első 8000 + utolsó 4000 char,
+    `AiTextWindow.HeadTail` — a határidők gyakran a dokumentum VÉGÉN vannak,
+    F3/F4 fix a korábbi flat-fejvágásra).
   - A mai dátum (`IClock.Today`), hogy a relatív dátumok („30 napon belül")
     értelmezhetők legyenek.
 - **Prompt template:** 4.3.
-- **Kimenet (várt JSON tömb):**
+- **Kimenet (várt JSON tömb, `OllamaDeadlineExtractor.ParseDeadlines`):**
   ```json
   [
     {
       "title": "Autó kötelező biztosítás lejár",
       "dueDate": "2026-09-14",
-      "category": "Insurance",
-      "confidence": 0.92,
-      "evidenceQuote": "Kötvény lejárati dátuma: 2026.09.14."
+      "description": "Kötvény lejárati dátuma: 2026.09.14."
     }
   ]
   ```
+  Nincs `category`, `confidence` vagy `evidenceQuote` mező — csak
+  `title`/`dueDate`/`description` létezik a kinyerőben és a promptban.
 - **Adatbázis-művelet:** minden bejegyzés egy `Deadline` insert
   (`status = Upcoming`, `origin = AiSuggested`, `source_document_id` mutatva
   a dokumentumra). Mindegyikhez egy default Reminder javaslat is születik
   (lásd 3.10).
-- **Validáció:** `dueDate` >= ma; `category` ismert enum érték; ha
-  confidence < 0.6, akkor mellőzzük (zaj-szűrés).
+- **Validáció:** `title` és `dueDate` kötelező (egyébként a bejegyzés
+  eldobva); `dueDate` a `yyyy-MM-dd` formátumnak megfelel ÉS `>= ma`
+  (múltbeli dátumú javaslat eldobva zaj-szűrésként).
 - **De-duplikáció:** ugyanazon `(source_document_id, title, due_date_utc)`
   kombinációra nem hozunk létre újat (idempotencia újrafutásra).
 
@@ -260,19 +275,21 @@ a UI polling/refresh útján frissül.
   - A háztartás `FamilyMember`-ek listája (név + relation), hogy a modell
     javasolhasson felelőst.
 - **Prompt template:** 4.4.
-- **Kimenet (várt JSON tömb):**
+- **Kimenet (várt JSON, `OllamaTaskExtractor.ParseTasks`):**
   ```json
-  [
-    {
-      "title":  "Kötelező biztosítás megújítása",
-      "description": "Ajánlatot kérni 30 napon belül több biztosítótól.",
-      "dueDate": "2026-08-15",
-      "assignedToHint": "Apa",
-      "priority": "Normal",
-      "confidence": 0.78
-    }
-  ]
+  {
+    "tasks": [
+      {
+        "title":  "Kötelező biztosítás megújítása",
+        "description": "Ajánlatot kérni 30 napon belül több biztosítótól.",
+        "dueDate": "2026-08-15",
+        "assignedToHint": "Apa"
+      }
+    ]
+  }
   ```
+  A tömb egy `"tasks"` kulcs alatt van (nem flat top-level tömb); nincs
+  `priority` vagy `confidence` mező.
 - **Adatbázis-művelet:** `Task` insert, `status = Suggested`,
   `origin = AiSuggested`. Az `assignedToHint` alapján próbáljuk
   feloldani egy konkrét `FamilyMember`-re (egyezés `display_name` vagy
@@ -292,17 +309,21 @@ Queued/Running facet-job a dokumentumra, nem duplikál). A facet-lépés a
 jelenik meg a UI-n, ez vállalt viselkedés. A 3.4 osztályozó által
 visszaadott `facet` érték alapján az alábbi extra lépés fut:
 
-- **Ha `facet = Warranty`:** `JobType = ExtractEntities` egy Warranty-specifikus
-  prompttal, kimeneti JSON-ja: `product_name`, `brand`, `model`,
-  `serial_number`, `purchase_date`, `purchase_price`, `currency`,
-  `warranty_months`, `warranty_end_date`, `seller`. → `Warranty` insert (1:1
-  a Document-re).
-- **Ha `facet = Medical`:** `record_type` (LabResult/Prescription/…),
-  `record_date`, `provider`, `title`. Kötelező a `family_member_id` — ha az
-  AI nem tudja eldönteni, akkor a facet-rekord nem jön létre automatikusan,
-  hanem egy *megerősítendő* javaslat-blokk jelenik meg a UI-on.
-- **Ha `facet = Financial`:** `record_type`, `vendor`, `amount`, `currency`,
-  `issue_date`, `due_date`, `recurrence_period`. → `FinancialRecord` insert.
+- **Ha `facet = Warranty`:** `JobType = ExtractEntities`, `OllamaWarrantyExtractor`,
+  kimeneti JSON-ja: `productName`, `purchaseDate`, `expiryDate`,
+  `warrantyMonths`, `notes` (`WarrantyExtraction` record — nincs `brand`,
+  `model`, `serialNumber`, `purchasePrice`, `currency`, `seller` mező). →
+  `Warranty` insert (1:1 a Document-re).
+- **Ha `facet = Medical`:** `OllamaMedicalRecordExtractor`, kimenet:
+  `recordType`, `doctorName`, `recordDate`, `diagnosis`, `notes`
+  (`MedicalRecordExtraction` record — nincs külön `title` mező). Kötelező a
+  `family_member_id` — ha az AI nem tudja eldönteni, akkor a facet-rekord
+  nem jön létre automatikusan, hanem egy *megerősítendő* javaslat-blokk
+  jelenik meg a UI-on.
+- **Ha `facet = Financial`:** `OllamaFinancialRecordExtractor`, kimenet:
+  `recordType`, `vendor`, `amount`, `currency`, `issueDate`, `dueDate`,
+  `isPaid`, `recurrencePeriod` (`FinancialRecordExtraction` record). →
+  `FinancialRecord` insert.
 
 A facet-entitás-kinyerés MVP-ben **egyetlen** AI hívás dokumentumonként;
 a prompt template a facet típusa alapján kerül kiválasztásra.
@@ -484,31 +505,21 @@ Dokumentum szövege:
 """
 ```
 
-### 4.5 Facet-entitás prompt (példa: Warranty)
+### 4.5 Facet-entitás prompt (példa: Warranty — `extract-warranty.v1.txt`)
 
 ```
-Feladat: jótállási / garancia adatok kinyerése a dokumentumból.
+Kerd le a jotallasi informaciokat az alabbi dokumentumbol.
 
-Add vissza:
-{
-  "productName": string,
-  "brand": string | null,
-  "model": string | null,
-  "serialNumber": string | null,
-  "purchaseDate": "YYYY-MM-DD" | null,
-  "purchasePrice": number | null,
-  "currency": "HUF" | "EUR" | "USD" | null,
-  "warrantyMonths": number | null,
-  "warrantyEndDate": "YYYY-MM-DD" | null,
-  "seller": string | null,
-  "confidence": number
-}
+Dokumentum:
+{{document}}
 
-Dokumentum szövege:
-"""
-{text}
-"""
+Valasz kizarolag ervenyes JSON formatumban:
+{"productName": "...", "purchaseDate": "YYYY-MM-DD|null", "expiryDate": "YYYY-MM-DD|null", "warrantyMonths": null, "notes": "..."}
 ```
+
+Ez az 5 mező a teljes séma (`WarrantyExtraction` record) — nincs `brand`,
+`model`, `serialNumber`, `purchasePrice`, `currency`, `seller` vagy
+`confidence` mező sem a promptban, sem a parse-olóban.
 
 ### 4.6 Q&A prompt (kérdés-válasz, használati felület)
 
@@ -607,6 +618,28 @@ befejezi a jelenlegi hívást (nem szakítjuk meg adatszivárgási kockázat
 nélkül), de a *következő* lépés Ollama provider-rel megy.
 **Új** dokumentum cloud provider-t soha nem fog hívni `LocalOnly` alatt.
 
+### 6.5 Ollama-konkurrencia és dedikált job-queue (F7, 06-ai-minoseg-vegrehajtasi-terv)
+
+A Hangfire `WorkerCount=4`-es defaultja önmagában akár 4 párhuzamos LLM-
+hívást engedne egyetlen (jellemzően egygépes) Ollamára, ami timeout-
+lavinát okozhat egy 30b-s modellel. Két, egymást kiegészítő korlát védi
+ez ellen:
+
+- **`OllamaConcurrencyGate`** — egy per-process `SemaphoreSlim`, amit az
+  `OllamaHttpClient` (chat) ÉS az `OllamaEmbedder` (embedding) is megoszt,
+  mert mindkettő ugyanazt a helyi Ollama-példányt terheli.
+  `Ai:Ollama:MaxConcurrentRequests` (default 2, RPi-profil 1).
+- **Dedikált Hangfire `"ai"` queue** — `[Queue("ai")]` az `AiJobExecutor.
+  ExecuteAsync`-en, külön `AddHangfireServer` regisztrációval és saját
+  workerszámmal (`Hangfire:AiQueueWorkerCount`, default 2, RPi-profil 1);
+  a `"default"` queue változatlanul 4 workerrel fut (jövőbeli, nem-AI
+  jobokhoz — jelenleg nincs ilyen a kódbázisban).
+
+Per-task HTTP timeout-felülbírálás is létezik (`OllamaInferenceOptions.
+TimeoutSeconds`, null = globális `Ai:Ollama:TimeoutSeconds`) — pl. a
+`summarize` feladat 180s-ra van állítva nagy dokumentumokhoz, a többi a
+globális 120s-on marad.
+
 ---
 
 ## 7. Offline / catch-up viselkedés
@@ -696,13 +729,24 @@ felét némán levágva, mielőtt a modell látná).
 
 ## 9. Tesztelési stratégia
 
-### 9.1 Golden samples
+### 9.1 Golden samples és eval-harness
 
-A `tests/Goldens/` mappában 15-20 magyar nyelvű mintadokumentum (PDF, scan,
-email-export), elvárt kimenettel (summary, deadlines, tasks, facet adatok)
-JSON-ban. A pipeline regressziós teszt minden lépést rájuk futtat egy
-**stub provider**-rel, ami determinisztikus választ ad — a determinisztikus
-viselkedés (sémakonformitás, idempotencia, dedup) tesztelhető.
+Két külön szint van, tudatosan elválasztva (06-ai-minoseg-vegrehajtasi-terv
+F2, ADR-0014):
+
+- **`PipelineGoldenTests`** (`tests/FamilyOs.Infrastructure.Tests/Pipeline/`)
+  — kódba ágyazott stub-provider válaszokkal fut, a determinisztikus
+  viselkedést teszteli (sémakonformitás, idempotencia, dedup), NEM valós
+  modell-minőséget.
+- **`FamilyOs.Eval`** (`tests/FamilyOs.Eval`, `make eval` / `dotnet test
+  tests/FamilyOs.Eval --filter "Category=Eval"`) — a `eval/` mappa golden
+  készletén (`datasets/documents`, `datasets/emails`, `datasets/questions.jsonl`,
+  `datasets/intents.jsonl`, `expected/`) VALÓS, élő Ollama-hívással futtatja
+  a teljes pipeline-t, és metrikákat ír az `eval/results/*.json` fájlokba
+  (classify accuracy, deadline precision/recall/F1, summarize keyword
+  coverage, email High-recall, intent accuracy, retrieval recall@10, QA
+  groundedness/factCoverage). **Mérőeszköz, nem bukó kapu** — lásd
+  ADR-0014 és `eval/thresholds.json`.
 
 ### 9.2 End-to-end smoke
 
@@ -714,16 +758,20 @@ Deadline + Task suggestion). Lokális Ollama-val fut, csak nightly CI-ben.
 ### 9.3 Promptregresszió
 
 A `Prompts/` mappa minden prompt template-ének van verziója
-(`prompt_version`). Új verzió bevezetésekor mind a 15-20 golden sample-ön
-újra fut a pipeline, és emberi reviewer validálja a kimenet minőségét
-egy diff-tooling-gal.
+(`prompt_version`). Új verzió bevezetésekor újrafut a teljes
+`FamilyOs.Eval` harness (9.1) az `eval/` golden készleten, és a
+baseline vs. új eredmény `eval/results/*.json` fájljait emberi reviewer
+hasonlítja össze — bukó küszöb szándékosan nincs (ADR-0014).
 
 ---
 
 ## 10. Korlátok és későbbi bővítések
 
-- **Long context** — MVP-ben 16 000 char dokumentum-limit egy prompton.
-  Hosszabb szövegnél map-reduce. Ennek pontosítása későbbi mérési feladat.
+- **Long context** — `num_ctx=8192` (F1); summarize 12 000 char/prompt felett
+  map-reduce (3.5); classify/deadline/task-kinyerés head(8000)+tail(4000)
+  ablakot használ, nem flat vágást (F3/F4, 3.4/3.6/3.7). Ennél hosszabb,
+  egyben feldolgozandó dokumentumokhoz további map-reduce bővítés
+  szükséges — jövőbeli feladat.
 - **Multi-modal** — kép → text-aware OCR-en túl nem értelmezünk
   fotótartalmat (pl. autó kárfotók). Későbbi képi modell-bővítés.
 - **Streaming response a Q&A-ban** — MVP-ben szinkron, batch-válasz.
@@ -934,6 +982,8 @@ Ha nincs illeszkedő szándék:
    `Warnings`/`Error`-t közli, javaslat nélkül. Ha `Ok=true`, elkészül a
    `toolCallProposal` (aláírt token + display), lásd api-design §16.3.
 
-A modell hőmérséklete alacsony (0–0.2) a determinisztikusabb JSON-ért. A
-`gpt-oss:20b` jobb JSON-hűséget ad, mint a `llama3.2:3b` (§8); a Command mód
-gyenge hardveren opcionálisan letiltható (`FEATURE_NL_COMMANDS=false`).
+A modell hőmérséklete alacsony (0–0.2) a determinisztikusabb JSON-ért. Az
+erős gépes default `qwen3-coder:30b` jobb JSON-hűséget ad, mint a gyenge
+gépes `llama3.2:3b` (§8, ADR-0006 v2 — a `gpt-oss:20b` jelölt mérve, de
+elvetve); a Command mód gyenge hardveren opcionálisan letiltható
+(`FEATURE_NL_COMMANDS=false`).

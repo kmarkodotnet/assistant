@@ -1,0 +1,51 @@
+{
+  "date": "2026-07-15",
+  "gitSha": "b0e540e",
+  "model": "qwen3-coder:30b",
+  "note": "CLOSING run (post-F8) \u2014 retrieval/qa metrics NOT included: Testcontainers cannot reach Docker Desktop\u0027s npipe endpoint on this host (ArgumentException on npipe URI parsing), unrelated to code changes. See docs/backlog.md.",
+  "datasetCounts": {
+    "documents": 25,
+    "emails": 15,
+    "intents": 20
+  },
+  "metrics": {
+    "extractDeadlines": {
+      "precision": 0.12,
+      "recall": 0.12,
+      "f1": 0.12,
+      "truePositives": 3,
+      "predictedTotal": 25,
+      "expectedTotal": 25,
+      "dateOnlyRecall": 0.96
+    },
+    "classify": {
+      "accuracy": 0.92,
+      "confusionMatrix": {
+        "Financial": {
+          "Financial": 9,
+          "Medical": 1
+        },
+        "Medical": {
+          "Medical": 5
+        },
+        "null": {
+          "null": 4,
+          "Medical": 1
+        },
+        "Warranty": {
+          "Warranty": 5
+        }
+      }
+    },
+    "classifyEmail": {
+      "accuracy": 0.9333333333333333,
+      "highRecall": 1
+    },
+    "summarize": {
+      "keywordCoverage": 0.68
+    },
+    "intentClassifier": {
+      "accuracy": 1
+    }
+  }
+}
