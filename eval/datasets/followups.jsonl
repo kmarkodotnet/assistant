@@ -1,0 +1,6 @@
+{"id": "fu-01", "priorQuestion": "Mikor kell fizetni az aramszamlat?", "priorAnswerSummary": "Augusztus 5-ig.", "followUp": "Es a gazszamlat?", "expectedCondensedKeywords": ["gaz", "fizet"]}
+{"id": "fu-02", "priorQuestion": "Mikor van Kovacs Anna kontroll vizsgalata?", "priorAnswerSummary": "Augusztus 3-an.", "followUp": "Mennyibe kerul?", "expectedCondensedKeywords": ["kontroll", "Anna", "mennyi"]}
+{"id": "fu-03", "priorQuestion": "Mennyi a gazszamla fizetendo osszege?", "priorAnswerSummary": "32 700 Ft.", "followUp": "Az mikor esedekes?", "expectedCondensedKeywords": ["gaz", "esedekes"]}
+{"id": "fu-04", "priorQuestion": "Mennyi a mosogep garanciajanak idotartama?", "priorAnswerSummary": "24 honap.", "followUp": "Es a hutoszekrenye?", "expectedCondensedKeywords": ["hutoszekreny", "garancia"]}
+{"id": "fu-05", "priorQuestion": "Mikor kezdodik a 2026/2027-es tanev?", "priorAnswerSummary": "Szeptember 1-jen.", "followUp": "Az elso szuloi ertekezlet mikor van?", "expectedCondensedKeywords": ["szuloi", "ertekezlet"]}
+{"id": "fu-06", "priorQuestion": "Mi a vizdij fizetesi hatarideje?", "priorAnswerSummary": "Augusztus 20.", "followUp": "Hat az internetszamlae?", "expectedCondensedKeywords": ["internet", "hatarido"]}

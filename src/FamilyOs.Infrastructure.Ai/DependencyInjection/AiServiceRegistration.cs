@@ -75,6 +75,7 @@ public static class AiServiceRegistration
         services.AddSingleton<IQueryEmbeddingCache, QueryEmbeddingCache>();
         services.AddScoped<ISemanticSearchService, SemanticSearchService>();
         services.AddScoped<IQuestionAnswerService, OllamaQuestionAnswerer>();
+        services.AddScoped<IQuestionCondenser, OllamaQuestionCondenser>();
 
         // Email ingestion
         services.AddScoped<IEmailIngestionService, GmailIngestionService>();

@@ -12,6 +12,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
 import type {
   SearchMode,
   SearchHit,
+  SearchRequest,
   SearchResponse,
   ToolCallProposal,
   ToolCallResult,
@@ -447,6 +448,85 @@ describe('SearchFacade — tool-call proposal flow', () => {
     await facade.confirmToolCall(proposal.proposalToken); // double-click guard
 
     expect(apiMock.confirmToolCall).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── SearchFacade — conversation history küldése (07-llm-melyebb-integracio A1) ──────
+
+describe('SearchFacade — conversation history a Q&A follow-up kérdésekhez', () => {
+  let facade: SearchFacade;
+  let apiMock: { search: ReturnType<typeof vi.fn> } & Record<string, ReturnType<typeof vi.fn>>;
+
+  function qaResponse(answer: string, sources: string[]): SearchResponse {
+    return { hits: [], totalCount: 0, modeUsed: 'Qa', answer, answerSources: sources, confidence: 0.9 };
+  }
+
+  beforeEach(() => {
+    apiMock = {
+      search: vi.fn(),
+      getSaved: vi.fn(),
+      saveSearch: vi.fn(),
+      deleteSaved: vi.fn(),
+      confirmToolCall: vi.fn(),
+      rejectToolCall: vi.fn(),
+    };
+    const injector = Injector.create({
+      providers: [
+        { provide: SearchApiService, useValue: apiMock },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    });
+    facade = runInInjectionContext(injector, () => new SearchFacade());
+  });
+
+  it('first ask() with empty history sends the request unchanged (no conversation field)', async () => {
+    apiMock.search.mockReturnValue(of(qaResponse('2026-09-14-én jár le.', ['chunk-1'])));
+
+    await facade.ask({ query: 'Mikor jár le a Toyota biztosítása?', mode: 'Qa' });
+
+    expect(apiMock.search).toHaveBeenCalledWith({ query: 'Mikor jár le a Toyota biztosítása?', mode: 'Qa' });
+  });
+
+  it('follow-up ask() attaches the prior Q&A turn as conversation', async () => {
+    apiMock.search.mockReturnValueOnce(of(qaResponse('2026-09-14-én jár le.', ['chunk-1'])));
+    await facade.ask({ query: 'Mikor jár le a Toyota biztosítása?', mode: 'Qa' });
+
+    apiMock.search.mockReturnValueOnce(of(qaResponse('2026-11-02-én jár le.', ['chunk-2'])));
+    await facade.ask({ query: 'És a Fordé?', mode: 'Qa' });
+
+    expect(apiMock.search).toHaveBeenLastCalledWith({
+      query: 'És a Fordé?',
+      mode: 'Qa',
+      conversation: [
+        { question: 'Mikor jár le a Toyota biztosítása?', answerSummary: '2026-09-14-én jár le.', referencedIds: ['chunk-1'] },
+      ],
+    });
+  });
+
+  it('non-Q&A history entries (no answer) are excluded from conversation', async () => {
+    apiMock.search.mockReturnValueOnce(
+      of({ hits: [], totalCount: 3, modeUsed: 'Filter' } as SearchResponse),
+    );
+    await facade.ask({ query: 'Mutasd az összes dokumentumot', mode: 'Filter' });
+
+    apiMock.search.mockReturnValueOnce(of(qaResponse('valasz', [])));
+    await facade.ask({ query: 'Mikor jár le a biztosítás?', mode: 'Qa' });
+
+    expect(apiMock.search).toHaveBeenLastCalledWith({ query: 'Mikor jár le a biztosítás?', mode: 'Qa' });
+  });
+
+  it('only the last 6 Q&A turns are sent, oldest dropped first', async () => {
+    // 8 prior turns accumulate in history; the 8th ask() call's outgoing conversation must
+    // cap at 6 and drop the oldest ("kérdés 1") rather than growing unbounded.
+    for (let i = 1; i <= 8; i++) {
+      apiMock.search.mockReturnValueOnce(of(qaResponse(`válasz ${i}`, [`chunk-${i}`])));
+      await facade.ask({ query: `kérdés ${i}`, mode: 'Qa' });
+    }
+
+    const lastCallArg = apiMock.search.mock.calls.at(-1)![0] as SearchRequest;
+    expect(lastCallArg.conversation).toHaveLength(6);
+    expect(lastCallArg.conversation![0].question).toBe('kérdés 2');
+    expect(lastCallArg.conversation!.at(-1)!.question).toBe('kérdés 7');
   });
 });
 

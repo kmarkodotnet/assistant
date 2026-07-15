@@ -12,6 +12,7 @@ public static class PromptCatalog
     public const string ExtractMedical = "extract-medical.v1.txt";
     public const string ExtractFinancial = "extract-financial.v2.txt";
     public const string QaMagyar = "qa-magyar.v1.txt";
+    public const string CondenseQuestion = "condense-question.v1.txt";
 
     public static string GetVersion(string resourceName)
     {

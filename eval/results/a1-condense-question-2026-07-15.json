@@ -1,0 +1,83 @@
+{
+  "date": "2026-07-15",
+  "model": "qwen3-coder:30b",
+  "card": "07-llm-melyebb-integracio A1 (query condensation)",
+  "total": 6,
+  "passed": 4,
+  "passRate": 0.6666666666666666,
+  "cases": [
+    {
+      "id": "fu-01",
+      "priorQuestion": "Mikor kell fizetni az aramszamlat?",
+      "followUp": "Es a gazszamlat?",
+      "condensed": "Mikor kell fizetni a g\u00E1zsz\u00E1ml\u00E1t?",
+      "expectedKeywords": [
+        "gaz",
+        "fizet"
+      ],
+      "hits": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-02",
+      "priorQuestion": "Mikor van Kovacs Anna kontroll vizsgalata?",
+      "followUp": "Mennyibe kerul?",
+      "condensed": "Mennyibe ker\u00FCl Kovacs Anna kontroll vizsg\u00E1lata?",
+      "expectedKeywords": [
+        "kontroll",
+        "Anna",
+        "mennyi"
+      ],
+      "hits": 3,
+      "pass": true
+    },
+    {
+      "id": "fu-03",
+      "priorQuestion": "Mennyi a gazszamla fizetendo osszege?",
+      "followUp": "Az mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes a 32 700 Ft-os gazsz\u00E1mla fizetend\u0151 \u00F6sszege?",
+      "expectedKeywords": [
+        "gaz",
+        "esedekes"
+      ],
+      "hits": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-04",
+      "priorQuestion": "Mennyi a mosogep garanciajanak idotartama?",
+      "followUp": "Es a hutoszekrenye?",
+      "condensed": "Mennyi a h\u0171t\u0151szekr\u00E9ny garanci\u00E1j\u00E1nak id\u0151tartama?",
+      "expectedKeywords": [
+        "hutoszekreny",
+        "garancia"
+      ],
+      "hits": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-05",
+      "priorQuestion": "Mikor kezdodik a 2026/2027-es tanev?",
+      "followUp": "Az elso szuloi ertekezlet mikor van?",
+      "condensed": "Mikor tartand\u00F3 az els\u0151 sz\u00FCl\u0151i \u00E9rtekelet a 2026/2027-es tan\u00E9vben?",
+      "expectedKeywords": [
+        "szuloi",
+        "ertekezlet"
+      ],
+      "hits": 1,
+      "pass": false
+    },
+    {
+      "id": "fu-06",
+      "priorQuestion": "Mi a vizdij fizetesi hatarideje?",
+      "followUp": "Hat az internetszamlae?",
+      "condensed": "Mennyi az internetes sz\u00E1mla d\u00EDja?",
+      "expectedKeywords": [
+        "internet",
+        "hatarido"
+      ],
+      "hits": 1,
+      "pass": false
+    }
+  ]
+}

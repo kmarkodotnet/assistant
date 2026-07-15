@@ -554,9 +554,24 @@ Request:
   "query": "Mikor jár le az autó kötelező biztosítása?",
   "mode":  "auto" | "filter" | "text" | "semantic" | "qa" | "command",
   "filters": { ... },
-  "page":  1, "pageSize": 20
+  "page":  1, "pageSize": 20,
+  "conversation": [
+    { "question": "Mikor jár le a Toyota biztosítása?",
+      "answerSummary": "2026-09-14-én jár le.",
+      "referencedIds": ["chunk-1"] }
+  ]
 }
 ```
+
+**`conversation`** (07-llm-melyebb-integracio A1, opcionális): az utolsó
+legfeljebb 6 fordulat, régiről újra, kliens-oldalon tárolva — nincs
+szerveroldali beszélgetés-perzisztencia, a kontextus a kérésben utazik.
+Null/üres = a mai egyfordulós viselkedés, teljesen visszafele-kompatibilis.
+Csak `qa` módban kerül felhasználásra: ha jelen van ÉS a `query` rövid
+(<40 karakter) vagy névmással/kötőszóval kezdődik (pl. „És a Fordé?"), a
+backend egy `condense-question.v1.txt` prompttal önálló kérdéssé alakítja
+a `query`-t a meglévő retrieval-be adás ELŐTT — a keresési pipeline
+(FTS+szemantikus+RRF) maga nem változik.
 
 Response (mode függő):
 ```json
