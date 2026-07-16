@@ -44,3 +44,18 @@ export interface DocumentListResponse {
   pageSize: number;
   totalCount: number;
 }
+
+/** Egy korábbi fordulat a dokumentum-chatben (07-llm-melyebb-integracio A3) — ugyanaz az alak,
+ * mint a keresés A1-es `ConversationTurn`-je, csak a documents modulhoz külön deklarálva, hogy a
+ * feature-ök ne importáljanak egymás modelljeiből. */
+export interface DocumentConversationTurn {
+  question: string;
+  answerSummary: string;
+  referencedIds: string[];
+}
+
+export interface DocumentAskResponse {
+  answer: string;
+  answerSources: string[];
+  confidence: number;
+}

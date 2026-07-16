@@ -12,9 +12,20 @@ import { FileSizePipe } from '../../../shared/pipes/file-size.pipe';
 import { SkeletonComponent } from '../../../shared/ui/skeleton.component';
 import { BadgeComponent } from '../../../shared/ui/badge.component';
 import { firstValueFrom } from 'rxjs';
-import type { DocumentTextDto } from '../models/document.dto';
+import type { DocumentTextDto, DocumentConversationTurn } from '../models/document.dto';
 
-type Tab = 'overview' | 'text' | 'tags';
+type Tab = 'overview' | 'text' | 'tags' | 'ask';
+
+interface AskTurn {
+  question: string;
+  answer: string;
+  sources: string[];
+  confidence: number;
+}
+
+/** Utolsó 6 forduló megy a következő kérdéssel — ugyanaz a szabály, mint az A1-es
+ * search.facade.ts buildConversation-jénél. */
+const MAX_ASK_CONVERSATION_TURNS = 6;
 
 const STATUS_LABEL: Record<string, string> = {
   Pending: 'Várakozik', Extracting: 'Szöveg kinyerés', Analyzing: 'Elemzés', Done: 'Kész', Failed: 'Hiba',
@@ -234,6 +245,60 @@ const SOURCE_LABEL: Record<string, string> = {
               }
             </div>
           }
+
+          <!-- Ask tab (07-llm-melyebb-integracio A3) -->
+          @if (activeTab() === 'ask') {
+            <div class="mt-4">
+              <div class="space-y-3 mb-4">
+                @for (turn of askHistory(); track $index) {
+                  <div class="flex justify-end">
+                    <div class="max-w-[85%] bg-primary-600 text-white rounded-2xl rounded-tr-sm px-4 py-2 text-sm">{{ turn.question }}</div>
+                  </div>
+                  <div class="flex justify-start">
+                    <div class="max-w-[85%] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl rounded-tl-sm px-4 py-3">
+                      <p class="text-sm leading-relaxed" data-testid="ask-answer">{{ turn.answer }}</p>
+                      @if (turn.sources.length > 0) {
+                        <p class="text-xs text-[var(--color-text-muted)] mt-2">{{ turn.sources.length }} forrás idézve</p>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (askHistory().length === 0 && !asking()) {
+                  <p class="text-sm text-[var(--color-text-muted)] text-center py-8">
+                    Kérdezz bármit erről a dokumentumról.
+                  </p>
+                }
+                @if (asking()) {
+                  <div class="flex justify-start">
+                    <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl rounded-tl-sm px-4 py-3">
+                      <div class="flex items-center gap-2">
+                        <div class="w-2 h-2 bg-primary-400 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                        <div class="w-2 h-2 bg-primary-400 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                        <div class="w-2 h-2 bg-primary-400 rounded-full animate-bounce"></div>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="flex items-end gap-2">
+                <textarea
+                  data-testid="ask-input"
+                  [(ngModel)]="askQuestionText"
+                  rows="1"
+                  placeholder="Kérdezz erről a dokumentumról..."
+                  class="flex-1 resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+                  (keydown.enter)="onAskEnter($event)"
+                ></textarea>
+                <button
+                  data-testid="ask-submit"
+                  class="shrink-0 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  [disabled]="askQuestionText.trim().length === 0 || asking()"
+                  (click)="sendAskQuestion()"
+                >Küldés</button>
+              </div>
+            </div>
+          }
         </div>
       } @else {
         <div class="mt-6">
@@ -265,6 +330,10 @@ export class DocumentDetailPage implements OnInit {
   savingTopic = signal(false);
   selectedTopicId = '';
 
+  askHistory = signal<AskTurn[]>([]);
+  askQuestionText = '';
+  asking = signal(false);
+
   availableTopics = computed(() => {
     const assigned = new Set(this.topics().map(t => t.id));
     return this.allTopics().filter(t => !assigned.has(t.id));
@@ -274,6 +343,7 @@ export class DocumentDetailPage implements OnInit {
     { id: 'overview' as Tab, label: 'Áttekintés' },
     { id: 'text' as Tab, label: 'Szöveg' },
     { id: 'tags' as Tab, label: 'Címkék & Témák' },
+    { id: 'ask' as Tab, label: 'Kérdezz' },
   ];
 
   ngOnInit(): void { void this.facade.loadDetail(this.id()); }
@@ -384,6 +454,36 @@ export class DocumentDetailPage implements OnInit {
       this.notify.success('Szöveg mentve. A keresési index és az AI összefoglaló újragenerálódik a háttérben.');
     } catch {
       this.notify.error('Nem sikerült menteni a szöveget.');
+    }
+  }
+
+  onAskEnter(event: Event): void {
+    const kbEvent = event as KeyboardEvent;
+    if (kbEvent.shiftKey) return;
+    kbEvent.preventDefault();
+    void this.sendAskQuestion();
+  }
+
+  async sendAskQuestion(): Promise<void> {
+    const question = this.askQuestionText.trim();
+    if (!question || this.asking()) return;
+
+    const conversation: DocumentConversationTurn[] = this.askHistory()
+      .slice(-MAX_ASK_CONVERSATION_TURNS)
+      .map(t => ({ question: t.question, answerSummary: t.answer, referencedIds: t.sources }));
+
+    this.askQuestionText = '';
+    this.asking.set(true);
+    try {
+      const resp = await firstValueFrom(this.api.askQuestion(this.id(), question, conversation));
+      this.askHistory.update(h => [
+        ...h,
+        { question, answer: resp.answer, sources: resp.answerSources, confidence: resp.confidence },
+      ]);
+    } catch {
+      this.notify.error('Nem sikerült választ kapni a kérdésre.');
+    } finally {
+      this.asking.set(false);
     }
   }
 }

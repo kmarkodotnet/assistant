@@ -1,5 +1,6 @@
 using FamilyOs.Application.Documents.AddDocumentTag;
 using FamilyOs.Application.Documents.AddDocumentTopic;
+using FamilyOs.Application.Documents.AskDocumentQuestion;
 using FamilyOs.Application.Documents.DeleteDocument;
 using FamilyOs.Application.Documents.DownloadDocument;
 using FamilyOs.Application.Documents.GetDocumentClassification;
@@ -11,6 +12,7 @@ using FamilyOs.Application.Documents.RemoveDocumentTopic;
 using FamilyOs.Application.Documents.ReprocessDocument;
 using FamilyOs.Application.Documents.UpdateDocumentText;
 using FamilyOs.Application.Documents.UploadDocument;
+using FamilyOs.Application.Search.Dtos;
 using FamilyOs.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -91,6 +93,14 @@ public static class DocumentsModule
             return Results.Ok(dto);
         });
 
+        // POST /api/v1/documents/{id}/ask (07-llm-melyebb-integracio A3) — document-scoped Q&A,
+        // same rate-limit policy as the corpus-wide /search qa mode (api-design.md §16.1).
+        group.MapPost("/{id:guid}/ask", async (Guid id, AskDocumentQuestionRequest req, ISender sender, CancellationToken ct) =>
+        {
+            var dto = await sender.Send(new AskDocumentQuestionQuery(id, req.Question, req.Conversation), ct);
+            return Results.Ok(dto);
+        }).RequireRateLimiting("ai");
+
         // PATCH /api/v1/documents/{id}/text
         group.MapMethods("/{id:guid}/text", ["PATCH"], async (Guid id, UpdateDocumentTextRequest req, ISender sender, CancellationToken ct) =>
         {
@@ -155,3 +165,4 @@ public record PatchDocumentRequest(string? Title, DateOnly? DocumentDate, Guid? 
 public record ReprocessDocumentRequest(IReadOnlyList<string>? Jobs);
 public record AddDocumentTopicRequest(Guid TopicId);
 public record AddDocumentTagRequest(Guid TagId);
+public record AskDocumentQuestionRequest(string Question, ConversationTurn[]? Conversation);
