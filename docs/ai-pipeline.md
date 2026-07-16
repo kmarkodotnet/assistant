@@ -852,8 +852,17 @@ public interface IToolRegistry
 }
 ```
 
-`IAiProvider`-t **nem** bővítjük tool-use-szal (az Ollama úgysem támogatja,
-lásd §8). A tool-katalógus összeállítása és a szigorú-JSON parse a
+`IAiProvider`-t (a strict-JSON, egyszeri javaslatot adó write-flow-hoz)
+**nem** bővítjük tool-use-szal — ez a döntés változatlan, ld. §11.3. Az
+Ollama natív tool-use támogatását (`tools` paraméter a `/api/chat`-ben)
+a 07-llm-melyebb-integracio C1 kártya AZÓTA kihasználja, de KIZÁRÓLAG a
+read-only "kutató asszisztens" (§11.4) agent-loopjában — a §8-as
+állítás ("nincs natív tool-use") ezért elavult, lásd a frissített §8-at.
+A write-flow tudatosan MARAD a szigorú-JSON prompt-mintán (§11.3):
+natív tool-use bevezetése ide új kockázatot vinne be a
+confirm-tokenes végrehajtási modellbe (ADR-0011) minden előny nélkül,
+hiszen a write-flow-nak már ma is van egy jól bevált, tesztelt
+mechanizmusa. A tool-katalógus összeállítása és a szigorú-JSON parse a
 `ToolCallPlanner` (Application) szolgáltatásba kerül, amely a meglévő
 `IAiProvider.CompleteAsync`-et hívja.
 
@@ -987,3 +996,88 @@ erős gépes default `qwen3-coder:30b` jobb JSON-hűséget ad, mint a gyenge
 gépes `llama3.2:3b` (§8, ADR-0006 v2 — a `gpt-oss:20b` jelölt mérve, de
 elvetve); a Command mód gyenge hardveren opcionálisan letiltható
 (`FEATURE_NL_COMMANDS=false`).
+
+### 11.4 Read-only tool-tér — "kutató asszisztens" (07-llm-melyebb-integracio C1)
+
+> **KÉT KÜLÖN TOOL-TÉR.** A §11.1–11.3 write-flow-ja (`ITool`/`IToolRegistry`,
+> confirm-token, ADR-0011) és az itt leírt read-only agent-loop
+> (`IReadOnlyTool`/`IReadOnlyToolRegistry`) STRUKTURÁLISAN elkülönített
+> DI-terek: egyik regisztrációs lista sem tartalmazza a másik
+> tool-típusát. A write-confirm végpont (`/tool-calls/confirm`) kizárólag
+> `IToolRegistry`-t lát; az agent-loop kizárólag `IReadOnlyToolRegistry`-t.
+> Egy read-only tool DEFINÍCIÓ SZERINT nem hívhat írási commandot — nincs
+> `ISender`-je, nincs `ResolveAsync`/`ExecuteAsync` két-fázisú írási
+> mintája, csak egyetlen `ExecuteAsync`, ami mindig azonnal, megerősítés
+> nélkül lefut (nincs mit megerősíteni, mert nem ír).
+
+```csharp
+public interface IReadOnlyTool
+{
+    string Name { get; }
+    string Description { get; }
+    JsonElement JsonSchema { get; }
+    // Azonnal fut — nincs confirm-lépés, mert soha nem ír.
+    Task<ReadOnlyToolResult> ExecuteAsync(
+        JsonElement arguments, ToolExecutionContext ctx, CancellationToken ct);
+}
+
+public sealed record ReadOnlyToolResult(
+    bool Ok, string ResultJson, IReadOnlyList<string> SourceIds, string? Error = null);
+```
+
+**Whitelistelt read-only tool-ok** (mind meglévő, RBAC-szűrt lekérdezésre épül):
+
+| Tool | Mögötte | RBAC |
+|---|---|---|
+| `search_documents(query)` | `HybridSearchHandler` (meglévő FTS+szemantikus+RRF) | a handler saját role/familyMemberId-alapú SQL-je |
+| `get_document_summary(documentId)` | `document_summary` tábla | `CanReadDocument` a lekérdezés ELŐTT |
+| `list_deadlines(from?, to?, familyMemberRef?)` | `Deadlines` tábla, közvetlen `IFamilyOsDbContext`-lekérdezés | `CanReadDeadline` minden sorra |
+| `list_tasks(status?, familyMemberRef?)` | `Tasks` tábla, közvetlen `IFamilyOsDbContext`-lekérdezés | `CanReadTask` minden sorra |
+| `aggregate_financial(kind?, from?, to?)` | `AggregateSearchHandler` (meglévő determinisztikus SQL-összegzés) | a handler saját `IsPrivate`/`CreatedByUserAccountId` szűrése |
+
+**FONTOS eltérés a `ListDeadlinesQueryHandler`/`ListTasksQueryHandler`-től:**
+a `list_deadlines`/`list_tasks` tool-ok NEM ezeket a meglévő MediatR
+query-ket hívják, mert azok RBAC-ja gyengébb (`!IsPrivate || own`, Adult-
+mintájú), és NEM implementálja a Child-szerepkör családtag-szűkítését,
+amit `IFamilyOsAuthorizationService.CanReadDeadline`/`CanReadTask` (és a
+`CreateReminderTool` már meglévő mintája) helyesen kezel. A tool-ok ezért
+közvetlenül `IFamilyOsDbContext`-et lekérdeznek, majd a teljes eredményt
+`CanReadX`-szel szűrik — ugyanaz a minta, mint az írási tool-ok
+resolve-lépésében.
+
+**Natív Ollama tool-use** (`OllamaHttpClient.PostChatWithToolsAsync`):
+a `tools` paraméter a `/api/chat` kérésben minden read-only tool
+nevét/leírását/JSON-sémáját tartalmazza; a modell válasza (`message.
+tool_calls`) egy vagy több `{function:{name, arguments}}` hívást
+tartalmazhat — az `arguments` már parse-olt JSON objektumként érkezik
+(nem string-kódolva, mint OpenAI-nál). **NEM ugyanaz a mechanizmus**,
+mint a §11.3 write-flow strict-JSON promptja — lásd a §11 elején lévő
+frissített megjegyzést, hogy miért marad a write-flow a régi mintán.
+
+**Agent-loop** (`OllamaReadOnlyAgent`, `IReadOnlyAgentService`):
+1. Rendszer-prompt (a tool-katalógussal, `ctx.NowUtc`/`TimeZoneId`-vel a
+   relatív dátumok normalizálásához — ugyanaz a minta, mint a §11.1
+   `ToolExecutionContext`-nél) + a felhasználói kérdés.
+2. Ciklus, legfeljebb `Ai:Agent:MaxToolRounds` (alap 5) körig: ha a modell
+   `tool_calls`-t ad, minden hívást végrehajt (`IReadOnlyToolRegistry.
+   TryGet` + `ExecuteAsync`), a `ToolExecutionContext`-et VÁLTOZATLANUL
+   továbbadva (a hívó user RBAC-kontextusa — Child-dal a tool sem lát
+   többet), majd `role:"tool"` üzenetként visszaadja az eredményt a
+   modellnek. Minden tool-hívás (siker és hiba egyaránt) `AuditAction.
+   AiCall` bejegyzést kap (invariáns #5).
+3. Ha a modell szöveges választ ad `tool_calls` nélkül, a ciklus lezárul;
+   a válasz forrás-ID-i a teljes kör alatt összegyűjtött
+   `ReadOnlyToolResult.SourceIds` uniója (a RAG-Q&A `HallucinationGuard`-
+   jának legközelebbi megfelelője, mivel itt nincs egyetlen strukturált
+   JSON-válasz, amit validálni lehetne).
+4. Ha a körlimit elfogy anélkül, hogy a modell szöveges választ adna, a
+   felhasználó egy udvarias magyar üzenetet kap ("túl sok lépés kellene").
+   **A körlimit feloldása TILOS** (költségplafon).
+
+**Bekötés:** új, KIZÁRÓLAG explicit opt-in `SearchMode.Agent` érték (SOHA
+nem `Auto`-ból klasszifikálva — a kártya "bekötés a Qa/Command útba"
+megfogalmazását itt egy külön módként valósítottuk meg, mert egy
+heurisztika, ami CSENDBEN eldönti "ehhez a kérdéshez az 5x drágább
+agent-loop kell", önmagában egy kockázatos, mérés nélküli döntés lenne —
+lásd backlog.md a részletes indoklásért). Ugyanaz az `ai` rate-limit
+policy vonatkozik rá, mint a Qa/Command módra.

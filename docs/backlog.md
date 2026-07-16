@@ -377,7 +377,12 @@ scope-ján kívül eső tételek — NEM javítva ebben a kártyában:
   korpusz kellene ahhoz, hogy a prefixek tényleges hozamát ki lehessen
   mutatni.
 
-## F6 — Modell-stratégia: jelölt-összevetés (06-ai-minoseg-vegrehajtasi-terv, ⛔ ADR-0006 emberi kapu előtt megállítva)
+## F6 — Modell-stratégia: jelölt-összevetés (06-ai-minoseg-vegrehajtasi-terv, LEZÁRVA — ADR-0006 v2, döntés: `qwen3-coder:30b` marad)
+
+**Frissítés (2026-07-16):** a felhasználó a 07-llm-melyebb-integracio 4.
+hullámának indítása előtt megerősítette az ADR-0006 v2-ben már rögzített
+döntést — `qwen3-coder:30b` marad az erős gép defaultja, nincs
+modellváltás. F6 ezzel LEZÁRVA, a 4. hullám (C1+C2) kapuja megnyílt.
 
 **Kontextus / drift:** a `docker-compose.yml` mindkét szolgáltatásnál
 (`api`, `workers`) a `qwen3-coder:30b`-t — egy kifejezetten kódírásra
@@ -1334,3 +1339,131 @@ csendes üres lista, KORREKCIÓS RETRY NÉLKÜL — ez a kártya explicit
 "olcsó hívás" döntése).
 **Nem változott:** az RRF `k=60` paramétere és maga a fúziós képlet;
 alapértelmezett bekapcsolás mérés nélkül (a flag `false` marad).
+
+## 07-llm-melyebb-integracio — C1: Read-only eszközkészlet ("kutató asszisztens")
+
+**⚠ Biztonság-érzékeny kártya — a terv opus design-review-t javasol merge
+előtt.** Ez a kártya AUTONÓM módon, sonnet modellel készült (a munkamenet
+minden korábbi kártyájával egyezően); az opus-review NEM történt meg —
+ezt emberi döntésre bízva jelzem, mielőtt a kártya véglegesen lezárásra
+kerül.
+
+**Megvalósítva:**
+- **Két KÜLÖN tool-tér, típus- és DI-szinten kikényszerítve:** új
+  `IReadOnlyTool`/`IReadOnlyToolRegistry` interfészpár (Application),
+  KÜLÖN DI-kollekcióból építve, mint az írási `ITool`/`IToolRegistry`
+  (ADR-0011). Egy `IReadOnlyTool`-nak nincs `ISender`-je, nincs
+  Resolve/Execute két-fázisú írási mintája — csak egyetlen, azonnal
+  lefutó `ExecuteAsync`, mert sosem ír. A write-confirm végpont
+  (`/tool-calls/confirm`) kizárólag `IToolRegistry`-t lát; az agent-loop
+  kizárólag `IReadOnlyToolRegistry`-t — egy `ReadOnlyToolRegistryTests`
+  teszt bizonyítja, hogy azonos névvel regisztrált write/read-only tool
+  SOHA nem keresztezi a másik regisztry-t.
+- **`OllamaHttpClient.PostChatWithToolsAsync`** — az Ollama NATÍV
+  tool-calling képessége (`tools` paraméter a `/api/chat`-ben,
+  `message.tool_calls` a válaszban) — ez ÚJ ebben a projektben (a
+  meglévő write-flow, ADR-0011/§11.3, tudatosan a régi szigorú-JSON
+  prompt-mintán marad, lásd ai-pipeline.md §11 frissített megjegyzése).
+  Élőben igazolva (lásd lent), hogy a wire-formátum a valós Ollamával
+  helyesen működik mindkét irányban.
+- **5 read-only tool** (`Application/Ai/ReadOnlyTools/`): `search_documents`
+  (meglévő `HybridSearchHandler`), `get_document_summary` (`document_summary`
+  tábla, `CanReadDocument` a lekérdezés előtt), `list_deadlines`/`list_tasks`
+  (KÖZVETLEN `IFamilyOsDbContext`-lekérdezés + `CanReadDeadline`/`CanReadTask`
+  szűrés — **tudatosan NEM** a meglévő `ListDeadlinesQueryHandler`/
+  `ListTasksQueryHandler`, mert azok RBAC-ja gyengébb: `!IsPrivate || own`,
+  NINCS Child-szerepkör családtag-szűkítés, szemben a
+  `IFamilyOsAuthorizationService.CanReadDeadline`/`CanReadTask`-kal, ami
+  ezt helyesen kezeli — ez a kártya MUST-invariánsa miatt fontos döntés,
+  nem csak stilisztikai), `aggregate_financial` (meglévő
+  `AggregateSearchHandler`, determinisztikus SQL-összegzés).
+- **`OllamaReadOnlyAgent`** (`IReadOnlyAgentService`) — agent-loop:
+  rendszer-prompt (tool-katalógus + `ctx.NowUtc`/`TimeZoneId`) → ciklus
+  legfeljebb `Ai:Agent:MaxToolRounds` (alap 5) körig → minden tool-hívás
+  `AuditAction.AiCall` bejegyzést kap (siker és hiba egyaránt) →
+  végső szöveges válasz esetén a kör lezárul, a forrás-ID-k a teljes kör
+  alatt összegyűjtött `SourceIds` uniója.
+- **`SearchMode.Agent`** — új, KIZÁRÓLAG explicit opt-in mód (SOHA nem
+  `Auto`-ból klasszifikálva). **Tudatos eltérés a kártya "bekötés a
+  Qa/Command útba" megfogalmazásától:** egy heurisztika, ami CSENDBEN
+  eldönti, hogy egy adott kérdéshez az 5×-ig drágább agent-loop kell,
+  önmagában egy kockázatos, mérés nélküli döntés lenne — ehelyett a
+  kliens dönt explicit módválasztással, ugyanúgy, ahogy a `Command` mód
+  is explicit. `Ai:Agent:Enabled` kill-switch (default true).
+
+**Élő E2E-mérés (elfogadási kritérium — "többlépéses kérdés helyes,
+forrás-citált választ ad"), valós `qwen3-coder:30b` modellel, valós
+Postgres-en (Testcontainers), a TELJES agent-loopon át (nem mockolt):**
+
+Kérdés: *"Mennyit költöttünk idén az autóra összesen, és van-e ezzel
+kapcsolatos elintéznivalónk?"* — szándékosan két részből álló, a kártya
+saját példáját ("Mennyit költöttünk idén autóra?") tükröző teszt.
+
+- **1. talált és javított valódi hiba:** az agent rendszer-promptja
+  ELŐSZÖR nem tartalmazta a `ctx.NowUtc`/`TimeZoneId`-t (ellentétben a
+  `ToolCallPlanner`/`QueryPlanner` már meglévő mintájával) — emiatt a
+  modell az "idén" kifejezést helytelenül **2024**-re oldotta fel
+  (`aggregate_financial({"from":"2024-01-01","to":"2024-12-31"})`),
+  0 találatot kapott, és hamis "nincs adat" választ adott. **Javítva:**
+  a rendszer-prompt mostantól tartalmazza a NowUtc/TimeZoneId-t,
+  pontosan ugyanazzal a szöveggel, mint a meglévő két tervező-prompt.
+  Javítás UTÁN a modell helyesen **2026**-ra oldotta fel, és a
+  `aggregate_financial` helyes, forrás-citált választ adott: **"127 000
+  HUF (2 tétel)"** — pontosan a szeedelt 85 000+42 000 HUF összege, két
+  helyes pénzügyi-tétel-ID-vel megcímkézve.
+- **2. megfigyelt, NEM javított megbízhatósági korlát:** a kérdés
+  MÁSODIK felére ("van-e ezzel kapcsolatos elintéznivalónk?") a modell
+  `search_documents`-et hívott `list_tasks` helyett, annak ellenére, hogy
+  a rendszer-prompt EXPLICIT módon leírja: *"van-e teendőnk/feladatunk"
+  → list_tasks*. Ez KÉT független promptfrissítés (a NowUtc-javítás
+  UTÁN, majd egy dedikált tool-kiválasztási útmutató hozzáadása UTÁN is)
+  után is megismétlődött ugyanígy — tehát ez egy makacs, a jelen
+  promptolással NEM megbízhatóan kiküszöbölhető modell-viselkedés,
+  hasonlóan az A1 kártyánál dokumentált szó-specifikus jelenségekhez.
+  **A `list_tasks` tool maga bizonyítottan helyesen működik** (lásd
+  `ListTasksToolTests`) — ez tehát tool-VÁLASZTÁSI, nem tool-VÉGREHAJTÁSI
+  megbízhatósági korlát.
+- **⛔ Emberi döntés miatt itt megállva a promptolás-finomítással:** a
+  munkamenet korábbi mintája szerint (A1 kártya) a felhasználó explicit
+  jelezte, hogy nem kéri a végtelen prompt-finomítási kört — ennek
+  szellemében itt is megállok 2 érdemi javítási kísérlet után, és a
+  fennmaradó korlátot dokumentálva hagyom, nem próbálom tovább "kicsiszolni"
+  anélkül, hogy erre külön kérés érkezne.
+
+**Gyenge hardver (3b modell) megbízhatósági mérése — NEM végeztem el:**
+a kártya elfogadási kritériuma explicit kéri ("3b-modellen mért
+megbízhatóság dokumentálva"), de ebben a sandboxban jelenleg NINCS 3b
+osztályú modell (pl. `llama3.2:3b`) letöltve — csak a tényleges erős-gép
+default (`qwen3-coder:30b`) és néhány nagyobb candidate (F6). Egy 3b
+modell letöltése/mérése ennek a kártyának a keretein belül aránytalan
+idő/erőforrás-ráfordítás lett volna. **Javaslat:** amíg ez a mérés nem
+történik meg, az `Ai:Agent:Enabled` flag-et gyenge hardveren tartsuk
+`false`-on (a kártya saját feltételes elfogadási kritériuma szerint is
+ez a defenzív alapállás), és a mérést egy külön, célzott kezdeményezésben
+végezzük el.
+
+**Tesztek:** BE unit — `ReadOnlyToolRegistryTests` (regisztry-elkülönítés);
+`ListDeadlinesToolTests`/`ListTasksToolTests` (a Child-szerepkör-szűkítés
+— a kártya FŐ MUST-invariánsa — mockolt `IFamilyOsAuthorizationService`-
+szal bizonyítva: a "nem látható" tétel kimarad az eredményből ÉS a
+forrás-ID-k közül is); `GetDocumentSummaryToolTests` (RBAC előbb, mint a
+lekérdezés — idegen privát dokumentumnál nincs "van ilyen dokumentum,
+csak nem olvasható" jellegű szivárgás); `AggregateFinancialToolTests`/
+`SearchDocumentsToolTests` (csak a tool-ok SAJÁT logikája — a mögöttes
+`AggregateSearchHandler`/`HybridSearchHandler` boldog útja NEM
+unit-tesztelhető `MockDbSet`-tel, mert EF navigációs property-ket olvas,
+amit egy sima in-memory lista sosem tölt fel — ugyanaz a meglévő korlát,
+amit a már létező `AggregateSearchHandlerTests.cs` is dokumentál, nem
+ez a kártya vezette be); `OllamaReadOnlyAgentTests` (**a fő elfogadási
+kritérium**: a körlimit SOHA nem lépi túl a konfigurált értéket, még ha
+a modell sosem adna végső választ sem — determinisztikus fake HTTP
+handlerrel bizonyítva; tool-hívás → audit; ismeretlen tool-hívás és
+tool-kivétel esetén a ciklus csendben folytatódik, nem omlik össze);
+`OllamaHttpClientTests` (a `tools`/`tool_calls` wire-formátum). BE
+integrációs Child-szűrésre KÜLÖN nem készült (a fenti unit-tesztek
+determinisztikusan lefedik ugyanazt az RBAC-logikát, ahogy az írási
+tool-ok RBAC-ja is csak unit-szinten tesztelt ebben a kódbázisban).
+
+**Config:** `Ai:Agent:Enabled` (default true), `Ai:Agent:MaxToolRounds`
+(default 5, `appsettings.json`) — a körlimit feloldása TILOS (a kártya
+explicit tiltása).

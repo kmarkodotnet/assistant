@@ -591,7 +591,7 @@ Request:
 ```json
 {
   "query": "Mikor jár le az autó kötelező biztosítása?",
-  "mode":  "auto" | "filter" | "text" | "semantic" | "qa" | "command",
+  "mode":  "auto" | "filter" | "text" | "semantic" | "qa" | "command" | "agent",
   "filters": { ... },
   "page":  1, "pageSize": 20,
   "conversation": [
@@ -745,6 +745,31 @@ egy harmadik alakot ölt:
 - **Max 1 tisztázó kör kérdésenként:** ha a második kör (tehát amikor a
   kérésben már van `conversation`) is ambiguitásba fut, a válasz a
   megszokott hiba-`answer`-re esik vissza (nincs második clarify).
+
+**`mode: "agent"` — read-only "kutató asszisztens" (07-llm-melyebb-integracio
+C1):** explicit opt-in mód, SOHA nem `auto`-ból klasszifikálva (lásd
+[ai-pipeline.md §11.4](ai-pipeline.md)). A backend egy natív Ollama
+tool-calling agent-loopot futtat egy read-only tool-készleten
+(dokumentumkeresés, dokumentum-összefoglaló, határidők/feladatok
+listázása, pénzügyi összesítés) — legfeljebb `Ai:Agent:MaxToolRounds`
+(alap 5) körig. A válasz ugyanazt az alakot ölti, mint a `qa` mód:
+
+```json
+{
+  "mode": "agent",
+  "answer": "Az autóval kapcsolatos kiadások összege idén 127 000 HUF.",
+  "citedSources": ["<pénzügyi tétel ID>", "<pénzügyi tétel ID>"],
+  "confidence": 0.8
+}
+```
+- **NEM műveletvégzés:** a tool-készlet kizárólag olvas, sosem ír — nincs
+  `toolCallProposal`, nincs confirm-kapu ezen az ágon.
+- Minden köztes tool-hívás (siker és hiba egyaránt) `AuditAction.AiCall`
+  bejegyzést kap.
+- Ugyanaz az `ai` rate-limit policy vonatkozik rá, mint a `qa`/`command`
+  módra. `Ai:Agent:Enabled=false` esetén (gyenge hardveren opcionálisan
+  kikapcsolható) egy udvarias magyar üzenetet ad `toolCallProposal`/
+  tool-hívás nélkül.
 
 ### 16.2 `GET /api/v1/search/saved`, `POST`, `DELETE`
 - Mentett keresések kezelése a dashboard widgethez.

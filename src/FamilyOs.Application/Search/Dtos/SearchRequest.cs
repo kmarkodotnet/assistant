@@ -1,6 +1,10 @@
 namespace FamilyOs.Application.Search.Dtos;
 
-public enum SearchMode { Auto, Filter, Text, Semantic, Qa, Command }
+/// <summary><see cref="Agent"/> (07-llm-melyebb-integracio C1) is explicit opt-in ONLY — never
+/// auto-classified from <see cref="Auto"/>. It's a materially more expensive path (up to
+/// <c>Ai:Agent:MaxToolRounds</c> extra LLM round-trips per question), so escalating to it is a
+/// deliberate client choice, not a heuristic decision made silently on the user's behalf.</summary>
+public enum SearchMode { Auto, Filter, Text, Semantic, Qa, Command, Agent }
 
 /// <summary>One prior turn of a Q&amp;A conversation (07-llm-melyebb-integracio A1). The client
 /// resends the last few turns with each request — there is no server-side conversation

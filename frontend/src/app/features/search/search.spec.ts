@@ -77,6 +77,7 @@ const MODE_LABELS: Record<SearchMode, string> = {
   Semantic: 'Szemantikus',
   Qa: 'Q&A',
   Command: 'Parancs',
+  Agent: 'Kutató asszisztens',
 };
 
 function modeLabel(mode: SearchMode): string {

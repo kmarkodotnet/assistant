@@ -325,4 +325,77 @@ public sealed class OllamaHttpClientTests
         var full = string.Concat(deltas);
         full.Should().Be("{\"answer\": \"Augusztus 5-én jár le.\", \"citedSourceIds\": [\"chunk-1\"], \"confidence\": 0.9}");
     }
+
+    // 07-llm-melyebb-integracio C1 — native tool-calling (PostChatWithToolsAsync)
+
+    private sealed class ToolCallHttpMessageHandler : HttpMessageHandler
+    {
+        public string? LastRequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequestBody = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+
+            var response = new
+            {
+                message = new
+                {
+                    role = "assistant",
+                    content = "",
+                    tool_calls = new[]
+                    {
+                        new { function = new { name = "search_documents", arguments = new { query = "biztosítás" } } },
+                    },
+                },
+                done = true,
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    [Fact]
+    public async Task PostChatWithToolsAsync_RequestContainsToolDefinitions()
+    {
+        var handler = new ToolCallHttpMessageHandler();
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 10 });
+        var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
+        var schema = JsonDocument.Parse("""{"type":"object","properties":{"query":{"type":"string"}}}""").RootElement;
+        var tools = new List<OllamaToolDefinition> { new("search_documents", "keres a dokumentumok között", schema) };
+        var messages = new List<OllamaChatMessage> { new("system", "sys"), new("user", "kérdés") };
+
+        await client.PostChatWithToolsAsync("llama3.2:3b", messages, tools, new OllamaInferenceOptions());
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        var toolsEl = doc.RootElement.GetProperty("tools");
+        toolsEl.GetArrayLength().Should().Be(1);
+        var fn = toolsEl[0].GetProperty("function");
+        fn.GetProperty("name").GetString().Should().Be("search_documents");
+        fn.GetProperty("description").GetString().Should().Be("keres a dokumentumok között");
+        doc.RootElement.TryGetProperty("format", out _).Should().BeFalse(); // never format:json on a tool-calling turn
+    }
+
+    [Fact]
+    public async Task PostChatWithToolsAsync_ParsesToolCallsFromResponse()
+    {
+        var handler = new ToolCallHttpMessageHandler();
+        var httpClient = new HttpClient(handler);
+        var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 10 });
+        var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
+        var schema = JsonDocument.Parse("{}").RootElement;
+        var tools = new List<OllamaToolDefinition> { new("search_documents", "d", schema) };
+        var messages = new List<OllamaChatMessage> { new("user", "kérdés") };
+
+        var result = await client.PostChatWithToolsAsync("llama3.2:3b", messages, tools, new OllamaInferenceOptions());
+
+        result.ToolCalls.Should().HaveCount(1);
+        result.ToolCalls[0].ToolName.Should().Be("search_documents");
+        result.ToolCalls[0].Arguments.GetProperty("query").GetString().Should().Be("biztosítás");
+    }
 }
