@@ -1,6 +1,5 @@
 using FamilyOs.Application.Search.Dtos;
 using FamilyOs.Application.Search.Handlers;
-using FamilyOs.Application.Search.Intent;
 using MediatR;
 
 namespace FamilyOs.Application.Search;
@@ -13,6 +12,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
     private readonly HybridSearchHandler _hybridHandler;
     private readonly QaHandler _qaHandler;
     private readonly CommandHandler _commandHandler;
+    private readonly QueryModeRouter _modeRouter;
 
     public SearchHandler(
         FilterSearchHandler filterHandler,
@@ -20,7 +20,8 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         SemanticSearchHandler semanticHandler,
         HybridSearchHandler hybridHandler,
         QaHandler qaHandler,
-        CommandHandler commandHandler)
+        CommandHandler commandHandler,
+        QueryModeRouter modeRouter)
     {
         _filterHandler = filterHandler;
         _ftsHandler = ftsHandler;
@@ -28,6 +29,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         _hybridHandler = hybridHandler;
         _qaHandler = qaHandler;
         _commandHandler = commandHandler;
+        _modeRouter = modeRouter;
     }
 
     public async Task<SearchResponse> Handle(SearchCommand command, CancellationToken cancellationToken)
@@ -38,7 +40,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         var mode = req.Mode;
 
         if (mode == SearchMode.Auto)
-            mode = ClassifyMode(req.Query);
+            (mode, req) = await _modeRouter.ClassifyModeAsync(req, userId, cancellationToken);
 
         return mode switch
         {
@@ -51,21 +53,6 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
             SearchMode.Command => await _commandHandler.SearchAsync(
                 req, userId, command.UserFamilyMemberId, command.UserRole, cancellationToken),
             _ => await _hybridHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
-        };
-    }
-
-    private static SearchMode ClassifyMode(string query)
-    {
-        var (intent, confidence) = IntentClassifier.Classify(query);
-
-        return intent switch
-        {
-            SearchIntent.Filter => SearchMode.Filter,
-            SearchIntent.Lookup => SearchMode.Text,
-            SearchIntent.Summarize => SearchMode.Qa,
-            SearchIntent.Aggregate => SearchMode.Qa,
-            SearchIntent.Find when confidence >= 0.7 => SearchMode.Semantic,
-            _ => SearchMode.Semantic, // low confidence → semantic (hybrid internally)
         };
     }
 }

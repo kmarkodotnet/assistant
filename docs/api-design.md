@@ -563,6 +563,19 @@ Request:
 }
 ```
 
+**`mode: "auto"` — kétlépcsős útvonal-tervezés (07-llm-melyebb-integracio B1):**
+a heurisztikus `IntentClassifier` marad a gyorsút (nincs LLM-hívás); csak
+0.5 alatti heurisztikus konfidenciánál fut le egy LLM-alapú `QueryPlanner`,
+ami a szabad szöveget struktúrált `intent`/`filters`/`rewrittenQuery`
+hármassá fordítja (ő maga NEM keres). A `filters` (topics/familyMember/
+dateRange) a meglévő filter-keresésbe kerül feloldva (téma-név → slug,
+családtag-név → ID — mindkettő "soha nem tippel" elven, sikertelen
+feloldásnál csendben eldobva), a `rewrittenQuery` a szöveges/szemantikus/
+Q&A ágba megy tovább. Az LLM-hívás sikertelensége (letiltva `Ai:QueryPlanner:
+Enabled=false`-lal, provider elérhetetlen, parse-hiba) csendben, naplózva
+visszaesik a heurisztika saját (alacsony konfidenciájú) eredményére — a
+keresés emiatt soha nem bukhat el.
+
 **`conversation`** (07-llm-melyebb-integracio A1, opcionális): az utolsó
 legfeljebb 6 fordulat, régiről újra, kliens-oldalon tárolva — nincs
 szerveroldali beszélgetés-perzisztencia, a kontextus a kérésben utazik.

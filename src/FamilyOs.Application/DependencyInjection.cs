@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.Configure<AuthOptions>(configuration.GetSection("Auth"));
         services.Configure<AppOptions>(configuration.GetSection("App"));
         services.Configure<LoginThrottleOptions>(configuration.GetSection("RateLimiting:Login"));
+        services.Configure<QueryPlannerOptions>(configuration.GetSection(QueryPlannerOptions.Section));
         services.AddSingleton(BuildToolCallTokenOptions(configuration));
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -52,6 +53,12 @@ public static class DependencyInjection
         services.AddScoped<AggregateSearchHandler>();
         services.AddScoped<QaHandler>();
         services.AddScoped<CommandHandler>();
+
+        // Two-stage query router (07-llm-melyebb-integracio B1) — LLM fallback for
+        // low-confidence heuristic classifications.
+        services.AddScoped<QueryPlanner>();
+        services.AddScoped<QueryPlanFilterResolver>();
+        services.AddScoped<QueryModeRouter>();
 
         // Tool-calling (CR260710-07 / ADR-0011) — whitelisted tools + planner + token service.
         services.AddScoped<ITool, CreateReminderTool>();
