@@ -82,7 +82,9 @@ public sealed class PromptTemplateTests
     public void GetVersion_ReflectsF4Decisions()
     {
         PromptCatalog.GetVersion(PromptCatalog.SysPrefix).Should().Be("v2");
-        PromptCatalog.GetVersion(PromptCatalog.Classify).Should().Be("v2");
+        // v3: topic selection is now a closed-set pick from the caller's actual existing topics,
+        // not free generation (see OllamaDocumentClassifier / IDocumentClassifier).
+        PromptCatalog.GetVersion(PromptCatalog.Classify).Should().Be("v3");
         PromptCatalog.GetVersion(PromptCatalog.ExtractTasks).Should().Be("v2");
         PromptCatalog.GetVersion(PromptCatalog.ClassifyEmail).Should().Be("v1");
         PromptCatalog.GetVersion(PromptCatalog.ExtractDeadlines).Should().Be("v1");

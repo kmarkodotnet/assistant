@@ -59,8 +59,8 @@ public sealed class ExtractFacetJobRunner
 
         var text = document.DocumentText.Content;
 
-        // Classify to determine facet type
-        var classification = await _classifier.ClassifyAsync(text, ct);
+        // Classify to determine facet type — topics aren't needed here, so pass no candidates.
+        var classification = await _classifier.ClassifyAsync(text, [], ct);
         var facetType = classification.FacetType;
 
         switch (facetType)

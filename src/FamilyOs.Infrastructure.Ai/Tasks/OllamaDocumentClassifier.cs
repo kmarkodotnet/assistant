@@ -30,7 +30,8 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
         _logger = logger;
     }
 
-    public async Task<ClassificationResult> ClassifyAsync(string documentText, CancellationToken ct = default)
+    public async Task<ClassificationResult> ClassifyAsync(
+        string documentText, IReadOnlyList<TopicCandidate> candidateTopics, CancellationToken ct = default)
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.Classify);
@@ -41,6 +42,7 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
             ["document"] = truncated,
+            ["topics"] = FormatTopicCandidates(candidateTopics),
         });
 
         var prompt = new AiPrompt(
@@ -59,13 +61,36 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
         using (doc)
         {
             LogClassifyDone(_logger, null);
-            return ParseResult(doc.RootElement);
+            var result = ParseResult(doc.RootElement);
+
+            // Defense in depth: never hand back a slug the model hallucinated despite the
+            // prompt's closed-set instruction — ClassifyJobRunner would discard it anyway (it
+            // does its own DB lookup), but the classifier's own contract should hold regardless
+            // of who the caller is.
+            if (result.TopicSlug is not null && !candidateTopics.Any(t => t.Slug == result.TopicSlug))
+                result = result with { TopicSlug = null };
+
+            return result;
         }
+    }
+
+    private static string FormatTopicCandidates(IReadOnlyList<TopicCandidate> candidateTopics)
+    {
+        if (candidateTopics.Count == 0)
+            return "(nincs elérhető téma — a topicSlug mindig legyen null)";
+
+        return string.Join('\n', candidateTopics.Select(t => $"- {t.Slug}: {t.Name}"));
     }
 
     private static ClassificationResult ParseResult(JsonElement root)
     {
-        var topics = ParseStringArray(root, "topics");
+        string? topicSlug = null;
+        if (root.TryGetProperty("topicSlug", out var topicEl) && topicEl.ValueKind == JsonValueKind.String)
+        {
+            var raw = topicEl.GetString();
+            topicSlug = string.IsNullOrWhiteSpace(raw) || raw is "null" ? null : raw.Trim().ToLowerInvariant();
+        }
+
         var tags = ParseStringArray(root, "tags");
 
         string? facetType = null;
@@ -76,7 +101,7 @@ public sealed class OllamaDocumentClassifier : IDocumentClassifier
             facetType = raw is "null" or "" ? null : raw;
         }
 
-        return new ClassificationResult(topics, tags, facetType);
+        return new ClassificationResult(topicSlug, tags, facetType);
     }
 
     private static string[] ParseStringArray(JsonElement root, string propertyName)

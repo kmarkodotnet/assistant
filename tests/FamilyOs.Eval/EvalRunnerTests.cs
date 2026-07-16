@@ -82,7 +82,7 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
 
         foreach (var doc in documents)
         {
-            var result = await fixture.Classifier.ClassifyAsync(doc.Text);
+            var result = await fixture.Classifier.ClassifyAsync(doc.Text, []);
             var expected = doc.Classify.FacetType ?? "null";
             var actual = result.FacetType ?? "null";
             if (expected == actual) correct++;

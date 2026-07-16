@@ -18,9 +18,9 @@ public sealed class ClassifyJobRunner
         LoggerMessage.Define<Guid>(LogLevel.Warning, new EventId(1, nameof(LogDocTextNotFound)),
             "ClassifyJobRunner: DocumentText for document {Id} not found — skipping.");
 
-    private static readonly Action<ILogger, Guid, int, int, Exception?> LogClassified =
-        LoggerMessage.Define<Guid, int, int>(LogLevel.Information, new EventId(2, nameof(LogClassified)),
-            "ClassifyJobRunner: document {Id} classified — {TagCount} tags, {TopicCount} topics.");
+    private static readonly Action<ILogger, Guid, int, string?, Exception?> LogClassified =
+        LoggerMessage.Define<Guid, int, string?>(LogLevel.Information, new EventId(2, nameof(LogClassified)),
+            "ClassifyJobRunner: document {Id} classified — {TagCount} tags, topic '{TopicSlug}'.");
 
     private static readonly Action<ILogger, Guid, Exception?> LogEmailDiscardedNoTopic =
         LoggerMessage.Define<Guid>(LogLevel.Information, new EventId(3, nameof(LogEmailDiscardedNoTopic)),
@@ -51,7 +51,12 @@ public sealed class ClassifyJobRunner
 
         await _notifier.NotifyProgressAsync(job.TargetId, "Classify", 0, ct);
 
-        var result = await _classifier.ClassifyAsync(docText.Content, ct);
+        // The classifier picks from the family's ACTUAL existing topics — never invents one —
+        // so it needs to see the real candidate list before it can classify at all.
+        var allTopics = await _db.Topics.ToListAsync(ct);
+        var candidateTopics = allTopics.Select(t => new TopicCandidate(t.Slug, t.Name)).ToList();
+
+        var result = await _classifier.ClassifyAsync(docText.Content, candidateTopics, ct);
 
         // Process tags
         var existingDocTags = await _db.DocumentTags
@@ -94,34 +99,28 @@ public sealed class ClassifyJobRunner
             existingDocTags.Add(tag.Id);
         }
 
-        // Process topics — only find existing, do NOT create new ones
+        // At most ONE topic per document — the single best fit from the family's existing
+        // topics (never a newly-invented one; see IDocumentClassifier's contract).
         var existingDocTopics = await _db.DocumentTopics
             .Where(dt => dt.DocumentId == job.TargetId)
             .Select(dt => dt.TopicId)
             .ToListAsync(ct);
 
-        foreach (var topicSlug in result.Topics)
+        var matchedTopic = result.TopicSlug is not null
+            ? allTopics.FirstOrDefault(t => t.Slug == result.TopicSlug)
+            : null;
+
+        if (matchedTopic is not null && !existingDocTopics.Contains(matchedTopic.Id))
         {
-            if (string.IsNullOrWhiteSpace(topicSlug)) continue;
-
-            var normalizedSlug = topicSlug.ToLowerInvariant().Trim();
-
-            var topic = await _db.Topics
-                .FirstOrDefaultAsync(t => t.Slug == normalizedSlug, ct);
-
-            if (topic is null) continue; // skip unknown topics
-
-            if (existingDocTopics.Contains(topic.Id)) continue;
-
             var docTopic = new DocumentTopic
             {
                 DocumentId = job.TargetId,
-                TopicId = topic.Id,
+                TopicId = matchedTopic.Id,
                 Origin = Origin.AiSuggested,
                 IsApproved = false,
             };
             await _db.DocumentTopics.AddAsync(docTopic, ct);
-            existingDocTopics.Add(topic.Id);
+            existingDocTopics.Add(matchedTopic.Id);
         }
 
         // Facet chaining: if classification identified a facet type, enqueue ExtractFacet
@@ -168,6 +167,6 @@ public sealed class ClassifyJobRunner
 
         await _notifier.NotifyProgressAsync(job.TargetId, "Classify", 100, ct);
 
-        LogClassified(_logger, job.TargetId, result.Tags.Length, result.Topics.Length, null);
+        LogClassified(_logger, job.TargetId, result.Tags.Length, result.TopicSlug, null);
     }
 }

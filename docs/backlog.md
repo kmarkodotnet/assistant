@@ -1838,3 +1838,85 @@ vision kivételt dob → csendben visszaesik OCR-re).
 
 **Docs:** `docs/decisions/ADR-0019-vision-modell-valasztas-c4.md`
 (a döntés teljes útja + élő teszteredmények).
+
+## Dokumentum-téma auto-osztályozás javítása (feltöltéskor, closed-set téma-választás)
+
+**A felhasználó kérése:** amikor a dokumentumfeltöltés során a szövegkinyerés
+megtörténik, fusson le egy rutin, ami automatikusan kiválasztja a szöveg
+alapján a dokumentumhoz legjobban illő témát a FELVETT (már létező) témák
+közül.
+
+**Ez a funkció GYAKORLATILAG MÁR LÉTEZETT a pipeline-ban** (`ClassifyJobRunner`,
+a szövegkinyerés utáni párhuzamos AI-lépések egyike, `IDocumentClassifier`-en
+keresztül) — de egy konkrét, valódi hibával: a `classify.v2.txt` prompt
+SOSEM kapta meg a ténylegesen létező témák listáját. A modell szabadon
+"kitalált" egy témanevet a szöveg alapján, amit a `ClassifyJobRunner` utólag,
+néma csendben eldobott, ha az nem egyezett pontosan egy létező `Topic.Slug`-gal
+— gyakorlatban ez azt jelentette, hogy a téma-hozzárendelés csak véletlenül,
+ritkán talált célba.
+
+**Megvalósítva:**
+- `IDocumentClassifier.ClassifyAsync` szignatúrája kiegészült egy
+  `IReadOnlyList<TopicCandidate> candidateTopics` paraméterrel
+  (`TopicCandidate(Slug, Name)`) — a hívónak át KELL adnia a ténylegesen
+  létező témákat, hogy a modell egyáltalán érdemben választhasson.
+- `ClassificationResult.Topics` (string[], szabad generálás) helyett
+  `ClassificationResult.TopicSlug` (string?, EGYETLEN, zárt halmazból
+  választott érték) — a felhasználó saját megfogalmazása is egyes számban
+  ("a legjobban illő témát") a legjobb EGY találatot kérte, nem többet.
+  A címkék (`Tags`) VÁLTOZATLANUL szabad generálásúak maradtak — ez a
+  rendszerben már eddig is külön fogalom volt a témától.
+- Új `classify.v3.txt` prompt: felsorolja a ténylegesen létező témákat
+  (`slug: név` párokban), és zárt halmazból kér EGY `topicSlug`-ot
+  (vagy `null`-t, ha egyik sem illik, vagy ha nincs egyetlen téma sem).
+- `OllamaDocumentClassifier` — a promptba fűzi a kapott jelölt-listát;
+  **védelmi réteg (defense in depth)**: ha a modell a zárt-halmaz utasítás
+  ELLENÉRE mégis egy nem létező slug-ot ad vissza, a válasz `TopicSlug`-ja
+  kódszinten null-ra íródik, nem csak a hívó oldalán (ahol ez amúgy is
+  megtörténne egy DB-lookup során) — a classifier saját szerződése
+  önmagában is álljon, ne csak a hívó fegyelmén múljon.
+- `ClassifyJobRunner` — lekéri a ténylegesen létező témákat, átadja a
+  classifiernek, és a válasz `TopicSlug`-ja alapján LEGFELJEBB EGY
+  `DocumentTopic` sort hoz létre (`Origin.AiSuggested`, `IsApproved: false`
+  — VÁLTOZATLANUL a meglévő javaslat-jóváhagyási munkafolyamatba illeszkedik,
+  ugyanúgy, mint a címkék/határidők/feladatok). A Gmail-import "nincs
+  releváns téma → soft-delete" logikája (zaj kiszűrése) változatlan maradt,
+  csak az egy-témás modellre igazítva.
+- `ExtractFacetJobRunner` (ami a `ClassifyAsync`-et MÁSODSZOR is meghívja,
+  csak a `facetType` miatt — ez egy meglévő, ebben a körben NEM javított
+  redundancia) üres jelölt-listát ad át, mivel témára itt nincs szükség.
+
+**Élő teszt, valós modellel (`qwen3-coder:30b`), a VALÓS jelenlegi
+témalistával** (`egeszsegugy`/EÜ, `feladat`/Feladat, `szamla`/Számla,
+`erd`/Érd, `other`/Other): egy villanyszámla-szöveg helyesen a `szamla`
+témát kapta (`facetType: Financial`, releváns címkékkel) — a zárt-halmaz
+mechanizmus valóban működik, nem csak elméletben.
+
+**Tudatos hatókör-döntés:** a `ClassifyJobRunner` DB-orchestrációs rétege
+(topic-lekérdezés, `DocumentTopic`-létrehozás, facet-lánc, Gmail soft-delete)
+NEM kapott önálló unit-tesztet — ez pontosan ugyanaz a minta, mint a
+`DailyDigestJob`-nál már dokumentált döntés ebben a kódbázisban: egy
+konkrét `FamilyOsDbContext`-et (nem interfészt) igénylő, DB-nehéz Workers-
+job-runner "vékonyan" tartott és NEM unit-tesztelt közvetlenül, csak az
+abból kiemelhető, tiszta logika (itt: a teljes új closed-set
+osztályozás-mechanizmus `OllamaDocumentClassifier`-ben) kap közvetlen
+tesztet. Élő, valós Postgres elleni integrációs teszt (mint pl. az
+`AggregateSearchHandlerRbacTests`) ide is hozzáadható lenne egy külön
+körben, ha indokolt.
+
+**Tesztek:** BE unit — `OllamaDocumentClassifierTests` (5 új: a prompt
+tartalmazza az összes jelölt témát slug+név szerint; üres jelölt-lista
+esetén nem omlik össze és "nincs elérhető téma" szöveget ad; a modell
+egyező jelöltet választ → átmegy; a modell nem létező slug-ot "hallucinál"
+→ a védelmi réteg null-ra írja; a címkék a téma-jelöltektől függetlenül
+szabadok maradnak); `PipelineGoldenTests` 3 érintett tesztje frissítve az
+új `topicSlug` alakra; `PromptTemplateTests.GetVersion_ReflectsF4Decisions`
+frissítve (`Classify` most `v3`).
+
+**Adatbázis-takarítás (kapcsolódó, a felhasználó külön kérésére):** a
+`scripts/reset-data-except-users-and-topics.sql` script (biztonsági
+mentéssel, `scripts/family_os_backup_before_reset_2026-07-16.dump`)
+törölte az összes alkalmazás-adatot a felhasználók/családtagok és a
+témák KIVÉTELÉVEL — ez tiszta tesztkörnyezetet ad ehhez a funkcióhoz
+(és a jövőbeli munkához), a valós, meglévő 5 témával (`egeszsegugy`,
+`feladat`, `szamla`, `erd`, `other`).

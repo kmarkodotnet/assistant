@@ -48,16 +48,17 @@ public sealed class PipelineGoldenTests
         // Arrange
         var responses = new Dictionary<string, string>
         {
-            [PromptCatalog.Classify] = "{\"topics\": [\"Biztosítás\"], \"tags\": [\"axa\", \"kötelező\"], \"facetType\": \"Financial\"}",
+            [PromptCatalog.Classify] = "{\"topicSlug\": \"biztositas\", \"tags\": [\"axa\", \"kötelező\"], \"facetType\": \"Financial\"}",
         };
         var factory = CreateFactoryWithStub(responses);
         var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
+        var candidateTopics = new[] { new TopicCandidate("biztositas", "Biztosítás") };
 
         // Act
-        var result = await classifier.ClassifyAsync("Biztosítási dokumentum szövege.");
+        var result = await classifier.ClassifyAsync("Biztosítási dokumentum szövege.", candidateTopics);
 
         // Assert
-        result.Topics.Should().ContainSingle("Biztosítás");
+        result.TopicSlug.Should().Be("biztositas");
         result.Tags.Should().Contain("axa");
         result.Tags.Should().Contain("kötelező");
         result.FacetType.Should().Be("Financial");
@@ -69,13 +70,13 @@ public sealed class PipelineGoldenTests
         // Arrange
         var responses = new Dictionary<string, string>
         {
-            [PromptCatalog.Classify] = "{\"topics\": [], \"tags\": [\"általános\"], \"facetType\": \"null\"}",
+            [PromptCatalog.Classify] = "{\"topicSlug\": null, \"tags\": [\"általános\"], \"facetType\": \"null\"}",
         };
         var factory = CreateFactoryWithStub(responses);
         var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
 
         // Act
-        var result = await classifier.ClassifyAsync("Általános dokumentum.");
+        var result = await classifier.ClassifyAsync("Általános dokumentum.", []);
 
         // Assert
         result.FacetType.Should().BeNull();
@@ -206,16 +207,17 @@ public sealed class PipelineGoldenTests
         var responses = new Dictionary<string, string>
         {
             [PromptCatalog.Classify] = "Itt az eredmény:\n```json\n" +
-                "{\"topics\": [\"Iskola\"], \"tags\": [], \"facetType\": \"null\"}\n```\nRemélem segít!",
+                "{\"topicSlug\": \"iskola\", \"tags\": [], \"facetType\": \"null\"}\n```\nRemélem segít!",
         };
         var factory = CreateFactoryWithStub(responses);
         var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
+        var candidateTopics = new[] { new TopicCandidate("iskola", "Iskola") };
 
         // Act
-        var result = await classifier.ClassifyAsync("Iskolai értesítő szövege.");
+        var result = await classifier.ClassifyAsync("Iskolai értesítő szövege.", candidateTopics);
 
         // Assert
-        result.Topics.Should().ContainSingle("Iskola");
+        result.TopicSlug.Should().Be("iskola");
         result.FacetType.Should().BeNull();
     }
 

@@ -4,7 +4,7 @@ public static class PromptCatalog
 {
     public const string SysPrefix = "sysprefix.v2.txt";
     public const string Summarize = "summarize.v1.txt";
-    public const string Classify = "classify.v2.txt";
+    public const string Classify = "classify.v3.txt"; // v3: topic selection is now a closed-set pick from the caller's actual existing topics (see OllamaDocumentClassifier), not free generation — v1/v2 let the model invent any topic name, which ClassifyJobRunner then silently discarded unless it happened to match an existing slug
     public const string ClassifyEmail = "classify-email.v1.txt"; // v2 rejected — see classify-email.v2.txt header
     public const string ExtractDeadlines = "extract-deadlines.v1.txt"; // v2 rejected — see extract-deadlines.v2.txt header
     public const string ExtractTasks = "extract-tasks.v2.txt";

@@ -92,7 +92,15 @@ var host = builder.Build();
 // Monday 08:00 UTC, once a week — the Ai:Insights:Enabled check happens INSIDE
 // WeeklyInsightsJob.RunAsync itself, not by conditionally skipping this registration, so
 // toggling the flag is a config-only change (no redeploy needed to turn it back on/off).
-RecurringJob.AddOrUpdate<WeeklyInsightsJob>(
-    "weekly-insights", job => job.RunAsync(CancellationToken.None), "0 8 * * MON");
+// Uses the DI-resolved IRecurringJobManager rather than the static RecurringJob API: the
+// static API reads JobStorage.Current, which Hangfire only sets once a BackgroundJobServer
+// actually starts (i.e. during host.RunAsync()) — calling it here, before that, threw
+// "JobStorage instance has not been initialized" and crash-looped the whole Workers process.
+using (var scope = host.Services.CreateScope())
+{
+    var recurringJobManager = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+    recurringJobManager.AddOrUpdate<WeeklyInsightsJob>(
+        "weekly-insights", job => job.RunAsync(CancellationToken.None), "0 8 * * MON");
+}
 
 await host.RunAsync();
