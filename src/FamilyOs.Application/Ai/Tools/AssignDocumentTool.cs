@@ -38,32 +38,22 @@ public sealed class AssignDocumentTool(
 
         var documentCandidates = await db.Documents.AsNoTracking().ToListAsync(ct);
         var visibleDocuments = documentCandidates.Where(authService.CanReadDocument).ToList();
-        var (docOutcome, document) = RefMatcher.Match(visibleDocuments, documentRef, d => d.Title);
+        var (docOutcome, document, docCandidates) = RefMatcher.Match(visibleDocuments, documentRef, d => d.Title);
 
         if (docOutcome != RefMatchOutcome.Found || document is null)
-        {
-            var error = docOutcome == RefMatchOutcome.Ambiguous
-                ? $"Több dokumentum is illeszkedik erre: \"{documentRef}\". Kérem, pontosítsa."
-                : $"Nem található dokumentum ezzel a névvel: \"{documentRef}\".";
-            return ToolResolution.Failure(error);
-        }
+            return RefMatcher.ToFailureOrClarify(docOutcome, docCandidates, d => d.Title, "dokumentum", documentRef);
 
         var memberCandidates = await db.FamilyMembers.AsNoTracking().ToListAsync(ct);
-        var (memberOutcome, member) = RefMatcher.Match(
+        var (memberOutcome, member, memberMatches) = RefMatcher.Match(
             memberCandidates, familyMemberRef, m => m.FullName is { Length: > 0 } fn ? fn : m.DisplayName);
 
         // Fall back to matching by DisplayName alone if FullName-based matching found nothing —
         // most family members only have a DisplayName set (FullName is optional).
         if (memberOutcome != RefMatchOutcome.Found)
-            (memberOutcome, member) = RefMatcher.Match(memberCandidates, familyMemberRef, m => m.DisplayName);
+            (memberOutcome, member, memberMatches) = RefMatcher.Match(memberCandidates, familyMemberRef, m => m.DisplayName);
 
         if (memberOutcome != RefMatchOutcome.Found || member is null)
-        {
-            var error = memberOutcome == RefMatchOutcome.Ambiguous
-                ? $"Több családtag is illeszkedik erre: \"{familyMemberRef}\". Kérem, pontosítsa."
-                : $"Nem található családtag ezzel a névvel: \"{familyMemberRef}\".";
-            return ToolResolution.Failure(error);
-        }
+            return RefMatcher.ToFailureOrClarify(memberOutcome, memberMatches, m => m.DisplayName, "családtag", familyMemberRef);
 
         var resolvedJson = $$"""
             { "documentId": "{{document.Id}}", "relatedFamilyMemberId": "{{member.Id}}" }

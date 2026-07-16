@@ -54,7 +54,7 @@ public sealed class AssignDocumentToolTests
     }
 
     [Fact]
-    public async Task ResolveAsync_AmbiguousFamilyMemberName_ReturnsFailure()
+    public async Task ResolveAsync_AmbiguousFamilyMemberName_ReturnsClarifyWithOneOptionPerCandidate()
     {
         var doc = CreateDocument("Suli bizonyítvány");
         // Neither exactly equals "Kata" — both only contain it — so RefMatcher's
@@ -72,6 +72,9 @@ public sealed class AssignDocumentToolTests
 
         result.Ok.Should().BeFalse();
         result.Error.Should().Contain("Több családtag");
+        result.ClarifyOptions.Should().NotBeNull();
+        result.ClarifyOptions!.Select(o => o.Ref).Should().BeEquivalentTo(["Kis Kata", "Nagy Kata"]);
+        result.ClarifyOptions!.Select(o => o.Label).Should().BeEquivalentTo(["a", "b"]);
     }
 
     [Fact]

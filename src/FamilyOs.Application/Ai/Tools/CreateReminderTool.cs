@@ -139,10 +139,10 @@ public sealed class CreateReminderTool(
         // reminder (and leak the title+date in the confirmation card) for another user's
         // private task (code review finding on c43dd87).
         var visible = candidates.Where(authService.CanReadTask).ToList();
-        var (outcome, task) = RefMatcher.Match(visible, anchorRef, t => t.Title);
+        var (outcome, task, matches) = RefMatcher.Match(visible, anchorRef, t => t.Title);
 
         if (outcome != RefMatchOutcome.Found || task is null)
-            return NotFoundOrAmbiguous(outcome, "feladatot", anchorRef);
+            return RefMatcher.ToFailureOrClarify(outcome, matches, t => t.Title, "feladat", anchorRef);
 
         var triggerUtc = task.DueDateUtc!.Value.AddDays(-offsetDays);
 
@@ -174,10 +174,10 @@ public sealed class CreateReminderTool(
         var candidates = await db.Deadlines.AsNoTracking().ToListAsync(ct);
         // See ResolveTaskAsync above for why this filter is required.
         var visible = candidates.Where(authService.CanReadDeadline).ToList();
-        var (outcome, deadline) = RefMatcher.Match(visible, anchorRef, d => d.Title);
+        var (outcome, deadline, matches) = RefMatcher.Match(visible, anchorRef, d => d.Title);
 
         if (outcome != RefMatchOutcome.Found || deadline is null)
-            return NotFoundOrAmbiguous(outcome, "határidőt", anchorRef);
+            return RefMatcher.ToFailureOrClarify(outcome, matches, d => d.Title, "határidő", anchorRef);
 
         var triggerUtc = deadline.DueDateUtc.AddDays(-offsetDays);
 
@@ -222,10 +222,10 @@ public sealed class CreateReminderTool(
         var visible = candidates
             .Where(w => documentsById.TryGetValue(w.DocumentId, out var doc) && authService.CanReadDocument(doc))
             .ToList();
-        var (outcome, warranty) = RefMatcher.Match(visible, anchorRef, w => w.ProductName);
+        var (outcome, warranty, matches) = RefMatcher.Match(visible, anchorRef, w => w.ProductName);
 
         if (outcome != RefMatchOutcome.Found || warranty is null)
-            return NotFoundOrAmbiguous(outcome, "garanciát", anchorRef);
+            return RefMatcher.ToFailureOrClarify(outcome, matches, w => w.ProductName, "garancia", anchorRef);
 
         // WarrantyEndDate has no time component — normalize to 09:00 in the user's TZ, then UTC
         // (ai-pipeline.md §11.2). Task/Deadline anchors already carry a full UTC instant, so no
@@ -331,14 +331,6 @@ public sealed class CreateReminderTool(
         var reminderDto = await sender.Send(reminderCmd, ct);
 
         return new ToolResult("Reminder", reminderDto.Id, $"Emlékeztető létrehozva {FormatLocal(triggerUtc)}-ra.");
-    }
-
-    private static ToolResolution NotFoundOrAmbiguous(RefMatchOutcome outcome, string what, string anchorRef)
-    {
-        var error = outcome == RefMatchOutcome.Ambiguous
-            ? $"Több {what} is illeszkedik erre: \"{anchorRef}\". Kérem, pontosítsa."
-            : $"Nem található {what} ezzel a névvel: \"{anchorRef}\".";
-        return ToolResolution.Failure(error);
     }
 
     // WarrantyEndDate has no time component, so the warranty branch always normalizes to 09:00

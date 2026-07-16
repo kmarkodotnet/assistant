@@ -9,4 +9,8 @@ public sealed class SearchResponse
     public string[]? AnswerSources { get; set; } // cited chunk IDs
     public double? Confidence { get; set; }
     public ToolCallProposalDto? ToolCallProposal { get; set; } // Command mode (ADR-0011)
+
+    // Command mode clarify (07-llm-melyebb-integracio B3) — set together, ToolCallProposal null.
+    public string? ClarifyQuestion { get; set; }
+    public IReadOnlyList<ClarifyOptionDto>? ClarifyOptions { get; set; }
 }

@@ -18,6 +18,7 @@ import { SearchFacade } from './services/search.facade';
 import { ChatUserMessageComponent } from './components/chat-user-message.component';
 import { ChatAnswerMessageComponent } from './components/chat-answer-message.component';
 import { ToolCallProposalCardComponent } from './components/tool-call-proposal-card.component';
+import { ClarifyCardComponent } from './components/clarify-card.component';
 import type { SearchMode, SearchRequest } from './models/search.dto';
 
 @Component({
@@ -28,6 +29,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
     ChatUserMessageComponent,
     ChatAnswerMessageComponent,
     ToolCallProposalCardComponent,
+    ClarifyCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -85,6 +87,14 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
                     [result]="entry.toolCallResult ?? null"
                     (confirm)="facade.confirmToolCall(proposal.proposalToken)"
                     (reject)="facade.rejectToolCall(proposal.proposalToken)"
+                  />
+                }
+                @if (entry.response.clarifyQuestion; as question) {
+                  <app-clarify-card
+                    [question]="question"
+                    [options]="entry.response.clarifyOptions ?? []"
+                    [answered]="!!entry.clarifyAnswered"
+                    (optionChosen)="facade.chooseClarifyOption(entry, $event)"
                   />
                 }
               }

@@ -48,7 +48,12 @@ public sealed record ToolResolution(
     string Summary,                // Hungarian, human confirmation text
     IReadOnlyList<ToolParamDisplay> Display, // label/value pairs for the confirmation card
     IReadOnlyList<string> Warnings,
-    string? Error) // Hungarian error message if !Ok
+    string? Error, // Hungarian error message if !Ok
+    // 07-llm-melyebb-integracio B3 — set (alongside Ok=false, Error=the clarifying question)
+    // when RefMatcher found more than one candidate. NOT a failure the user must rephrase:
+    // ToolCallPlanner surfaces this as a distinct "clarify" outcome (button options, no
+    // proposal token, no confirm-gate involvement) instead of the plain error message.
+    IReadOnlyList<ToolClarifyOption>? ClarifyOptions = null)
 {
     public static ToolResolution Failure(string error, IReadOnlyList<string>? warnings = null) =>
         new(Ok: false,
@@ -57,9 +62,24 @@ public sealed record ToolResolution(
             Display: [],
             Warnings: warnings ?? [error],
             Error: error);
+
+    public static ToolResolution Clarify(string question, IReadOnlyList<ToolClarifyOption> options) =>
+        new(Ok: false,
+            ResolvedArguments: default,
+            Summary: string.Empty,
+            Display: [],
+            Warnings: [],
+            Error: question,
+            ClarifyOptions: options);
 }
 
 public sealed record ToolParamDisplay(string Label, string Value);
+
+/// <summary>One button the user can pick to disambiguate a multi-match RefMatcher result
+/// (07-llm-melyebb-integracio B3). <see cref="Ref"/> is plain disambiguating text (e.g. the
+/// exact candidate name) for the SECOND planner round — never an executable reference by
+/// itself.</summary>
+public sealed record ToolClarifyOption(string Label, string Ref);
 
 public sealed record ToolResult(
     string ResultType, // e.g. "Reminder"

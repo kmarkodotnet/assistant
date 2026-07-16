@@ -9,6 +9,7 @@ import type {
   SavedSearchDto,
   SearchEntry,
   ConversationTurn,
+  ClarifyOption,
 } from '../models/search.dto';
 
 function generateRequestId(): string {
@@ -23,11 +24,13 @@ const MAX_CONVERSATION_TURNS = 6;
 
 function buildConversation(history: SearchEntry[]): ConversationTurn[] {
   return history
-    .filter(e => !!e.response.answer)
+    // A clarify-választ VÁRÓ bejegyzések (07-llm-melyebb-integracio B3) is bekerülnek — a
+    // clarifyQuestion lesz az answerSummary, ugyanúgy, mint egy sima Q&A válasz.
+    .filter(e => !!e.response.answer || !!e.response.clarifyQuestion)
     .slice(-MAX_CONVERSATION_TURNS)
     .map(e => ({
       question: e.query.query,
-      answerSummary: e.response.answer!,
+      answerSummary: e.response.answer ?? e.response.clarifyQuestion!,
       referencedIds: e.response.answerSources ?? [],
     }));
 }
@@ -157,6 +160,23 @@ export class SearchFacade {
 
   clearHistory(): void {
     this.history.set([]);
+  }
+
+  /**
+   * A felhasználó egy clarify-gombot választott (07-llm-melyebb-integracio B3). A választott
+   * opció `ref` szövege megy a következő kör `query`-jébe; a `conversation` (buildConversation
+   * a `history()`-ból, ami már tartalmazza ezt a clarify-bejegyzést) adja a kontextust, hogy a
+   * planner a TELJES tool-hívást újra összeállíthassa, ne csak a tisztázott mezőt.
+   */
+  async chooseClarifyOption(entry: SearchEntry, option: ClarifyOption): Promise<void> {
+    this.history.update(h => h.map(e => (e === entry ? { ...e, clarifyAnswered: true } : e)));
+
+    await this.ask({
+      query: option.ref,
+      mode: entry.query.mode,
+      page: entry.query.page ?? 1,
+      pageSize: entry.query.pageSize ?? 20,
+    });
   }
 
   /** api-design.md §16.3.1 — a javaslat végrehajtása jóváhagyás után. */

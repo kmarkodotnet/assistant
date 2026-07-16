@@ -144,11 +144,16 @@ export class ChatAnswerMessageComponent {
 
   visibleHits = computed(() => this.response().hits.slice(0, 10));
 
-  // Ha Command módban csak a toolCallProposal érkezett (answer=null, hits=[]),
-  // ne jelenjen meg üres buborék — a proposal-kártya külön, alatta jelenik meg. Streameléskor a
-  // buborék a válasz-szöveg megérkezése előtt is megjelenik (streaming() önmagában elég).
+  // Ha Command módban csak a toolCallProposal vagy egy clarifyQuestion érkezett (answer=null,
+  // hits=[]), ne jelenjen meg üres/"Nem találtam eredményt" buborék — a proposal- ill.
+  // clarify-kártya külön, alatta jeleníti meg az üzenetet (07-llm-melyebb-integracio B3).
+  // Streameléskor a buborék a válasz-szöveg megérkezése előtt is megjelenik (streaming() önmagában elég).
   hasContent = computed(
-    () => this.streaming() || !!this.response().answer || this.visibleHits().length > 0 || !this.response().toolCallProposal,
+    () =>
+      this.streaming() ||
+      !!this.response().answer ||
+      this.visibleHits().length > 0 ||
+      (!this.response().toolCallProposal && !this.response().clarifyQuestion),
   );
 
   extraCount = computed(() => {

@@ -6,6 +6,7 @@ using FamilyOs.Application.Ai.Tools;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Application.Common.Ai;
 using FamilyOs.Application.Common.Authorization;
+using FamilyOs.Application.Search.Dtos;
 using FamilyOs.Application.Tests.Common;
 using FamilyOs.Domain.Enums;
 using MediatR;
@@ -161,5 +162,81 @@ public sealed class ToolCallPlannerTests
         result.Proposal.Should().NotBeNull();
         result.Proposal!.ToolName.Should().Be("create_reminder");
         result.Proposal.Parameters.Should().Contain(d => d.Label == "Emlékeztető");
+    }
+
+    // 07-llm-melyebb-integracio B3 — clarify (max 1 round, no token/confirm-gate involvement)
+
+    [Fact]
+    public async Task PlanAsync_AmbiguousResolution_FirstRound_ReturnsClarifyNotResolveFailed()
+    {
+        var provider = new SequencedAiProvider("""
+            {"action":"tool_call","tool":"create_reminder","arguments":{"anchorRef":"Kata"},"userConfirmationText":"x"}
+            """);
+        var clarifyOptions = new[] { new ToolClarifyOption("a", "Kis Kata"), new ToolClarifyOption("b", "Nagy Kata") };
+        var tool = FakeTool(ToolResolution.Clarify("Több családtag is illeszkedik erre: \"Kata\". Melyikre gondol?", clarifyOptions));
+        var planner = BuildPlanner(provider, tool, out _);
+
+        var result = await planner.PlanAsync("emlékeztess Katára", Ctx, default);
+
+        result.Outcome.Should().Be(ToolPlanOutcome.Clarify);
+        result.Proposal.Should().BeNull();
+        result.Message.Should().Contain("Több családtag");
+        result.ClarifyOptions.Should().NotBeNull();
+        result.ClarifyOptions!.Select(o => (o.Label, o.Ref)).Should().BeEquivalentTo(
+            [("a", "Kis Kata"), ("b", "Nagy Kata")]);
+    }
+
+    [Fact]
+    public async Task PlanAsync_AmbiguousResolution_SecondRoundWithConversation_FallsBackToResolveFailed()
+    {
+        // Max 1 clarify-kör kérdésenként (B3): if the tool is STILL ambiguous once a
+        // conversation (i.e. a prior clarify answer) is already present, don't ask again —
+        // fall back to the plain ResolveFailed message.
+        var provider = new SequencedAiProvider("""
+            {"action":"tool_call","tool":"create_reminder","arguments":{"anchorRef":"Kata"},"userConfirmationText":"x"}
+            """);
+        var clarifyOptions = new[] { new ToolClarifyOption("a", "Kis Kata"), new ToolClarifyOption("b", "Nagy Kata") };
+        var tool = FakeTool(ToolResolution.Clarify("Több családtag is illeszkedik erre: \"Kata\". Melyikre gondol?", clarifyOptions));
+        var planner = BuildPlanner(provider, tool, out _);
+        var conversation = new[] { new ConversationTurn("emlékeztess Katára", "Több családtag is illeszkedik: Kis Kata vagy Nagy Kata?", []) };
+
+        var result = await planner.PlanAsync("Kis Kata", Ctx, default, conversation);
+
+        result.Outcome.Should().Be(ToolPlanOutcome.ResolveFailed);
+        result.ClarifyOptions.Should().BeNull();
+        result.Message.Should().Contain("Több családtag");
+    }
+
+    [Fact]
+    public async Task PlanAsync_WithConversation_StitchesPriorTurnIntoPrompt()
+    {
+        var capturingProvider = new CapturingAiProvider("""
+            {"action":"tool_call","tool":"create_reminder","arguments":{"anchorRef":"Kis Kata"},"userConfirmationText":"x"}
+            """);
+        var resolution = new ToolResolution(
+            true, JsonDocument.Parse("""{"anchorRef":"Kis Kata"}""").RootElement, "s", [], [], null);
+        var tool = FakeTool(resolution);
+        var planner = BuildPlanner(capturingProvider, tool, out _);
+        var conversation = new[] { new ConversationTurn("emlékeztess Katára", "Több családtag is illeszkedik: Kis Kata vagy Nagy Kata?", []) };
+
+        var result = await planner.PlanAsync("Kis Kata", Ctx, default, conversation);
+
+        result.Outcome.Should().Be(ToolPlanOutcome.Ready);
+        capturingProvider.LastUserPrompt.Should().Contain("emlékeztess Katára");
+        capturingProvider.LastUserPrompt.Should().Contain("Kis Kata vagy Nagy Kata");
+        capturingProvider.LastUserPrompt.Should().Contain("Kis Kata");
+    }
+
+    private sealed class CapturingAiProvider(string response) : IAiProvider
+    {
+        public string? LastUserPrompt { get; private set; }
+        public string ProviderName => "capturing-test-stub";
+        public AiCapabilities Capabilities => AiCapabilities.JsonMode;
+
+        public Task<AiCompletion> CompleteAsync(AiPrompt prompt, CancellationToken ct = default)
+        {
+            LastUserPrompt = prompt.UserPrompt;
+            return Task.FromResult(new AiCompletion(response, 10, 10, "capturing-test-stub"));
+        }
     }
 }
