@@ -265,6 +265,73 @@ public sealed class OllamaHttpClient
         return new OllamaChatWithToolsResult(result.Message?.Content, toolCalls);
     }
 
+    /// <summary>
+    /// Vision-model text extraction (07-llm-melyebb-integracio C4) — a single non-streamed
+    /// request with an inline base64 image, Ollama's native multimodal wire format (the
+    /// "images" field on a message). Deliberately never sets format:json (unlike PostChatAsync):
+    /// the vision model should return free-text extracted content, not a structured object.
+    /// </summary>
+    public async Task<(string Content, int InputTokens, int OutputTokens)> PostChatWithImageAsync(
+        string model,
+        string prompt,
+        byte[] imageBytes,
+        OllamaInferenceOptions inferenceOpts,
+        CancellationToken ct = default)
+    {
+        var request = new OllamaChatRequest
+        {
+            Model = model,
+            Messages =
+            [
+                new OllamaMessage { Role = "user", Content = prompt, Images = [Convert.ToBase64String(imageBytes)] },
+            ],
+            Stream = false,
+            Format = null,
+            KeepAlive = inferenceOpts.KeepAlive,
+            Options = new OllamaRequestOptions
+            {
+                NumCtx = inferenceOpts.NumCtx,
+                Temperature = inferenceOpts.Temperature,
+                Seed = inferenceOpts.Seed,
+            },
+        };
+
+        var timeoutSeconds = inferenceOpts.TimeoutSeconds ?? _options.TimeoutSeconds;
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        HttpResponseMessage response;
+        try
+        {
+            using var lease = await _gate.AcquireAsync(ct);
+            response = await _http.PostAsJsonAsync("/api/chat", request, JsonOptions, linkedCts.Token);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiProviderUnavailableException($"Ollama vision chat request failed: {ex.Message}", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new AiProviderUnavailableException("Ollama vision chat request timed out.", ex);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+            throw new AiProviderUnavailableException(
+                $"Ollama returned HTTP {(int)response.StatusCode}: {body}");
+        }
+
+        var result = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(JsonOptions, ct)
+            ?? throw new AiProviderUnavailableException("Ollama returned an empty response.");
+
+        return (
+            Content: result.Message?.Content ?? string.Empty,
+            InputTokens: result.PromptEvalCount,
+            OutputTokens: result.EvalCount
+        );
+    }
+
     private static OllamaMessage ToWireMessage(OllamaChatMessage m) => new()
     {
         Role = m.Role,
@@ -323,6 +390,12 @@ public sealed class OllamaHttpClient
 
         [JsonPropertyName("tool_calls")]
         public List<OllamaToolCallWire>? ToolCalls { get; set; }
+
+        /// <summary>Base64-encoded image bytes, no data-URI prefix (07-llm-melyebb-integracio
+        /// C4) — Ollama's native multimodal wire format. Null on every non-vision call, so
+        /// JsonIgnoreCondition.WhenWritingNull (see JsonOptions) omits the field entirely.</summary>
+        [JsonPropertyName("images")]
+        public List<string>? Images { get; set; }
     }
 
     private sealed class OllamaChatResponse

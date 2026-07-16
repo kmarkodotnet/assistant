@@ -398,4 +398,47 @@ public sealed class OllamaHttpClientTests
         result.ToolCalls[0].ToolName.Should().Be("search_documents");
         result.ToolCalls[0].Arguments.GetProperty("query").GetString().Should().Be("biztosítás");
     }
+
+    // 07-llm-melyebb-integracio C4 — vision-model text extraction (PostChatWithImageAsync)
+
+    [Fact]
+    public async Task PostChatWithImageAsync_EncodesImageBytesAsBase64UnderImagesArray()
+    {
+        var (client, handler) = CreateClient();
+        var imageBytes = new byte[] { 1, 2, 3, 4, 5 };
+
+        await client.PostChatWithImageAsync("qwen3-vl:30b", "olvasd ki a szöveget", imageBytes, new OllamaInferenceOptions());
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        var messages = doc.RootElement.GetProperty("messages");
+        messages.GetArrayLength().Should().Be(1);
+        var images = messages[0].GetProperty("images");
+        images.GetArrayLength().Should().Be(1);
+        images[0].GetString().Should().Be(Convert.ToBase64String(imageBytes));
+    }
+
+    [Fact]
+    public async Task PostChatWithImageAsync_NeverSetsFormatJson()
+    {
+        // Vision extraction wants free text, never a structured object — unlike PostChatAsync
+        // with JsonMode:true, format:json must never appear here regardless of inferenceOpts.
+        var (client, handler) = CreateClient();
+
+        await client.PostChatWithImageAsync(
+            "qwen3-vl:30b", "prompt", [1, 2, 3], new OllamaInferenceOptions { JsonMode = true });
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.TryGetProperty("format", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PostChatWithImageAsync_ReturnsMessageContentFromResponse()
+    {
+        var (client, _) = CreateClient(); // CapturingHttpMessageHandler returns content = "{\"summary\": \"test\"}"
+
+        var (content, _, _) = await client.PostChatWithImageAsync(
+            "qwen3-vl:30b", "prompt", [1, 2, 3], new OllamaInferenceOptions());
+
+        content.Should().Be("{\"summary\": \"test\"}");
+    }
 }

@@ -26,6 +26,7 @@ public static class AiServiceRegistration
         services.Configure<GmailOptions>(configuration.GetSection(GmailOptions.Section));
         services.Configure<AiSearchOptions>(configuration.GetSection(AiSearchOptions.Section));
         services.Configure<AiQaOptions>(configuration.GetSection(AiQaOptions.Section));
+        services.Configure<VisionOptions>(configuration.GetSection(VisionOptions.Section));
 
         // Shared concurrency gate (F7) — caps concurrent Ollama requests from this process across
         // both chat/completion (OllamaHttpClient) and embeddings (OllamaEmbedder).
@@ -55,6 +56,7 @@ public static class AiServiceRegistration
         // Document text extractors
         services.AddScoped<PdfTextLayerExtractor>();
         services.AddScoped<TesseractOcrExtractor>();
+        services.AddScoped<IVisionTextExtractor, OllamaVisionExtractor>();
         services.AddScoped<IDocumentTextExtractor, CompositeDocumentTextExtractor>();
 
         // AI content analysis services (scoped)

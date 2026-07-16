@@ -47,11 +47,15 @@ public sealed class TesseractOcrExtractor : IDocumentTextExtractor
             var text = page.GetText()?.Trim() ?? string.Empty;
             var confidence = (decimal)page.GetMeanConfidence();
 
-            return Task.FromResult(new ExtractionResult(text, "TesseractOcr", null));
+            // Confidence is 0-1 (Tesseract's own scale) — consumed by the C4 vision-fallback
+            // gate (CompositeDocumentTextExtractor), previously computed here and discarded.
+            return Task.FromResult(new ExtractionResult(text, "TesseractOcr", null, confidence));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // If Tesseract fails (e.g. tessdata missing in test env), return empty
+            // If Tesseract fails (e.g. tessdata missing in test env), return empty with no
+            // confidence score at all — the C4 vision-fallback gate treats a null Confidence
+            // the same as a low one (nothing usable to compare against).
             return Task.FromResult(new ExtractionResult(string.Empty, "TesseractOcr", null));
         }
     }

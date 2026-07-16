@@ -53,6 +53,11 @@ services:
       Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"
       Ai__Ollama__SupportedLanguages: "hu"
+      # Vision-fallback fotózott dokumentumokhoz (07-llm-melyebb-integracio C4, ADR-0019) — a
+      # Tesseract OCR-t KIEGÉSZÍTI, nem helyettesíti; csak alacsony OCR-konfidenciánál hívódik.
+      # Kikapcsolható gyenge gépen: AI_VISION_ENABLED=false (a docker-compose.rpi.yml már ezt teszi).
+      Ai__Vision__Enabled: ${AI_VISION_ENABLED:-true}
+      Ai__Vision__Model: ${AI_VISION_MODEL:-qwen3-vl:30b}
       Storage__BasePath: /data/documents
     volumes:
       - documents:/data/documents
@@ -84,6 +89,8 @@ services:
       Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"
       Ai__Ollama__SupportedLanguages: "hu"
+      Ai__Vision__Enabled: ${AI_VISION_ENABLED:-true}
+      Ai__Vision__Model: ${AI_VISION_MODEL:-qwen3-vl:30b}
       Storage__BasePath: /data/documents
     volumes:
       - documents:/data/documents

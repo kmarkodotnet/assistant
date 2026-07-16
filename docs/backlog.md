@@ -1769,39 +1769,72 @@ appsettings.json`), `Ai:Insights:LookbackDays` (default 7).
 **Docs:** `api-design.md` §14.4 (`"WeeklyInsight"` feed-bejegyzés-típus és
 az `actionUrl` deep-link konvenció).
 
-## 07-llm-melyebb-integracio — C4: Vision-bemenet (fotózott dokumentum) — DRAFT, emberi jóváhagyásra vár
+## 07-llm-melyebb-integracio — C4: Vision-bemenet (fotózott dokumentum)
 
-**Státusz: NEM implementálva.** A kártya saját explicit "⛔ EMBERI KAPU"
-előírását követve (a vision-modell kiválasztása RAM-igény miatt emberi
-döntés) a felhasználó kifejezetten KUTATÁS+JAVASLATOT kért, modell-
-letöltés/eval-futtatás NÉLKÜL — a tényleges implementáció a
-modellválasztás jóváhagyására vár.
+**Megvalósítva.** A kártya saját "⛔ EMBERI KAPU" előírását követve a
+vision-modell kiválasztása emberi döntésre várt (lásd
+`docs/decisions/ADR-0019-vision-modell-valasztas-c4.md`) — a felhasználó
+végül **`qwen3-vl:30b`-t** választotta, ami MÁR HELYBEN volt (`ollama
+list` mutatta, 19 GB, 2 hónapja lehúzva), miután rámutatott, hogy sem a
+`qwen3-coder:30b`, sem a `gpt-oss:20b` nem vision-képes, és nem akart
+egy 3., feleslegesen új modellt csak erre a célra. Az eredeti kutatás-
+alapú javaslat (`qwen2.5vl:7b`) emiatt NEM lett bevezetve — az ADR
+rögzíti a döntés útját.
 
-**Elkészült:** `docs/decisions/ADR-0019-vision-modell-valasztas-c4.md`
-— Ollama-könyvtár kutatás alapján (nem élő mérés) összeveti a
-`moondream`/`llava`/`qwen2.5vl` (3b/7b/32b) családot lemez-/RAM-igény
-és dokumentum-OCR-benchmark szempontjából, és **`qwen2.5vl:7b`-t
-javasolja elsődlegesen** (6 GB lemez, ~8 GB RAM, ebben a
-súlyosztályban a legjobb mért OCR-teljesítmény strukturált
-dokumentumokon), `qwen2.5vl:3b`-t konzervatívabb alternatívaként.
-Draft `docker-compose.strong-pc.yml` részlet az ADR-ben, **NEM
-alkalmazva**.
+**Előfeltétel-javítás:** `IDocumentTextExtractor.ExtractionResult`
+kiegészült egy `decimal? Confidence` mezővel (trailing optional param,
+minden meglévő 3-paraméteres hívás változatlan); a
+`TesseractOcrExtractor` korábban a `page.GetMeanConfidence()`-et
+kiszámolta, de holt kódként eldobta — most ténylegesen átadja.
 
-**Konkrét, a modellválasztástól FÜGGETLEN előfeltétel-hiány, amit a
-kutatás közben találtam:** a kártya "olvasd el először... az
-OCR-konfidencia elérhetősége a Tesseract-ágból" pontja hallgatólagosan
-feltételezi, hogy ez a jel ma elérhető — **valójában nem az.**
-`IDocumentTextExtractor.ExtractionResult` mai alakja `(Text,
-ExtractionMethod, Language)`, NINCS Confidence mezője; a
-`TesseractOcrExtractor.ExtractAsync` KISZÁMÍTJA a konfidenciát
-(`page.GetMeanConfidence()`), de ez a lokális változó utána sehol nem
-kerül felhasználásra — holt kód. A C4 "alacsony OCR-konfidenciánál
-aktiválódik" kapuja emiatt ma megvalósíthatatlan e nélkül a (kis,
-alacsony kockázatú) előkészítő javítás nélkül. **Szándékosan NEM
-javítottam ezen az ágon** — a felhasználó kutatás+javaslatot kért,
-kódmódosítás nélkül; ez a C4 tényleges indításának első lépése lesz.
+**`IVisionTextExtractor`/`OllamaVisionExtractor`** (Ollama natív
+multimodal wire-formátum, `images` mező base64-kódolt képpel egy user
+message-en, SOHA nem `format:json`) + **`OllamaHttpClient.
+PostChatWithImageAsync`** (ugyanaz a konkurrencia-gate/timeout minta,
+mint a többi `PostChat*Async`). A **`CompositeDocumentTextExtractor`**
+`image/*` ága (a "fotózott dokumentum" pontos olvasata — a szkennelt-
+PDF-fallback ág szándékosan KIMARADT a hatóköréből) most: OCR fut
+elsőként; ha `Ai:Vision:Enabled` és az OCR-konfidencia (null is
+számít alacsonynak) a küszöb (default 0.6) ALATT van, a vision-ágat is
+megpróbálja, és csak akkor részesíti előnyben, ha az ténylegesen nem
+üres — a vision bármilyen hibája csendben visszaesik az OCR-eredményre.
 
-**Következő lépés:** a felhasználó modellválasztása után (1) az
-`ExtractionResult` Confidence-mezőjének bekötése, (2) a választott
-modell lehúzása, (3) élő eval `eval/scanned/`-en (OCR vs. vision vs.
-hibrid), (4) a compose-draft alkalmazása.
+**Élő teszt, valós modell, valós Ollama (NEM csak wire-format unit
+teszt):** mindkét `eval/scanned/` mintán lefuttattam a `qwen3-vl:30b`-t
+közvetlenül az Ollama API-n át, ÉS párhuzamosan a valós Tesseract
+CLI-t ugyanazokon a mintákon valódi OCR-baseline-ért. **Őszinte
+eredmény:** a két meglévő minta viszonylag TISZTA szkennelés (nem
+valódi elmosódott telefonfotó) — a Tesseract és a vision nagyjából
+egyenrangú volt (fejenként egy mintán "nyert", 1-3 apró hiba
+mindkét oldalon). Ez a kártya saját céljához (romlott minőségű fotó)
+nem egy meglepő eredmény: a konfidencia-kapu pont azért van, hogy
+tiszta szkenneknél a vision egyáltalán ne hívódjon meg — termelésben
+csak akkor lép be, amikor a Tesseract már láthatóan küszködik, amit ez
+a 2 tiszta minta nem reprezentál. **Follow-up javaslat (nem blokkoló):**
+egy genuinely degradált (elmosódott/ferde/kézírásos) minta felvétele
+az eval-készletbe egy valódi "vision jobb, mint OCR" méréshez.
+Sebesség: 1. hívás (modell VRAM-betöltés) ~107s, 2. hívás (`keep_alive`
+már bent tartotta) ~7s — konzisztens az F7 saját cold-latency mérésével.
+
+**Config:** `Ai:Vision:Enabled` (default **false**), `Ai:Vision:Model`
+(default `qwen3-vl:30b`), `Ai:Vision:ConfidenceThreshold` (default 0.6)
+— mindkét `appsettings.json`-ban. `docker-compose.yml` (a fő, egy-gépes
+profil) most `Ai__Vision__Enabled: ${AI_VISION_ENABLED:-true}`-t állít
+be mindkét service-nél; `docker-compose.rpi.yml` explicit `"false"`-ra
+írja felül (defense in depth a "csak erős-gép profilon" szabályhoz).
+**`docker-compose.strong-pc.yml`-t VÉGÜL NEM módosítottam** — kiderült
+menet közben, hogy ez a fájl valójában a postgres+ollama-Pi-mellett-
+külön-gépen topológiához való (LAN port-nyitás), NEM egy "erős gép"
+kapcsoló a fő api/workers service-eknek; az eredeti ADR-tervezetem
+rossz fájlt célzott, ezt korrigáltam.
+
+**Tesztek:** BE unit — `OllamaHttpClientTests` (3 új:
+`PostChatWithImageAsync` base64-kódolás, soha nincs `format:json`,
+`message.content` visszaadása); `OllamaVisionExtractorTests` (3: trim,
+konfigurált modell, base64-kódolás); `CompositeDocumentTextExtractorTests`
+(4 új: vision kikapcsolva → sosem hívja; bekapcsolva + alacsony
+OCR-konfidencia → vision eredménye nyer; vision is üres → OCR marad;
+vision kivételt dob → csendben visszaesik OCR-re).
+
+**Docs:** `docs/decisions/ADR-0019-vision-modell-valasztas-c4.md`
+(a döntés teljes útja + élő teszteredmények).

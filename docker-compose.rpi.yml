@@ -43,6 +43,10 @@ services:
       Ai__Ollama__Defaults__NumCtx: "4096"
       # Pi-n (gyenge CPU/GPU, egy Ollama-példány) 1 egyidejű kérés a biztonságos (F7).
       Ai__Ollama__MaxConcurrentRequests: "1"
+      # Vision-fallback (07-llm-melyebb-integracio C4) KIFEJEZETTEN tiltva Pi-n — a kártya saját
+      # előírása szerint csak erős-gép profilon engedélyezhető. Explicit felülírás, NEM csak a
+      # base docker-compose.yml AI_VISION_ENABLED env-jére hagyatkozva.
+      Ai__Vision__Enabled: "false"
 
   workers:
     image: ${RPI_IMAGE_PREFIX:-}family-os-workers:${RPI_TAG:-arm64-latest}
@@ -52,6 +56,7 @@ services:
       Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
       Ai__Ollama__Defaults__NumCtx: "4096"
       Ai__Ollama__MaxConcurrentRequests: "1"
+      Ai__Vision__Enabled: "false"
       Hangfire__AiQueueWorkerCount: "1"
 
   web:

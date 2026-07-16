@@ -2,6 +2,8 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Infrastructure.Ai.Options;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Infrastructure.Ai.Extraction;
 
@@ -9,13 +11,19 @@ public sealed class CompositeDocumentTextExtractor : IDocumentTextExtractor
 {
     private readonly PdfTextLayerExtractor _pdfExtractor;
     private readonly TesseractOcrExtractor _ocrExtractor;
+    private readonly IVisionTextExtractor _visionExtractor;
+    private readonly VisionOptions _visionOptions;
 
     public CompositeDocumentTextExtractor(
         PdfTextLayerExtractor pdfExtractor,
-        TesseractOcrExtractor ocrExtractor)
+        TesseractOcrExtractor ocrExtractor,
+        IVisionTextExtractor visionExtractor,
+        IOptions<VisionOptions> visionOptions)
     {
         _pdfExtractor = pdfExtractor;
         _ocrExtractor = ocrExtractor;
+        _visionExtractor = visionExtractor;
+        _visionOptions = visionOptions.Value;
     }
 
     public bool CanHandle(string mimeType) =>
@@ -46,10 +54,44 @@ public sealed class CompositeDocumentTextExtractor : IDocumentTextExtractor
 
         if (mimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
-            return await _ocrExtractor.ExtractAsync(fileStream, mimeType, ct);
+            return await ExtractImageAsync(fileStream, mimeType, ct);
         }
 
         return new ExtractionResult(string.Empty, "Unsupported", null);
+    }
+
+    /// <summary>
+    /// 07-llm-melyebb-integracio C4 — the Tesseract OCR result stands UNLESS the vision fallback
+    /// is enabled AND the OCR confidence is low (or missing entirely, e.g. Tesseract itself
+    /// failed) AND the vision model actually produces something. Scoped to the image/* branch
+    /// only — "fotózott dokumentum" (a phone photo), not the PDF-scan-fallback branch above,
+    /// which is a deliberately narrower reading of the card than rasterizing every OCR'd PDF
+    /// page too.
+    /// </summary>
+    private async Task<ExtractionResult> ExtractImageAsync(Stream fileStream, string mimeType, CancellationToken ct)
+    {
+        var bytes = await ReadAllBytesAsync(fileStream, ct);
+
+        using var ocrStream = new MemoryStream(bytes);
+        var ocrResult = await _ocrExtractor.ExtractAsync(ocrStream, mimeType, ct);
+
+        if (!_visionOptions.Enabled || ocrResult.Confidence >= _visionOptions.ConfidenceThreshold)
+            return ocrResult;
+
+        ExtractionResult visionResult;
+        try
+        {
+            visionResult = await _visionExtractor.ExtractAsync(bytes, mimeType, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Vision unavailable/failed (model not pulled, Ollama down, timeout) — the OCR
+            // result (however weak) is still strictly better than throwing and losing the
+            // whole upload.
+            return ocrResult;
+        }
+
+        return string.IsNullOrWhiteSpace(visionResult.Text) ? ocrResult : visionResult;
     }
 
     private async Task<ExtractionResult> ExtractPdfAsync(
