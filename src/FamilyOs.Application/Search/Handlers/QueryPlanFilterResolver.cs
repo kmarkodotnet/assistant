@@ -29,6 +29,8 @@ public sealed class QueryPlanFilterResolver(IFamilyOsDbContext db)
                 .Where(r => r.Outcome == RefMatchOutcome.Found)
                 .Select(r => r.Match!.Slug)
                 .ToArray();
+            // Ambiguous topic names are dropped silently (Candidates unused) — B1 filters are
+            // best-effort only and never clarify (see class doc).
 
             if (matchedSlugs.Length > 0)
                 topicSlugs = matchedSlugs;
@@ -38,10 +40,10 @@ public sealed class QueryPlanFilterResolver(IFamilyOsDbContext db)
         if (!string.IsNullOrWhiteSpace(filters.FamilyMember))
         {
             var members = await db.FamilyMembers.AsNoTracking().ToListAsync(ct);
-            var (outcome, member) = RefMatcher.Match(
+            var (outcome, member, _) = RefMatcher.Match(
                 members, filters.FamilyMember, m => m.FullName is { Length: > 0 } fn ? fn : m.DisplayName);
             if (outcome != RefMatchOutcome.Found)
-                (outcome, member) = RefMatcher.Match(members, filters.FamilyMember, m => m.DisplayName);
+                (outcome, member, _) = RefMatcher.Match(members, filters.FamilyMember, m => m.DisplayName);
 
             if (outcome == RefMatchOutcome.Found && member is not null)
                 relatedFamilyMemberId = member.Id;

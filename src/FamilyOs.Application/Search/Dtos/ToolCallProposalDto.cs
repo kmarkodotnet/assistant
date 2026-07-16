@@ -10,3 +10,8 @@ public sealed record ToolCallProposalDto(
     DateTime ExpiresUtc);
 
 public sealed record ToolCallParameterDto(string Label, string Value);
+
+/// <summary>One clarify button (07-llm-melyebb-integracio B3). <see cref="Ref"/> is the exact
+/// disambiguating text the client resends as the next `query`, alongside the `conversation`
+/// turn describing this clarify round — it is plain text, never an executable reference.</summary>
+public sealed record ClarifyOptionDto(string Label, string Ref);

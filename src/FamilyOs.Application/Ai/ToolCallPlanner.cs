@@ -8,13 +8,17 @@ using FamilyOs.Domain.Enums;
 
 namespace FamilyOs.Application.Ai;
 
-public enum ToolPlanOutcome { FallbackToQa, ParseFailed, ResolveFailed, Ready }
+public enum ToolPlanOutcome { FallbackToQa, ParseFailed, ResolveFailed, Ready, Clarify }
 
 /// <summary>
 /// Ready/ResolveFailed/ParseFailed carry a message (Hungarian) for the caller to surface as
 /// SearchResponse.Answer; FallbackToQa means the caller should run the normal Q&amp;A/search flow.
+/// Clarify (07-llm-melyebb-integracio B3) carries a question + button options instead — NOT a
+/// failure the user must rephrase, and no proposal token/confirm-gate is involved.
 /// </summary>
-public sealed record ToolPlanResult(ToolPlanOutcome Outcome, ToolCallProposalDto? Proposal, string? Message);
+public sealed record ToolPlanResult(
+    ToolPlanOutcome Outcome, ToolCallProposalDto? Proposal, string? Message,
+    IReadOnlyList<ClarifyOptionDto>? ClarifyOptions = null);
 
 /// <summary>
 /// Builds the tool-catalog system prompt, calls IAiProvider.CompleteAsync, and runs the
@@ -31,16 +35,18 @@ public sealed class ToolCallPlanner(
 
     private static readonly JsonSerializerOptions AuditJsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public async Task<ToolPlanResult> PlanAsync(string query, ToolExecutionContext ctx, CancellationToken ct)
+    public async Task<ToolPlanResult> PlanAsync(
+        string query, ToolExecutionContext ctx, CancellationToken ct, ConversationTurn[]? conversation = null)
     {
         var systemPrompt = BuildSystemPrompt(ctx);
+        var userPrompt = BuildUserPrompt(query, conversation);
 
-        var (parsed, error) = await TryCompleteAndParseAsync(systemPrompt, query, ct);
+        var (parsed, error) = await TryCompleteAndParseAsync(systemPrompt, userPrompt, ct);
 
         if (parsed is null)
         {
             var correctiveUserPrompt =
-                query + "\n\n[Az előző válaszod nem volt érvényes. Válaszolj KIZÁRÓLAG a fenti sémának " +
+                userPrompt + "\n\n[Az előző válaszod nem volt érvényes. Válaszolj KIZÁRÓLAG a fenti sémának " +
                 "megfelelő érvényes JSON-nal, magyarázat nélkül.]";
             (parsed, error) = await TryCompleteAndParseAsync(systemPrompt, correctiveUserPrompt, ct);
         }
@@ -71,6 +77,16 @@ public sealed class ToolCallPlanner(
 
         if (!resolution.Ok)
         {
+            // Max 1 clarify-kör kérdésenként (B3): only offer the clarify buttons on the FIRST
+            // round (no conversation yet). If the SECOND round (conversation present, i.e. the
+            // user already answered a clarify question) is still ambiguous, fall through to the
+            // plain ResolveFailed message instead of asking again.
+            if (resolution.ClarifyOptions is { Count: > 0 } clarifyOptions && conversation is not { Length: > 0 })
+            {
+                var options = clarifyOptions.Select(o => new ClarifyOptionDto(o.Label, o.Ref)).ToList();
+                return new ToolPlanResult(ToolPlanOutcome.Clarify, null, resolution.Error, options);
+            }
+
             var message = resolution.Error ?? string.Join(" ", resolution.Warnings);
             return new ToolPlanResult(ToolPlanOutcome.ResolveFailed, null, message);
         }
@@ -137,6 +153,30 @@ public sealed class ToolCallPlanner(
             // Clone: argsEl is backed by `doc`, which is disposed at the end of this block.
             return (new ParsedToolCall("tool_call", toolName, argsEl.Clone()), null);
         }
+    }
+
+    /// <summary>
+    /// 07-llm-melyebb-integracio B3, round 2: when the client resends a clarify answer, it
+    /// arrives as A1's <c>conversation</c> array (one turn: the ORIGINAL command as `Question`,
+    /// the clarify question we asked as `AnswerSummary`) plus a new `query` that is just the
+    /// chosen option's plain disambiguating text (e.g. "Kis Kata"). Stitch these into one prompt
+    /// so the model can reconstruct the FULL tool call, not just the disambiguated field.
+    /// </summary>
+    private static string BuildUserPrompt(string query, ConversationTurn[]? conversation)
+    {
+        if (conversation is not { Length: > 0 })
+            return query;
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Egy tisztázó visszakérdezés után vagyunk. A válasz alapján állítsd össze a");
+        sb.AppendLine("TELJES, végrehajtható tool-hívást (ne csak a hiányzó/tisztázott részt).");
+        foreach (var turn in conversation)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- Korábbi üzenet: \"{turn.Question}\"");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  Korábbi rendszerkérdés: \"{turn.AnswerSummary}\"");
+        }
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Új felhasználói válasz: \"{query}\"");
+        return sb.ToString();
     }
 
     private string BuildSystemPrompt(ToolExecutionContext ctx)

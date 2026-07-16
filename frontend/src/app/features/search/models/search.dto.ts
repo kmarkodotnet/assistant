@@ -47,6 +47,17 @@ export interface SearchResponse {
   answerSources?: string[];
   confidence?: number;
   toolCallProposal?: ToolCallProposal | null;
+  /** Command-módú tisztázó visszakérdezés (07-llm-melyebb-integracio B3) — akkor jelenik meg,
+   * ha egy RefMatcher-feloldás több találatot adott. Nincs proposalToken/confirm-kapu ehhez. */
+  clarifyQuestion?: string | null;
+  clarifyOptions?: ClarifyOption[] | null;
+}
+
+/** Egy tisztázó visszakérdezés gombja (07-llm-melyebb-integracio B3). `ref` a második kör
+ * bemenete lesz — sima szöveg, nem végrehajtható hivatkozás. */
+export interface ClarifyOption {
+  label: string;
+  ref: string;
 }
 
 /** Egy whitelistelt tool-hívási javaslat megjelenítéshez (api-design.md §16.1). */
@@ -95,6 +106,9 @@ export interface SearchEntry {
   /** A streameléshez használt korrelációs azonosító — csak akkor van, ha streaming valaha
    * igaz volt erre a bejegyzésre. */
   requestId?: string;
+  /** Igaz, amint a felhasználó választott egy clarify-opciót erre a bejegyzésre
+   * (07-llm-melyebb-integracio B3) — a gombok ezután elrejtve, kétszeri válasz ellen. */
+  clarifyAnswered?: boolean;
 }
 
 /** A qa-stream hub záró eseménye (`qaStreamDone`). */

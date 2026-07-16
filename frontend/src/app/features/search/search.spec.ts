@@ -558,6 +558,82 @@ describe('SearchFacade — conversation history a Q&A follow-up kérdésekhez', 
   });
 });
 
+// ─── SearchFacade — B3 tisztázó visszakérdezés (07-llm-melyebb-integracio B3) ─────
+
+describe('SearchFacade — clarify visszakérdezés', () => {
+  let facade: SearchFacade;
+  let apiMock: { search: ReturnType<typeof vi.fn> } & Record<string, ReturnType<typeof vi.fn>>;
+
+  function clarifyResponse(): SearchResponse {
+    return {
+      hits: [],
+      totalCount: 0,
+      modeUsed: 'Command',
+      clarifyQuestion: 'Több családtag is illeszkedik erre: "Kata". Melyikre gondol?',
+      clarifyOptions: [
+        { label: 'a', ref: 'Kis Kata' },
+        { label: 'b', ref: 'Nagy Kata' },
+      ],
+    };
+  }
+
+  beforeEach(() => {
+    apiMock = {
+      search: vi.fn(),
+      getSaved: vi.fn(),
+      saveSearch: vi.fn(),
+      deleteSaved: vi.fn(),
+      confirmToolCall: vi.fn(),
+      rejectToolCall: vi.fn(),
+    };
+    const injector = Injector.create({
+      providers: [
+        { provide: SearchApiService, useValue: apiMock },
+        { provide: QaStreamService, useValue: noSignalRQaStreamMock() },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    });
+    facade = runInInjectionContext(injector, () => new SearchFacade());
+  });
+
+  it('ask() stores the clarifyQuestion/clarifyOptions on the history entry', async () => {
+    apiMock.search.mockReturnValue(of(clarifyResponse()));
+
+    await facade.ask({ query: 'Rendeld a suli bizonyítványt Katához', mode: 'Command' });
+
+    const entry = facade.history()[0];
+    expect(entry.response.clarifyQuestion).toContain('Több családtag');
+    expect(entry.response.clarifyOptions).toHaveLength(2);
+    expect(entry.clarifyAnswered).toBeFalsy();
+  });
+
+  it('chooseClarifyOption() marks the entry answered and resends the chosen ref as the next query', async () => {
+    apiMock.search.mockReturnValueOnce(of(clarifyResponse()));
+    await facade.ask({ query: 'Rendeld a suli bizonyítványt Katához', mode: 'Command', page: 1, pageSize: 20 });
+    const entry = facade.history()[0];
+
+    apiMock.search.mockReturnValueOnce(
+      of({ hits: [], totalCount: 0, modeUsed: 'Command' } as SearchResponse),
+    );
+    await facade.chooseClarifyOption(entry, { label: 'a', ref: 'Kis Kata' });
+
+    expect(facade.history()[0].clarifyAnswered).toBe(true);
+    expect(apiMock.search).toHaveBeenLastCalledWith({
+      query: 'Kis Kata',
+      mode: 'Command',
+      page: 1,
+      pageSize: 20,
+      conversation: [
+        {
+          question: 'Rendeld a suli bizonyítványt Katához',
+          answerSummary: 'Több családtag is illeszkedik erre: "Kata". Melyikre gondol?',
+          referencedIds: [],
+        },
+      ],
+    });
+  });
+});
+
 // ─── SearchFacade error handling — 501 (feature not enabled) ──────────────────────
 
 describe('SearchFacade — HTTP 501 error handling', () => {

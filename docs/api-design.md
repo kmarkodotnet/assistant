@@ -676,6 +676,37 @@ egy opcionális `toolCallProposal` mezővel bővül:
 - A `proposalToken` állapotmentes, HMAC-aláírt, ~10 percig érvényes
   (ADR-0011 D1) — **nem** tartalmaz szerveroldali rekordot.
 
+**Tisztázó visszakérdezés (07-llm-melyebb-integracio B3):** ha a tool
+`ResolveAsync`-ja egy név-feloldásnál (`RefMatcher`) TÖBB találatot ad
+(pl. két azonos nevű családtag), a válasz — `toolCallProposal` helyett —
+egy harmadik alakot ölt:
+
+```json
+{
+  "mode": "command",
+  "answer": null,
+  "hits": [],
+  "clarifyQuestion": "Több családtag is illeszkedik erre: \"Kata\". Melyikre gondol?",
+  "clarifyOptions": [
+    { "label": "a", "ref": "Kis Kata" },
+    { "label": "b", "ref": "Nagy Kata" }
+  ]
+}
+```
+
+- **NEM műveletvégzés:** nincs `proposalToken`, a confirm-kapu (ADR-0011)
+  egyáltalán nem érintett ezen az ágon.
+- A kliens gombokat jelenít meg (`label`); a választott opció `ref`
+  szövege (sima szöveg, NEM végrehajtható hivatkozás) megy a KÖVETKEZŐ
+  kérés `query` mezőjébe, a `conversation` (07-llm-melyebb-integracio A1)
+  utolsó fordulataként az EREDETI utasítást (`question`) és ezt a
+  `clarifyQuestion`-t (`answerSummary`) tartalmazva — ez a kontextus teszi
+  lehetővé, hogy a második kör a TELJES tool-hívást újra összeállítsa, ne
+  csak a tisztázott mezőt.
+- **Max 1 tisztázó kör kérdésenként:** ha a második kör (tehát amikor a
+  kérésben már van `conversation`) is ambiguitásba fut, a válasz a
+  megszokott hiba-`answer`-re esik vissza (nincs második clarify).
+
 ### 16.2 `GET /api/v1/search/saved`, `POST`, `DELETE`
 - Mentett keresések kezelése a dashboard widgethez.
 

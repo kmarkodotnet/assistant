@@ -1141,3 +1141,69 @@ dátumtartomány-alkalmazás, egyéb mezők megőrzése).
 **Config:** `Ai:QueryPlanner:Enabled` (`appsettings.json`, default true)
 — hiba/timeout esetén némán visszaesik a heurisztika eredményére, a
 keresés SOSEM bukhat a tervező miatt.
+
+## 07-llm-melyebb-integracio — B3: Tisztázó visszakérdezés (clarify)
+
+**Megvalósítva:**
+- `RefMatcher.Match` bővítve: az Ambiguous ágon mostantól a teljes
+  jelölt-listát is visszaadja (nem csak az `Outcome`-ot), és egy közös
+  `RefMatcher.ToFailureOrClarify` segédfüggvény dönt: NotFound → a
+  megszokott hibaüzenet; Ambiguous → egy `ToolResolution.Clarify(...)`
+  (kérdés + egy gomb/jelölt, "a", "b", "c"…). Mind a 3 write-tool
+  (`AssignDocumentTool` — dokumentum ÉS családtag ág, `AddDocumentTagTool`,
+  `CreateReminderTool` — feladat/határidő/garancia horgony) ugyanezen az
+  úton megy, egységesen.
+- `ITool.cs`: új `ToolClarifyOption(Label, Ref)` + `ToolResolution.
+  ClarifyOptions` mező — Ok=false marad, de EZ NEM hiba: a hívó
+  megkülönbözteti a sima "pontosítsa a kérdést" választól.
+- `ToolCallPlanner`: harmadik kimenet, `ToolPlanOutcome.Clarify` — CSAK
+  az ELSŐ körben ajánlja fel (nincs `conversation` a kérésben); ha a
+  MÁSODIK kör (már van `conversation`, tehát egy korábbi clarify-válasz
+  után vagyunk) is ambiguitásba fut, a rendes `ResolveFailed` üzenetre
+  esik vissza — **max 1 tisztázó kör kérdésenként**, a kártya döntése
+  szerint. A `PlanAsync` új, opcionális `conversation` (A1) paramétert
+  kapott: ha jelen van, a kérdés+korábbi clarify-kérdés+új válasz egy
+  kombinált user-promptba fűződik ("Egy tisztázó visszakérdezés után
+  vagyunk... állítsd össze a TELJES tool-hívást"), így a modell a
+  MÁSODIK körben a teljes, végrehajtható hívást állítja elő, nem csak a
+  tisztázott mezőt.
+- `CommandHandler`/`SearchResponse`: új `ClarifyQuestion`/`ClarifyOptions`
+  mező, `ToolCallProposal` MELLETT, azzal sosem egyszerre — nincs
+  `proposalToken`, a confirm/token-flow (ADR-0011) EGYÁLTALÁN NEM
+  módosult, ahogy a kártya kéri.
+- FE: új `ClarifyCardComponent` (gomb/opciónként), `SearchFacade.
+  chooseClarifyOption(entry, option)` — a választott `ref` megy a
+  következő kör `query`-jébe, a `conversation` (amibe a clarify-forduló
+  is bekerül, a `clarifyQuestion` az `answerSummary`) automatikusan
+  követi a meglévő A1-es `buildConversation` logikát. A gombok a
+  válasz után elrejtve (`clarifyAnswered` flag), kétszeri válasz ellen.
+
+**Élő E2E-mérés (elfogadási kritérium — "két találatnál visszakérdez,
+választás után helyes proposal"), valós `qwen3-coder:30b` modellel, a
+teljes `ToolCallPlanner`-en át (nem mockolt LLM-hívás):**
+- 1. kör: „Rendeld hozzá a »Garancia dokumentum 2026« dokumentumot a
+  »Kata« nevű családtaghoz.” → két azonos-nevű családtag (Kis Kata,
+  Nagy Kata) → **Clarify**, 2 helyes gombbal.
+- 2. kör: a felhasználó „Kis Kata”-t választja, a conversation a fenti
+  eredeti üzenetet + a clarify-kérdést viszi → a modell a TELJES
+  tool-hívást helyesen állítja elő (`documentRef` és `familyMemberRef`
+  is helyesen kitöltve) → **Ready**, `"A(z) "Garancia dokumentum 2026"
+  dokumentumot Kis Kata nevéhez rendelem."` — PASS.
+- (Diagnosztikai mellékszál: az élő méréshez épített scratch-eszközben
+  egy első futás hamis negatívot adott — egy DbSet-mock hiba miatt,
+  ami a mock IAsyncEnumerable-jét egyetlen, egyszer-bejárható
+  enumerátorként adta vissza mindkét körnek; ez KIZÁRÓLAG a mérőeszköz
+  hibája volt, nem a termékkódé — javítva: minden kör friss mockot
+  kap, ahogy éles kérésenként is friss DbContext-scope jön létre.)
+
+**Tesztek:** BE unit — a 3 write-tool ambiguous-ága most `ClarifyOptions`-t
+is ellenőriz (nem csak a hibaüzenetet); `ToolCallPlannerTests` (első
+körben Clarify, NEM ResolveFailed; második körben — `conversation`
+jelenlétében — a max-1-kör szabály miatt ResolveFailedre esik vissza;
+a `conversation` ténylegesen belekerül a modellnek küldött promptba).
+FE vitest (`search.spec.ts`) — a clarify-válasz eltárolása a history-ban,
+`chooseClarifyOption` a választott `ref`-et küldi a következő `query`-ként,
+a `conversation` a clarify-fordulót tartalmazza.
+**Nem változott:** a confirm/token flow (ADR-0011) — a `Clarify` ág
+sosem generál proposalToken-t, a `ToolCallTokenService`/replay-guard
+kódja érintetlen.

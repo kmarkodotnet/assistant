@@ -38,15 +38,10 @@ public sealed class AddDocumentTagTool(
 
         var documentCandidates = await db.Documents.AsNoTracking().ToListAsync(ct);
         var visibleDocuments = documentCandidates.Where(authService.CanReadDocument).ToList();
-        var (docOutcome, document) = RefMatcher.Match(visibleDocuments, documentRef, d => d.Title);
+        var (docOutcome, document, docCandidates) = RefMatcher.Match(visibleDocuments, documentRef, d => d.Title);
 
         if (docOutcome != RefMatchOutcome.Found || document is null)
-        {
-            var error = docOutcome == RefMatchOutcome.Ambiguous
-                ? $"Több dokumentum is illeszkedik erre: \"{documentRef}\". Kérem, pontosítsa."
-                : $"Nem található dokumentum ezzel a névvel: \"{documentRef}\".";
-            return ToolResolution.Failure(error);
-        }
+            return RefMatcher.ToFailureOrClarify(docOutcome, docCandidates, d => d.Title, "dokumentum", documentRef);
 
         // Case-insensitive exact match only — MVP-ben az LLM nem hoz létre új tag-et
         // (ai-pipeline.md §11.2).

@@ -72,7 +72,7 @@ public sealed class AddDocumentTagToolTests
     }
 
     [Fact]
-    public async Task ResolveAsync_AmbiguousDocumentTitle_ReturnsFailure()
+    public async Task ResolveAsync_AmbiguousDocumentTitle_ReturnsClarifyWithOneOptionPerCandidate()
     {
         var doc1 = CreateDocument("Biztosítás 2025");
         var doc2 = CreateDocument("Biztosítás 2026");
@@ -87,6 +87,8 @@ public sealed class AddDocumentTagToolTests
 
         result.Ok.Should().BeFalse();
         result.Error.Should().Contain("Több dokumentum");
+        result.ClarifyOptions.Should().NotBeNull();
+        result.ClarifyOptions!.Select(o => o.Ref).Should().BeEquivalentTo(["Biztosítás 2025", "Biztosítás 2026"]);
     }
 
     [Fact]

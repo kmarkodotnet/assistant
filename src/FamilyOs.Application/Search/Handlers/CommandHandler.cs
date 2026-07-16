@@ -25,7 +25,7 @@ public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler,
         }
 
         var ctx = new ToolExecutionContext(userId.Value, familyMemberId, role ?? "Adult", DateTime.UtcNow, appOptions.Value.TimeZone);
-        var plan = await planner.PlanAsync(req.Query, ctx, ct);
+        var plan = await planner.PlanAsync(req.Query, ctx, ct, req.Conversation);
 
         switch (plan.Outcome)
         {
@@ -36,6 +36,14 @@ public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler,
 
             case ToolPlanOutcome.Ready:
                 return new SearchResponse { ModeUsed = SearchMode.Command, ToolCallProposal = plan.Proposal };
+
+            case ToolPlanOutcome.Clarify:
+                return new SearchResponse
+                {
+                    ModeUsed = SearchMode.Command,
+                    ClarifyQuestion = plan.Message,
+                    ClarifyOptions = plan.ClarifyOptions,
+                };
 
             default: // ParseFailed / ResolveFailed
                 return new SearchResponse { ModeUsed = SearchMode.Command, Answer = plan.Message };

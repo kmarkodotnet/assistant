@@ -79,7 +79,7 @@ public sealed class CreateReminderToolTests
     }
 
     [Fact]
-    public async Task ResolveAsync_WarrantyAnchor_AmbiguousProductName_ReturnsFailure()
+    public async Task ResolveAsync_WarrantyAnchor_AmbiguousProductName_ReturnsClarifyWithOneOptionPerCandidate()
     {
         var document = CreateDocument(UserId);
         var w1 = Warranty.Create(document.Id, "Bosch mosógép");
@@ -97,6 +97,8 @@ public sealed class CreateReminderToolTests
 
         result.Ok.Should().BeFalse();
         result.Error.Should().Contain("Több");
+        result.ClarifyOptions.Should().NotBeNull();
+        result.ClarifyOptions!.Select(o => o.Ref).Should().BeEquivalentTo(["Bosch mosógép", "Bosch mosogatógép"]);
     }
 
     [Fact]
