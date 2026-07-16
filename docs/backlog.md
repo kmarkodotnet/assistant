@@ -1343,10 +1343,76 @@ alapértelmezett bekapcsolás mérés nélkül (a flag `false` marad).
 ## 07-llm-melyebb-integracio — C1: Read-only eszközkészlet ("kutató asszisztens")
 
 **⚠ Biztonság-érzékeny kártya — a terv opus design-review-t javasol merge
-előtt.** Ez a kártya AUTONÓM módon, sonnet modellel készült (a munkamenet
-minden korábbi kártyájával egyezően); az opus-review NEM történt meg —
-ezt emberi döntésre bízva jelzem, mielőtt a kártya véglegesen lezárásra
-kerül.
+előtt.** Ez a kártya AUTONÓM módon, sonnet modellel készült. A felhasználó
+a review lépést kifejezetten kérte a merge előtt — a `/code-review`
+subagent (Agent-eszköz) viszont ebben a munkamenetben tartósan (kb. 15+
+percen át, több újrapróbálkozással) platform-szintű kiesés miatt nem
+volt elérhető ("claude-sonnet-5 is temporarily unavailable"). Emiatt EZT
+a review-t saját kézzel, olvasással/greppel végeztem el, ugyanazokat a
+kérdéseket végigjárva, amiket egy delegált review-nak feltettem volna.
+**Javaslat:** amint az Agent-eszköz újra elérhető, egy formális opus
+`/code-review` (vagy `ultrareview`) még mindig érdemes ezen az ágon,
+mielőtt éles környezetbe kerülne — az alábbi manuális átvizsgálás nem
+helyettesíti teljesen egy második, független szempár ellenőrzését.
+
+**Manuális biztonsági átvizsgálás eredménye (a fenti kényszerhelyzet
+miatt sonnet-modell, saját olvasással, nem delegált subagentből):**
+1. **Talált és javított valódi RBAC-rés:** az `AggregateSearchHandler`
+   (a `aggregate_financial` tool ÉS a meglévő Qa-aggregate-útvonal közös
+   mögöttes kódja) korábban KIZÁRÓLAG Adult-mintájú RBAC-ot alkalmazott
+   (`!IsPrivate || own`) — Child szerepkörnél NEM szűkítette az
+   eredményt a saját családtag-linkre, szemben a `SemanticSearchService`/
+   `FamilyOsAuthorizationService.CanReadDocument`-tel, ami ezt helyesen
+   kezeli. **Ez egy MEGLÉVŐ, a kártya előtt is fennálló rés volt** (a sima
+   Qa "mennyit költöttünk" kérdésen át is elérhető volt Child usernek),
+   amit az új `aggregate_financial` tool egy kényelmesebb, beszélgetős
+   felületen ÚJRA exponált volna — ezért itt, a C1 review részeként
+   javítottam: `AggregateSearchHandler.SearchAsync` opcionális `role`/
+   `familyMemberId` paramétert kapott, a Child-szűkítés a
+   `SemanticSearchService` már bevált képletét tükrözi. Mindkét hívási
+   pont (`QaHandler.ResolveAndRetrieveAsync`, `AggregateFinancialTool`)
+   frissítve. **Nem sikerült hozzá unit tesztet írni** — a `FinancialRecord.
+   Document` EF navigációs property privát setterrel rendelkezik, amit
+   egy `MockDbSet`-alapú in-memory lista sosem tölt fel (ugyanaz a
+   korlát, amit a meglévő `AggregateSearchHandlerTests.cs` is dokumentál)
+   — csak vizuális/manuális ellenőrzés történt, a logika a bevált
+   `SemanticSearchService`-formula szó szerinti tükrözése.
+2. **Talált, DE NEM javított, meglévő RBAC-rés:** a `FtsSearchHandler`
+   (amit a `search_documents` tool a `HybridSearchHandler`-en át használ)
+   "notes" és "reminders" ágai (kb. 74–99. és 129–155. sor) SZINTÉN csak
+   Adult-mintájú RBAC-ot alkalmaznak, Child-szűkítés NÉLKÜL — ellentétben
+   ugyanennek a handlernek a documents/tasks/deadlines ágaival, amik
+   helyesen szűkítenek. **Ez is MEGLÉVŐ, a kártya előtt is fennálló rés**
+   (a mai emberi kereső UI-n át is elérhető), amit a `search_documents`
+   tool szintén újra elérhetővé tesz. **Tudatosan NEM javítottam ezt a
+   kártyán belül** — a döntést emberi mérlegelésre bízom: a jegyzetek/
+   emlékeztetők érzékenysége alacsonyabb a pénzügyi adatokénál, és a
+   `FtsSearchHandler` egy nagyobb, több útvonalat kiszolgáló osztály,
+   aminek további módosítása ennek a kártyának a keretein túlmutat.
+   **Javaslat:** külön, célzott kártya/fix a `FtsSearchHandler` notes/
+   reminders Child-szűkítésére, a `SemanticSearchService`/`documents`-ág
+   mintájára.
+3. **Két tool-tér elkülönítése:** a `IReadOnlyTool`/`ITool` DI-kollekciók
+   ténylegesen szétválasztva (`ReadOnlyToolRegistryTests` bizonyítja);
+   a write-confirm végpont kódja NEM hivatkozik `IReadOnlyToolRegistry`-re,
+   az agent-loop kódja NEM hivatkozik `IToolRegistry`-re vagy `ISender`-re.
+4. **Körlimit:** az `OllamaReadOnlyAgent.AnswerAsync` `for` ciklusa
+   `maxRounds`-ra korlátozott, minden ágon (beleértve a tool-kivételt
+   kezelő `catch`-et is) ÚJ LLM-hívás csak a ciklus KÖVETKEZŐ iterációjában
+   történhetne, ami a `round < maxRounds` feltétellel véges — determinisztikus
+   teszt (`OllamaReadOnlyAgentTests.
+   AnswerAsync_ModelNeverStopsCallingTools_StopsAtMaxRoundsWithoutExceedingIt`)
+   is bizonyítja.
+5. **Audit teljesség:** minden tool-hívás (siker és a `catch`-ágban kezelt
+   kivétel is) `AuditAction.AiCall` bejegyzést kap — lásd
+   `OllamaReadOnlyAgent.ExecuteToolCallAsync`.
+6. **Prompt-injection kockázat:** a tool-eredmények (pl. dokumentum-cím,
+   szolgáltató-név) szó szerint kerülnek a modell "tool"-üzenetébe. Mivel
+   a teljes tool-készlet READ-ONLY (nincs write-parancs elérhető ebből
+   a kontextusból, 2. pont), egy adverzariális dokumentum-cím legfeljebb
+   a VÁLASZ tartalmát térítheti el (pl. téves összefoglalás), de nem
+   vezethet műveletvégzéshez — a kockázat jelenlegi hatóköre elfogadhatónak
+   ítélve, külön mitigáció nélkül.
 
 **Megvalósítva:**
 - **Két KÜLÖN tool-tér, típus- és DI-szinten kikényszerítve:** új

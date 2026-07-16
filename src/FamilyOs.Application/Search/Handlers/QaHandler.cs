@@ -216,7 +216,7 @@ public sealed class QaHandler
         var (intent, confidence) = IntentClassifier.Classify(req.Query);
         if (intent == SearchIntent.Aggregate && confidence >= 0.6)
         {
-            var aggregateResponse = await _aggregateHandler.SearchAsync(req, userId, ct);
+            var aggregateResponse = await _aggregateHandler.SearchAsync(req, userId, ct, role, familyMemberId);
             return (aggregateResponse, aggregateResponse, []);
         }
 

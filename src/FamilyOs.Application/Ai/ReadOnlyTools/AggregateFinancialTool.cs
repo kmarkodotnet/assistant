@@ -41,7 +41,7 @@ public sealed class AggregateFinancialTool(AggregateSearchHandler aggregateHandl
         var to = TryGetDate(arguments, "to");
 
         var req = new SearchRequest { Query = kind ?? string.Empty, From = from, To = to };
-        var response = await aggregateHandler.SearchAsync(req, ctx.UserAccountId, ct);
+        var response = await aggregateHandler.SearchAsync(req, ctx.UserAccountId, ct, ctx.Role, ctx.FamilyMemberId);
 
         var resultJson = JsonSerializer.Serialize(new { answer = response.Answer }, ReadOnlyToolJsonOptions.Default);
         return new ReadOnlyToolResult(true, resultJson, response.AnswerSources ?? []);
