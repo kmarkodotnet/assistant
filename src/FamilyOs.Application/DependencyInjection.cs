@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.Configure<AppOptions>(configuration.GetSection("App"));
         services.Configure<LoginThrottleOptions>(configuration.GetSection("RateLimiting:Login"));
         services.Configure<QueryPlannerOptions>(configuration.GetSection(QueryPlannerOptions.Section));
+        services.Configure<Search.AiMultiQueryOptions>(configuration.GetSection(Search.AiMultiQueryOptions.Section));
         services.AddSingleton(BuildToolCallTokenOptions(configuration));
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -59,6 +60,9 @@ public static class DependencyInjection
         services.AddScoped<QueryPlanner>();
         services.AddScoped<QueryPlanFilterResolver>();
         services.AddScoped<QueryModeRouter>();
+
+        // Multi-query expansion (07-llm-melyebb-integracio B2) — default OFF (Ai:Search:MultiQuery:Enabled).
+        services.AddScoped<QueryExpander>();
 
         // Tool-calling (CR260710-07 / ADR-0011) — whitelisted tools + planner + token service.
         services.AddScoped<ITool, CreateReminderTool>();

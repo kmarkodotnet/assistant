@@ -1,8 +1,11 @@
 using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Application.Search.Dtos;
 using FamilyOs.Application.Search.Rrf;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Application.Search.Handlers;
 
@@ -12,17 +15,23 @@ public sealed class HybridSearchHandler
     private readonly IQueryEmbeddingCache _embeddingCache;
     private readonly FtsSearchHandler _ftsHandler;
     private readonly IFamilyOsDbContext _db;
+    private readonly QueryExpander _queryExpander;
+    private readonly bool _multiQueryEnabled;
 
     public HybridSearchHandler(
         ISemanticSearchService semanticSearch,
         IQueryEmbeddingCache embeddingCache,
         FtsSearchHandler ftsHandler,
-        IFamilyOsDbContext db)
+        IFamilyOsDbContext db,
+        QueryExpander queryExpander,
+        IOptions<AiMultiQueryOptions> multiQueryOptions)
     {
         _semanticSearch = semanticSearch;
         _embeddingCache = embeddingCache;
         _ftsHandler = ftsHandler;
         _db = db;
+        _queryExpander = queryExpander;
+        _multiQueryEnabled = multiQueryOptions.Value.Enabled;
     }
 
     public async Task<(SearchResponse response, IReadOnlyList<(string chunkId, string content)> topChunks)>
@@ -51,24 +60,54 @@ public sealed class HybridSearchHandler
         var embedding = await embeddingTask;
         var ftsResponse = await ftsTask;
 
+        // Multi-query expansion (07-llm-melyebb-integracio B2, default OFF): embed up to 2
+        // LLM-generated rephrasings ALONGSIDE the original, so RRF below fuses one vector-ranked
+        // list per query variant instead of just one. Disabled (or an expansion failure) leaves
+        // queryEmbeddings with exactly the original embedding — bit-identical to the pre-B2 path.
+        var queryEmbeddings = new List<float[]> { embedding };
+        if (_multiQueryEnabled)
+        {
+            var alternatives = await _queryExpander.ExpandAsync(req.Query, ct);
+            foreach (var alt in alternatives)
+            {
+                try
+                {
+                    queryEmbeddings.Add(await _embeddingCache.GetOrComputeAsync(alt, ct));
+                }
+                catch (InfrastructureException)
+                {
+                    // Skip this alternative — the original query's embedding is already queued.
+                }
+            }
+        }
+
         // Lower threshold for Q&A context gathering; hits will be filtered further by RRF score.
-        var semanticHits = await _semanticSearch.SearchAsync(embedding, req.PageSize * 2, userId, role, familyMemberId, minSimilarity: 0.20, ct);
+        var semanticHitLists = new List<IReadOnlyList<SemanticHit>>();
+        foreach (var qEmbedding in queryEmbeddings)
+            semanticHitLists.Add(await _semanticSearch.SearchAsync(qEmbedding, req.PageSize * 2, userId, role, familyMemberId, minSimilarity: 0.20, ct));
+
+        var mergedHits = semanticHitLists.SelectMany(h => h).ToList();
 
         // Build entity type map (semantic hits take precedence for type resolution)
         var entityTypeMap = new Dictionary<Guid, string>();
         foreach (var hit in ftsResponse.Hits)
             entityTypeMap[hit.EntityId] = hit.EntityType;
-        foreach (var hit in semanticHits)
+        foreach (var hit in mergedHits)
             entityTypeMap[hit.EntityId] = hit.EntityType;
 
-        // Build ranked lists for RRF
+        // Build ranked lists for RRF — one per query variant (just the original when multi-query
+        // is off/failed), fused with the SAME algorithm/default k=60 as before B2.
         var ftsRanked = ftsResponse.Hits.Select(h => h.EntityId).ToList();
-        var vectorRanked = semanticHits
-            .GroupBy(h => h.EntityId)
-            .Select(g => g.OrderByDescending(x => x.Score).First().EntityId)
+        var vectorRankedLists = semanticHitLists
+            .Select(hits => (IReadOnlyList<Guid>)hits
+                .GroupBy(h => h.EntityId)
+                .Select(g => g.OrderByDescending(x => x.Score).First().EntityId)
+                .ToList())
             .ToList();
 
-        var fused = ReciprocalRankFusion.Fuse(ftsRanked, vectorRanked);
+        var allRankedLists = new List<IReadOnlyList<Guid>> { ftsRanked };
+        allRankedLists.AddRange(vectorRankedLists);
+        var fused = ReciprocalRankFusion.Fuse(allRankedLists);
 
         var pagedIds = fused
             .Skip((req.Page - 1) * req.PageSize)
@@ -122,7 +161,7 @@ public sealed class HybridSearchHandler
                 "deadline" => deadlineTitles.GetValueOrDefault(id, string.Empty),
                 _ => docTitles.GetValueOrDefault(id, string.Empty),
             };
-            var snippet = semanticHits.FirstOrDefault(h => h.EntityId == id)?.Snippet;
+            var snippet = mergedHits.FirstOrDefault(h => h.EntityId == id)?.Snippet;
 
             return new SearchHit
             {
@@ -134,7 +173,13 @@ public sealed class HybridSearchHandler
             };
         }).ToList();
 
-        var topChunks = semanticHits
+        // Dedupe by chunk (the same chunk can surface under multiple query variants) and re-sort
+        // by score — with a single query list this is a no-op (already unique/SQL-sorted), so
+        // the multi-query-off path stays bit-identical to before.
+        var topChunks = mergedHits
+            .GroupBy(h => h.ChunkId)
+            .Select(g => g.OrderByDescending(x => x.Score).First())
+            .OrderByDescending(h => h.Score)
             .Take(20)
             .Select(h => (chunkId: h.ChunkId.ToString(), content: h.Snippet))
             .ToList();
