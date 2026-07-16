@@ -1392,6 +1392,41 @@ miatt sonnet-modell, saját olvasással, nem delegált subagentből):**
    **Javaslat:** külön, célzott kártya/fix a `FtsSearchHandler` notes/
    reminders Child-szűkítésére, a `SemanticSearchService`/`documents`-ág
    mintájára.
+
+   **UPDATE — formális `/code-review` (opus code-reviewer subagent)
+   második-vélemény eredménye (a platform-kiesés elmúltával lefutott):**
+   nincs merge-blokkoló hiba, az RBAC-javítás helyesnek bizonyult
+   (a reviewer önállóan újra levezette a Child/Adult/Admin igazságtáblát
+   a `CanReadDocument`-hez képest). Négy találat, mind javítva ezen az
+   ágon (lásd `70e62c4`):
+   - **A fenti #2 pont "notes" fele** — a reviewer szerint a döntés
+     (aggregate javítva, notes elhalasztva) nem volt jól indokolt, mert
+     UGYANAZ a "ez a handler most már egy új tool-t is kiszolgál" érv
+     mindkettőre igaz. Javítva: a `FtsSearchHandler` notes ága most már
+     a documents-ághoz hasonlóan Child-szűkít (`!IsPrivate &&
+     RelatedFamilyMemberId == familyMemberId`). (A reminders ág
+     tüzetesebb vizsgálat után NEM hiányos — saját-tulajdonú szűkítést
+     alkalmaz, ami már a legszigorúbb forma.)
+   - **`AggregateSearchHandler` RBAC-javítás nulla teszt-lefedettséggel
+     szállítva** — a `MockDbSet`-korlát miatt (fent) unit teszttel nem
+     volt kivitelezhető, de egy valós Postgres-alapú integrációs teszt
+     igen (a `SemanticSearchRbacTests` mintájára). Új:
+     `AggregateSearchHandlerRbacTests` (5 teszt, Admin/Adult/Child ×
+     saját/nem-privát/idegen-privát mátrix), mind zöld valós Postgres
+     ellenében.
+   - **`AgentSearchHandler`-ben `role ?? "Adult"` fail-open alapérték** —
+     hiányzó szerepkör esetén Adult-láthatóságot adott a `search_documents`/
+     `aggregate_financial` tool-okhoz, míg a `CanReadTask`/`CanReadDeadline`
+     alapú tool-ok ugyanerre a (hiányos) sessionre zárva maradtak volna —
+     inkonzisztens, fail-open biztonsági alapállás. Javítva: hiányzó
+     szerepkör esetén a kérés most bejelentkezést kér (ugyanaz a minta,
+     mint `ConfirmToolCallCommandHandler`-ben), a hívás nem éri el az
+     agentet.
+   - **Audit-hiány ismeretlen/hallucinált tool-névre** — az 5. invariáns
+     ("minden tool-hívás, siker vagy hiba, auditált") nem teljesült arra
+     az esetre, amikor a modell egy nem-létező tool-t próbál hívni.
+     Javítva: `OllamaReadOnlyAgent.ExecuteToolCallAsync` most erre az
+     ágra is ír egy `AiCall` audit bejegyzést.
 3. **Két tool-tér elkülönítése:** a `IReadOnlyTool`/`ITool` DI-kollekciók
    ténylegesen szétválasztva (`ReadOnlyToolRegistryTests` bizonyítja);
    a write-confirm végpont kódja NEM hivatkozik `IReadOnlyToolRegistry`-re,
