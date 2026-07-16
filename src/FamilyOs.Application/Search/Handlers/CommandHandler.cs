@@ -37,6 +37,9 @@ public sealed class CommandHandler(ToolCallPlanner planner, QaHandler qaHandler,
             case ToolPlanOutcome.Ready:
                 return new SearchResponse { ModeUsed = SearchMode.Command, ToolCallProposal = plan.Proposal };
 
+            case ToolPlanOutcome.BatchReady:
+                return new SearchResponse { ModeUsed = SearchMode.Command, ToolCallProposalBatch = plan.BatchProposal };
+
             case ToolPlanOutcome.Clarify:
                 return new SearchResponse
                 {

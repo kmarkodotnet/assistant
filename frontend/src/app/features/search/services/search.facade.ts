@@ -46,6 +46,18 @@ function findPendingEntry(
   );
 }
 
+function findPendingBatchEntry(
+  history: SearchEntry[],
+  batchProposalTokens: string[],
+): SearchEntry | undefined {
+  return history.find(
+    e =>
+      e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') ===
+        batchProposalTokens.join(',') &&
+      (e.toolCallBatchStatus ?? 'pending') === 'pending',
+  );
+}
+
 @Injectable({ providedIn: 'root' })
 export class SearchFacade {
   private api = inject(SearchApiService);
@@ -93,6 +105,7 @@ export class SearchFacade {
         streaming: isStreaming,
         ...(isStreaming ? { requestId } : {}),
         ...(response.toolCallProposal ? { toolCallStatus: 'pending' as const } : {}),
+        ...(response.toolCallProposalBatch ? { toolCallBatchStatus: 'pending' as const } : {}),
       };
       this.history.update(h => [...h, entry]);
 
@@ -244,6 +257,75 @@ export class SearchFacade {
         ),
       );
       this.notify.error('Nem sikerült elutasítani a parancsot.');
+    }
+  }
+
+  /** api-design.md §16.3.3 (07-llm-melyebb-integracio C2) — egy jóváhagyással hajtja végre a
+   * batch MINDEN tételét; a válasz tételenkénti siker/hiba, sosem all-or-nothing (nincs
+   * batch-szintű token/rollback — lásd ConfirmToolCallBatchCommandHandler). */
+  async confirmToolCallBatch(proposalTokens: string[]): Promise<void> {
+    if (!findPendingBatchEntry(this.history(), proposalTokens)) return;
+
+    this.history.update(h =>
+      h.map(e =>
+        e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') === proposalTokens.join(',')
+          ? { ...e, toolCallBatchStatus: 'executing' }
+          : e,
+      ),
+    );
+
+    try {
+      const results = await firstValueFrom(this.api.confirmToolCallBatch(proposalTokens));
+      this.history.update(h =>
+        h.map(e =>
+          e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') === proposalTokens.join(',')
+            ? { ...e, toolCallBatchStatus: 'executed', toolCallBatchResults: results }
+            : e,
+        ),
+      );
+    } catch {
+      this.history.update(h =>
+        h.map(e =>
+          e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') === proposalTokens.join(',')
+            ? { ...e, toolCallBatchStatus: 'pending' }
+            : e,
+        ),
+      );
+      this.notify.error('Nem sikerült végrehajtani a parancs-listát.');
+    }
+  }
+
+  /** A batch-kártya elutasítása — tételenként a MEGLÉVŐ /tool-calls/reject végponton át (nincs
+   * külön batch-reject végpont, mert minden tétel önmagában is érvényes egyetlen token). */
+  async rejectToolCallBatch(proposalTokens: string[], reason?: string): Promise<void> {
+    if (!findPendingBatchEntry(this.history(), proposalTokens)) return;
+
+    this.history.update(h =>
+      h.map(e =>
+        e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') === proposalTokens.join(',')
+          ? { ...e, toolCallBatchStatus: 'executing' }
+          : e,
+      ),
+    );
+
+    try {
+      await Promise.all(proposalTokens.map(token => firstValueFrom(this.api.rejectToolCall(token, reason))));
+      this.history.update(h =>
+        h.map(e =>
+          e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') === proposalTokens.join(',')
+            ? { ...e, toolCallBatchStatus: 'rejected' }
+            : e,
+        ),
+      );
+    } catch {
+      this.history.update(h =>
+        h.map(e =>
+          e.response.toolCallProposalBatch?.items.map(i => i.proposalToken).join(',') === proposalTokens.join(',')
+            ? { ...e, toolCallBatchStatus: 'pending' }
+            : e,
+        ),
+      );
+      this.notify.error('Nem sikerült elutasítani a parancs-listát.');
     }
   }
 

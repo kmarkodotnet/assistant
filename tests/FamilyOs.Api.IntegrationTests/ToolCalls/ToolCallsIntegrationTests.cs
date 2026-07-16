@@ -53,6 +53,16 @@ public sealed class ToolCallsIntegrationTests(FamilyOsTestFixture fixture)
         return req;
     }
 
+    private static HttpRequestMessage ConfirmBatchRequest(string sessionCookie, IReadOnlyList<string> proposalTokens)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tool-calls/confirm-batch")
+        {
+            Content = JsonContent.Create(new { proposalTokens }),
+        };
+        req.Headers.Add("Cookie", sessionCookie);
+        return req;
+    }
+
     [Fact]
     public async Task Confirm_ValidProposal_ExecutesToolAndCreatesReminder()
     {
@@ -122,4 +132,92 @@ public sealed class ToolCallsIntegrationTests(FamilyOsTestFixture fixture)
 
         confirmResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    // 07-llm-melyebb-integracio C2 — /tool-calls/confirm-batch
+
+    [Fact]
+    public async Task ConfirmBatch_TwoValidProposals_ExecutesBothIndependently()
+    {
+        using var client = fixture.CreateClientWithoutCookieHandling();
+        var (sessionCookie, userId) = await LoginAsync(client, "admin-token");
+
+        var tokenService = fixture.ResolveService<IToolCallTokenService>();
+        var (token1, _) = tokenService.CreateToken(
+            "create_reminder", BuildStandaloneReminderArgs(userId, DateTime.UtcNow.AddDays(3)), userId);
+        var (token2, _) = tokenService.CreateToken(
+            "create_reminder", BuildStandaloneReminderArgs(userId, DateTime.UtcNow.AddDays(4)), userId);
+
+        var resp = await client.SendAsync(ConfirmBatchRequest(sessionCookie, [token1, token2]));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var results = await resp.Content.ReadFromJsonAsync<List<BatchItemResponse>>();
+        results.Should().NotBeNull();
+        results.Should().HaveCount(2);
+        results!.Should().OnlyContain(r => r.Executed);
+        results!.Select(r => r.ResultId).Distinct().Should().HaveCount(2); // two DISTINCT reminders created
+    }
+
+    [Fact]
+    public async Task ConfirmBatch_SecondTokenAlreadyConsumed_FirstStillExecutes_SecondReportsErrorNotException()
+    {
+        using var client = fixture.CreateClientWithoutCookieHandling();
+        var (sessionCookie, userId) = await LoginAsync(client, "admin-token");
+
+        var tokenService = fixture.ResolveService<IToolCallTokenService>();
+        var (freshToken, _) = tokenService.CreateToken(
+            "create_reminder", BuildStandaloneReminderArgs(userId, DateTime.UtcNow.AddDays(5)), userId);
+        var (alreadyConsumedToken, _) = tokenService.CreateToken(
+            "create_reminder", BuildStandaloneReminderArgs(userId, DateTime.UtcNow.AddDays(6)), userId);
+        (await client.SendAsync(ConfirmRequest(sessionCookie, alreadyConsumedToken))).EnsureSuccessStatusCode();
+
+        // No transactional merge / no rollback (C2 "Tilos") — a batch that mixes one fresh and
+        // one already-consumed token must still be a 200 OK with a PER-ITEM failure, not a
+        // whole-request 409/500.
+        var resp = await client.SendAsync(ConfirmBatchRequest(sessionCookie, [freshToken, alreadyConsumedToken]));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var results = await resp.Content.ReadFromJsonAsync<List<BatchItemResponse>>();
+        results![0].Executed.Should().BeTrue();
+        results[1].Executed.Should().BeFalse();
+        results[1].Error.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task ConfirmBatch_SameBatchSubmittedTwice_ReplayGuardFiresPerItemOnSecondSubmission()
+    {
+        // Acceptance criterion (C2): "replay-védelem tételenként bizonyított" — proves there is
+        // NO shared batch-level token/replay state: re-submitting the SAME two tokens rejects
+        // BOTH independently, exactly like two separate single-item replays would.
+        using var client = fixture.CreateClientWithoutCookieHandling();
+        var (sessionCookie, userId) = await LoginAsync(client, "admin-token");
+
+        var tokenService = fixture.ResolveService<IToolCallTokenService>();
+        var (token1, _) = tokenService.CreateToken(
+            "create_reminder", BuildStandaloneReminderArgs(userId, DateTime.UtcNow.AddDays(7)), userId);
+        var (token2, _) = tokenService.CreateToken(
+            "create_reminder", BuildStandaloneReminderArgs(userId, DateTime.UtcNow.AddDays(8)), userId);
+
+        var first = await client.SendAsync(ConfirmBatchRequest(sessionCookie, [token1, token2]));
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var second = await client.SendAsync(ConfirmBatchRequest(sessionCookie, [token1, token2]));
+
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+        var results = await second.Content.ReadFromJsonAsync<List<BatchItemResponse>>();
+        results.Should().OnlyContain(r => !r.Executed);
+    }
+
+    [Fact]
+    public async Task ConfirmBatch_MoreThanMaxBatchSize_ReturnsBadRequest()
+    {
+        using var client = fixture.CreateClientWithoutCookieHandling();
+        var (sessionCookie, _) = await LoginAsync(client, "admin-token");
+
+        var resp = await client.SendAsync(ConfirmBatchRequest(sessionCookie, ["a", "b", "c", "d"]));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    private sealed record BatchItemResponse(
+        string ProposalToken, bool Executed, string? ResultType, Guid? ResultId, string? Summary, string? Error);
 }

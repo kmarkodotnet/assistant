@@ -39,8 +39,25 @@ public static class ToolCallsModule
             await sender.Send(new RejectToolCallCommand(req.ProposalToken, req.Reason), ct);
             return Results.NoContent();
         }).RequireRateLimiting("ai");
+
+        // POST /api/v1/tool-calls/confirm-batch — api-design.md §16.3.3 (07-llm-melyebb-integracio
+        // C2): approves up to 3 chained proposals with ONE click. Each item still validates/
+        // executes through its OWN token — see ConfirmToolCallBatchCommandHandler.
+        group.MapPost("/confirm-batch", async (
+            ConfirmToolCallBatchRequest req,
+            ISender sender,
+            ToolCallTokenOptions toolCallOptions,
+            CancellationToken ct) =>
+        {
+            if (!toolCallOptions.FeatureEnabled)
+                return Results.StatusCode(501);
+
+            var results = await sender.Send(new ConfirmToolCallBatchCommand(req.ProposalTokens), ct);
+            return Results.Ok(results);
+        }).RequireRateLimiting("ai");
     }
 }
 
 public record ConfirmToolCallRequest(string ProposalToken);
 public record RejectToolCallRequest(string ProposalToken, string? Reason);
+public record ConfirmToolCallBatchRequest(IReadOnlyList<string> ProposalTokens);

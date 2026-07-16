@@ -1568,3 +1568,100 @@ tool-ok RBAC-ja is csak unit-szinten tesztelt ebben a kódbázisban).
 **Config:** `Ai:Agent:Enabled` (default true), `Ai:Agent:MaxToolRounds`
 (default 5, `appsettings.json`) — a körlimit feloldása TILOS (a kártya
 explicit tiltása).
+
+## 07-llm-melyebb-integracio — C2: Láncolt írási javaslatok (batch-proposal)
+
+**Megvalósítva** (`feature/llm-c2-batch-proposal` → `code-review-fix`),
+autonóm módon, sonnet modellel.
+
+- **`ToolCallPlanner` sémabővítés:** a meglévő `{"action":"tool_call",...}`
+  alak VÁLTOZATLAN maradt (visszafele-kompatibilis, a B3 clarify-tesztek
+  is bizonyítják, hogy a régi viselkedés érintetlen). Új, párhuzamos alak:
+  `{"action":"tool_calls","calls":[{"tool":"...","arguments":{...}}, ...]}`,
+  legfeljebb 3 tétellel — a rendszer-prompt explicit ISMERTETI mikor
+  használja a modell ezt (összefüggő, több-részes utasítás, pl. "vegyél
+  fel egy fogorvosi határidőt, és állíts be hozzá egy emlékeztetőt is").
+  A parse-réteg (`ParseSingleCall`) KÖZÖS az egytételes és a batch-ág
+  között — a `"calls"` tömb minden eleme ugyanazt a tool/arguments/séma-
+  validálást kapja, mint a sima `tool_call`.
+- **Feloldás sorrendben, tétel-issue csak teljes sikerre:** `ResolveBatchAsync`
+  minden tételt `ResolveAsync`-el felold, MIELŐTT bármelyikhez tokent
+  generálna — ha egy tétel felbukik, a TELJES válasz a sima
+  `ResolveFailed`-re esik vissza (nincs félig kiadott javaslat-lista).
+  **Tudatos egyszerűsítés:** a batch-ági clarify (B3) nincs támogatva —
+  egy ambiguus tétel a batch-en belül a plain hibaüzenetre esik vissza,
+  nem ajánl fel gombokat. Indoklás: a clarify egy egytételes fogalom
+  (melyik gombra kattintva melyik EGY tool-hívás egészül ki), a batch
+  esetén nem világos, melyik tételhez tartozna a visszakérdezés — a
+  kártya "Max 3 tétel/batch" és 2-3 napos effort-kerete mellett ez
+  arányos hatókör-szűkítés, nem hiányosság.
+- **Minden tétel a MEGLÉVŐ egytételes token/replay-guard mechanizmust
+  használja, változtatás nélkül** (a kártya "Tilos" szakasza szerint: nincs
+  batch-szintű közös token, nincs tranzakciós összevonás). Ez azt jelenti,
+  hogy a `ToolCallTokenService`/`IToolCallReplayGuard` KÓDJA egyáltalán
+  nem változott ehhez a kártyához — csak a planner generál 1 helyett N
+  tokent, egymástól függetlenül.
+- **`POST /api/v1/tool-calls/confirm-batch`** (új végpont,
+  `ConfirmToolCallBatchCommand`/`Handler`): egy `ISender`-en át, tételenként
+  ÚJRA elküldi a MEGLÉVŐ `ConfirmToolCallCommand`-ot minden tokenre — ez a
+  tervezés lényege: a batch-handler NEM duplikálja a token-validálás/
+  replay-guard/execute/audit logikát, hanem újrahasználja a C1 előtti,
+  már bizonyított egytételes utat. Egy tétel `DomainException`-je (lejárt
+  token, már felhasznált token, stb.) elkapva, tétel-szintű hibaként
+  jelenik meg a válaszban — a KÖVETKEZŐ tételek futása nem áll meg, és egy
+  korábbi tétel már megtörtént írása nem esik vissza. Méret-limit (1–3)
+  `ValidationException`-nel (400) a batch-handler ELEJÉN, mielőtt bármelyik
+  tétel elindulna.
+- **Nincs külön `/reject-batch` végpont** — a kliens a MEGLÉVŐ
+  `/tool-calls/reject`-et hívja tételenként, mert minden tétel önmagában
+  is egy teljesen érvényes, önálló token. Ez egy tudatos hatókör-döntés:
+  a kártya csak a JÓVÁHAGYÁS oldalára ("egy jóváhagyással") ír elő
+  UX-egyszerűsítést, az elutasításra nem — új végpont bevezetése itt
+  felesleges duplikáció lett volna.
+- **FE:** új `app-tool-call-batch-proposal-card` komponens — egy kártyán,
+  sorszámozva jeleníti meg mind a 2-3 tételt (összefoglaló + paraméterek +
+  figyelmeztetések tételenként), EGY "Összes jóváhagyása"/"Összes
+  elutasítása" gombpárral. A `confirm-batch` válasza (tételenkénti
+  siker/hiba) a kártyán TÉTELENKÉNTI ✓/✗ jelzésként jelenik meg — egy
+  tétel hibája nem rejti el a másik tétel sikerét.
+
+**Elfogadási kritérium ellenőrizve, éles Postgres ellenében (Testcontainers,
+NEM mockolt DB):**
+- „fogorvos + emlékeztető" egy kártyán, egy jóváhagyással, két auditált
+  végrehajtással: `ToolCallPlannerTests.
+  PlanAsync_TwoChainedToolCalls_ReturnsBatchReadyWithBothProposals` (unit,
+  bizonyítja a KÉT KÜLÖN tokent) +
+  `ConfirmToolCallBatchCommandHandlerTests.Handle_AllItemsSucceed_...`
+  (unit) + `ToolCallsIntegrationTests.
+  ConfirmBatch_TwoValidProposals_ExecutesBothIndependently` (integrációs,
+  valós Postgres, két ténylegesen létrejött emlékeztető-rekorddal).
+- Replay-védelem tételenként bizonyítva:
+  `ToolCallsIntegrationTests.ConfirmBatch_SameBatchSubmittedTwice_
+  ReplayGuardFiresPerItemOnSecondSubmission` — UGYANAZT a két tokent
+  submitolja kétszer, és mindkét tétel a MÁSODIK körben függetlenül
+  elutasításra kerül (409-analóg tétel-hiba), pontosan úgy, mint két
+  különálló egytételes replay eset — ez bizonyítja, hogy NINCS
+  batch-szintű megosztott állapot.
+- Részleges hiba megjelenítése: `ConfirmBatch_SecondTokenAlreadyConsumed_
+  FirstStillExecutes_SecondReportsErrorNotException` — egy friss és egy
+  már felhasznált token vegyes batch-e 200 OK-t ad, az 1. tétel
+  végrehajtva marad, a 2. tétel hibát jelez, a válasz NEM egy 409/500
+  a teljes kérésre.
+
+**Tesztek:** BE unit — `ToolCallPlannerTests` (3 új: két-tételes batch
+sikeres feloldás; egy tétel resolve-hibája a TELJES batch-et
+`ResolveFailed`-re viszi, nem ad részleges javaslatot; 3 fölötti tétel-
+szám `ParseFailed`-re esik, a korrektív retry után is); `ConfirmToolCall-
+BatchCommandHandlerTests` (5: minden tétel sikeres; 2. tétel felbukik,
+1. eredménye megmarad; `DomainException` altípusok tétel-szinten
+elkapva; méret-limit alsó/felső határ `ValidationException`-t dob, EGY
+`Send`-et sem indít el). BE integrációs (valós Postgres) —
+`ToolCallsIntegrationTests` (4 új, lásd fent) + `AgentSearchHandlerTests`-
+hez hasonlóan a token-service KÓDJA változatlan, külön RBAC-tesztet nem
+igényelt. FE — `search.spec.ts` (7 új: `ask()` batch-státusz;
+`confirmToolCallBatch()` siker/részleges hiba/transport-hiba;
+`rejectToolCallBatch()` minden tokenre hívja a meglévő reject API-t;
+dupla-klikk védelem) + típusellenőrzés (`tsc --noEmit`) zöld.
+
+**Docs:** `api-design.md` §16.1 (`toolCallProposalBatch` alak) + új §16.3.3
+(`/tool-calls/confirm-batch`).

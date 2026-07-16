@@ -7,6 +7,7 @@ import { ChatUserMessageComponent } from './components/chat-user-message.compone
 import { ChatAnswerMessageComponent } from './components/chat-answer-message.component';
 import { AnswerSourcesComponent } from './components/answer-sources.component';
 import { ToolCallProposalCardComponent } from './components/tool-call-proposal-card.component';
+import { ToolCallBatchProposalCardComponent } from './components/tool-call-batch-proposal-card.component';
 import { SearchPage } from './search.page';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { QaStreamService } from '../../core/realtime/qa-stream.service';
@@ -18,6 +19,8 @@ import type {
   SearchResponse,
   ToolCallProposal,
   ToolCallResult,
+  ToolCallBatchProposal,
+  ToolCallBatchItemResult,
 } from './models/search.dto';
 
 // ─── QaStreamService test doubles (07-llm-melyebb-integracio A2) ──────────────
@@ -134,6 +137,11 @@ describe('Search feature — class existence', () => {
   it('ToolCallProposalCardComponent is defined', () => {
     expect(ToolCallProposalCardComponent).toBeDefined();
     expect(typeof ToolCallProposalCardComponent).toBe('function');
+  });
+
+  it('ToolCallBatchProposalCardComponent is defined', () => {
+    expect(ToolCallBatchProposalCardComponent).toBeDefined();
+    expect(typeof ToolCallBatchProposalCardComponent).toBe('function');
   });
 });
 
@@ -332,6 +340,10 @@ describe('SearchApiService — method signatures', () => {
   it('has rejectToolCall method', () => {
     expect(typeof SearchApiService.prototype.rejectToolCall).toBe('function');
   });
+
+  it('has confirmToolCallBatch method', () => {
+    expect(typeof SearchApiService.prototype.confirmToolCallBatch).toBe('function');
+  });
 });
 
 // ─── Command-mód tool-call flow (E8 — jóváhagyás/elutasítás, nulla módosítás hibán) ──
@@ -476,6 +488,155 @@ describe('SearchFacade — tool-call proposal flow', () => {
     await facade.confirmToolCall(proposal.proposalToken); // double-click guard
 
     expect(apiMock.confirmToolCall).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── Command-mód batch tool-call flow (07-llm-melyebb-integracio C2) ─────────────────
+
+function makeBatchProposal(overrides: Partial<ToolCallBatchProposal> = {}): ToolCallBatchProposal {
+  return {
+    items: [
+      makeProposal({ proposalToken: 'batch-tok-1', toolName: 'create_deadline', summary: 'Fogorvosi határidő.' }),
+      makeProposal({ proposalToken: 'batch-tok-2', toolName: 'create_reminder', summary: 'Emlékeztető a fogorvoshoz.' }),
+    ],
+    ...overrides,
+  };
+}
+
+function makeBatchCommandResponse(batchProposal: ToolCallBatchProposal | null): SearchResponse {
+  return {
+    hits: [],
+    totalCount: 0,
+    modeUsed: 'Command',
+    toolCallProposalBatch: batchProposal,
+  };
+}
+
+describe('SearchFacade — batch tool-call proposal flow (C2)', () => {
+  let facade: SearchFacade;
+  let apiMock: {
+    search: ReturnType<typeof vi.fn>;
+    getSaved: ReturnType<typeof vi.fn>;
+    saveSearch: ReturnType<typeof vi.fn>;
+    deleteSaved: ReturnType<typeof vi.fn>;
+    confirmToolCall: ReturnType<typeof vi.fn>;
+    rejectToolCall: ReturnType<typeof vi.fn>;
+    confirmToolCallBatch: ReturnType<typeof vi.fn>;
+  };
+  let notifyMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    apiMock = {
+      search: vi.fn(),
+      getSaved: vi.fn(),
+      saveSearch: vi.fn(),
+      deleteSaved: vi.fn(),
+      confirmToolCall: vi.fn(),
+      rejectToolCall: vi.fn(),
+      confirmToolCallBatch: vi.fn(),
+    };
+    notifyMock = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+
+    const injector = Injector.create({
+      providers: [
+        { provide: SearchApiService, useValue: apiMock },
+        { provide: QaStreamService, useValue: noSignalRQaStreamMock() },
+        { provide: NotificationService, useValue: notifyMock },
+      ],
+    });
+    facade = runInInjectionContext(injector, () => new SearchFacade());
+  });
+
+  it('ask() stores an entry with a pending toolCallBatchStatus when a batch proposal is returned', async () => {
+    const batchProposal = makeBatchProposal();
+    apiMock.search.mockReturnValue(of(makeBatchCommandResponse(batchProposal)));
+
+    await facade.ask({ query: 'vegyél fel egy fogorvosi határidőt, és állíts be hozzá egy emlékeztetőt', mode: 'Command' });
+
+    expect(facade.history()[0].toolCallBatchStatus).toBe('pending');
+    expect(facade.history()[0].response.toolCallProposalBatch).toEqual(batchProposal);
+  });
+
+  it('confirmToolCallBatch() moves a pending entry to executed and stores per-item results', async () => {
+    const batchProposal = makeBatchProposal();
+    apiMock.search.mockReturnValue(of(makeBatchCommandResponse(batchProposal)));
+    await facade.ask({ query: 'x', mode: 'Command' });
+
+    const results: ToolCallBatchItemResult[] = [
+      { proposalToken: 'batch-tok-1', executed: true, resultType: 'Deadline', resultId: 'id-1', summary: 'Határidő létrehozva.' },
+      { proposalToken: 'batch-tok-2', executed: true, resultType: 'Reminder', resultId: 'id-2', summary: 'Emlékeztető létrehozva.' },
+    ];
+    apiMock.confirmToolCallBatch.mockReturnValue(of(results));
+
+    await facade.confirmToolCallBatch(['batch-tok-1', 'batch-tok-2']);
+
+    expect(apiMock.confirmToolCallBatch).toHaveBeenCalledWith(['batch-tok-1', 'batch-tok-2']);
+    expect(facade.history()[0].toolCallBatchStatus).toBe('executed');
+    expect(facade.history()[0].toolCallBatchResults).toEqual(results);
+  });
+
+  it('confirmToolCallBatch() preserves per-item partial failure without treating it as an HTTP error', async () => {
+    // The backend never throws for a partial batch failure (per-item DomainException is caught
+    // server-side) — this is a 200 OK with mixed executed:true/false entries, not a rejection.
+    const batchProposal = makeBatchProposal();
+    apiMock.search.mockReturnValue(of(makeBatchCommandResponse(batchProposal)));
+    await facade.ask({ query: 'x', mode: 'Command' });
+
+    const results: ToolCallBatchItemResult[] = [
+      { proposalToken: 'batch-tok-1', executed: true, resultType: 'Deadline', resultId: 'id-1', summary: 'Határidő létrehozva.' },
+      { proposalToken: 'batch-tok-2', executed: false, error: 'Ez a javaslat már lejárt.' },
+    ];
+    apiMock.confirmToolCallBatch.mockReturnValue(of(results));
+
+    await facade.confirmToolCallBatch(['batch-tok-1', 'batch-tok-2']);
+
+    expect(facade.history()[0].toolCallBatchStatus).toBe('executed');
+    expect(facade.history()[0].toolCallBatchResults?.[0].executed).toBe(true);
+    expect(facade.history()[0].toolCallBatchResults?.[1].executed).toBe(false);
+    expect(notifyMock.error).not.toHaveBeenCalled();
+  });
+
+  it('confirmToolCallBatch() reverts to pending and notifies on a transport-level error', async () => {
+    const batchProposal = makeBatchProposal();
+    apiMock.search.mockReturnValue(of(makeBatchCommandResponse(batchProposal)));
+    await facade.ask({ query: 'x', mode: 'Command' });
+
+    apiMock.confirmToolCallBatch.mockReturnValue(throwError(() => new Error('500')));
+
+    await facade.confirmToolCallBatch(['batch-tok-1', 'batch-tok-2']);
+
+    expect(facade.history()[0].toolCallBatchStatus).toBe('pending');
+    expect(notifyMock.error).toHaveBeenCalled();
+  });
+
+  it('rejectToolCallBatch() calls /reject for EVERY token and moves the entry to rejected', async () => {
+    const batchProposal = makeBatchProposal();
+    apiMock.search.mockReturnValue(of(makeBatchCommandResponse(batchProposal)));
+    await facade.ask({ query: 'x', mode: 'Command' });
+
+    apiMock.rejectToolCall.mockReturnValue(of(undefined));
+
+    await facade.rejectToolCallBatch(['batch-tok-1', 'batch-tok-2']);
+
+    expect(apiMock.rejectToolCall).toHaveBeenCalledWith('batch-tok-1', undefined);
+    expect(apiMock.rejectToolCall).toHaveBeenCalledWith('batch-tok-2', undefined);
+    expect(facade.history()[0].toolCallBatchStatus).toBe('rejected');
+  });
+
+  it('confirmToolCallBatch() is a no-op once the entry is no longer pending', async () => {
+    const batchProposal = makeBatchProposal();
+    apiMock.search.mockReturnValue(of(makeBatchCommandResponse(batchProposal)));
+    await facade.ask({ query: 'x', mode: 'Command' });
+
+    apiMock.confirmToolCallBatch.mockReturnValue(of([
+      { proposalToken: 'batch-tok-1', executed: true },
+      { proposalToken: 'batch-tok-2', executed: true },
+    ] satisfies ToolCallBatchItemResult[]));
+
+    await facade.confirmToolCallBatch(['batch-tok-1', 'batch-tok-2']);
+    await facade.confirmToolCallBatch(['batch-tok-1', 'batch-tok-2']); // double-click guard
+
+    expect(apiMock.confirmToolCallBatch).toHaveBeenCalledTimes(1);
   });
 });
 

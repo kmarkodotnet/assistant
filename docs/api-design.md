@@ -715,6 +715,47 @@ egy opcionális `toolCallProposal` mezővel bővül:
 - A `proposalToken` állapotmentes, HMAC-aláírt, ~10 percig érvényes
   (ADR-0011 D1) — **nem** tartalmaz szerveroldali rekordot.
 
+**Láncolt (batch) javaslat, legfeljebb 3 tétel (07-llm-melyebb-integracio
+C2):** ha az utasítás TÖBB, egymással összefüggő tool-hívást ír le (pl.
+"vegyél fel egy fogorvosi határidőt, és állíts be hozzá egy emlékeztetőt
+is"), a `toolCallProposal` helyett egy `toolCallProposalBatch` mező
+jelenik meg — a kettő SOSEM van együtt kitöltve:
+
+```json
+{
+  "mode": "command",
+  "answer": null,
+  "hits": [],
+  "toolCallProposalBatch": {
+    "items": [
+      { "proposalToken": "eyJ2Ijox...(1. tétel SAJÁT tokenje)",
+        "toolName": "create_deadline",
+        "summary": "Létrehozzak egy határidőt: fogorvos, 2027-03-01.",
+        "parameters": [ "..." ], "warnings": [], "expiresUtc": "..." },
+      { "proposalToken": "eyJ2Ijox...(2. tétel SAJÁT, KÜLÖN tokenje)",
+        "toolName": "create_reminder",
+        "summary": "Létrehozzak egy emlékeztetőt a fogorvosi határidő előtt 1 nappal?",
+        "parameters": [ "..." ], "warnings": [], "expiresUtc": "..." }
+    ]
+  }
+}
+```
+
+- **Nincs batch-szintű token:** minden tétel a MEGLÉVŐ, egytételes
+  `toolCallProposal` alakot használja, saját HMAC-aláírt tokennel,
+  saját replay-guard-érvényességgel (ADR-0011 D1) — a batch pusztán egy
+  megjelenítési/jóváhagyási csoportosítás, a §16.3.1 confirm-mechanizmus
+  változatlan minden egyes tételre.
+- **Max 3 tétel.** Ha a modell ennél többet javasolna, a planner az
+  első 3-ra vágja, illetve (parse-hiba esetén) a teljes válasz
+  `ParseFailed`-re esik vissza.
+- **Nincs batch-szintű clarify:** ha egy tétel feloldása (`ResolveAsync`)
+  a batch-en belül `Ok=false`, a TELJES válasz a sima egytételes
+  `ResolveFailed`-hez hasonló hiba-`answer`-re esik vissza (nincs félig
+  kiadott javaslat-lista) — a B3 tisztázó-visszakérdezés a batch-ágon
+  nem elérhető, csak az egytételes ágon.
+- Végrehajtás: lásd §16.3.3 `POST /tool-calls/confirm-batch`.
+
 **Tisztázó visszakérdezés (07-llm-melyebb-integracio B3):** ha a tool
 `ResolveAsync`-ja egy név-feloldásnál (`RefMatcher`) TÖBB találatot ad
 (pl. két azonos nevű családtag), a válasz — `toolCallProposal` helyett —
@@ -815,6 +856,36 @@ mert a javaslat állapotmentes (a tokenben van).
 - Válasz **204**.
 - **Policy:** `RequireAdult`. (A kliens akár hívás nélkül is eldobhatja a
   tokent; ez az endpoint a szándékos, naplózott elutasításhoz van.)
+
+#### 16.3.3 `POST /api/v1/tool-calls/confirm-batch` (07-llm-melyebb-integracio C2)
+**Cél:** a §16.1 `toolCallProposalBatch` MINDEN tételének végrehajtása
+egyetlen jóváhagyással — de tételenként tokenizálva/auditálva, ahogy a
+§16.3.1 leírja.
+
+- Body: `{ "proposalTokens": ["eyJ2Ijox...", "eyJ2Ijox..."] }` (1–3 elem).
+- A backend tételenként, EGYMÁS UTÁN futtatja a §16.3.1-gyel pontosan
+  megegyező validálást/végrehajtást (token-ellenőrzés, replay-guard,
+  `ITool.ExecuteAsync`, `Approve` audit) — **nincs batch-szintű token,
+  nincs tranzakciós összevonás/rollback.** Egy tétel üzleti hibája (pl.
+  a token időközben lejárt, vagy már fel lett használva) NEM állítja
+  meg a KÖVETKEZŐ tételek végrehajtását, és NEM vonja vissza egy
+  korábbi tétel már megtörtént írását.
+- Válasz **200**, mindig, tételenkénti eredménnyel (soha nem "mind vagy
+  semmi" — egy tétel sikertelensége nem tesz a válaszból hibát):
+  ```json
+  [
+    { "proposalToken": "...", "executed": true,  "resultType": "Deadline", "resultId": "...", "summary": "Határidő létrehozva." },
+    { "proposalToken": "...", "executed": false, "error": "A javaslat lejárt vagy érvénytelen. Kérje újra a parancsot." }
+  ]
+  ```
+- **400** ha a `proposalTokens` mérete 0 vagy > 3 — ez a KÉRÉS maga
+  érvénytelen, egyetlen tétel sem fut le.
+- **Policy:** `RequireAdult`, ugyanaz az `ai` rate-limit partíció, mint
+  a §16.3.1/§16.3.2 végpontoknál.
+- A batch elutasítását (dismiss) a kliens a MEGLÉVŐ §16.3.2
+  `/tool-calls/reject` végponton át intézi, tételenként — nincs külön
+  `/reject-batch` végpont, mert minden tétel önmagában is egy teljesen
+  érvényes egytételes token.
 
 ---
 

@@ -6,6 +6,7 @@ import type {
   SearchResponse,
   SavedSearchDto,
   ToolCallResult,
+  ToolCallBatchItemResult,
 } from '../models/search.dto';
 
 @Injectable({ providedIn: 'root' })
@@ -38,5 +39,11 @@ export class SearchApiService {
   /** api-design.md §16.3.2 — a javaslat elvetése, nulla adatváltozással. */
   rejectToolCall(proposalToken: string, reason?: string): Observable<void> {
     return this.http.post<void>(`${this.toolCallsBase}/reject`, { proposalToken, reason });
+  }
+
+  /** api-design.md §16.3.3 (07-llm-melyebb-integracio C2) — legfeljebb 3 tétel végrehajtása
+   * EGY jóváhagyással; a válasz tételenkénti siker/hiba, sosem all-or-nothing. */
+  confirmToolCallBatch(proposalTokens: string[]): Observable<ToolCallBatchItemResult[]> {
+    return this.http.post<ToolCallBatchItemResult[]>(`${this.toolCallsBase}/confirm-batch`, { proposalTokens });
   }
 }

@@ -8,17 +8,20 @@ using FamilyOs.Domain.Enums;
 
 namespace FamilyOs.Application.Ai;
 
-public enum ToolPlanOutcome { FallbackToQa, ParseFailed, ResolveFailed, Ready, Clarify }
+public enum ToolPlanOutcome { FallbackToQa, ParseFailed, ResolveFailed, Ready, Clarify, BatchReady }
 
 /// <summary>
 /// Ready/ResolveFailed/ParseFailed carry a message (Hungarian) for the caller to surface as
 /// SearchResponse.Answer; FallbackToQa means the caller should run the normal Q&amp;A/search flow.
 /// Clarify (07-llm-melyebb-integracio B3) carries a question + button options instead — NOT a
 /// failure the user must rephrase, and no proposal token/confirm-gate is involved.
+/// BatchReady (07-llm-melyebb-integracio C2) carries 2-3 independently-tokenized proposals
+/// instead of a single one — see <see cref="ToolCallBatchProposalDto"/>.
 /// </summary>
 public sealed record ToolPlanResult(
     ToolPlanOutcome Outcome, ToolCallProposalDto? Proposal, string? Message,
-    IReadOnlyList<ClarifyOptionDto>? ClarifyOptions = null);
+    IReadOnlyList<ClarifyOptionDto>? ClarifyOptions = null,
+    ToolCallBatchProposalDto? BatchProposal = null);
 
 /// <summary>
 /// Builds the tool-catalog system prompt, calls IAiProvider.CompleteAsync, and runs the
@@ -32,6 +35,11 @@ public sealed class ToolCallPlanner(
 {
     private const string PromptId = "tool_call_planner";
     private const string PromptVersion = "v1";
+
+    /// <summary>07-llm-melyebb-integracio C2 "Tilos": no batch-level token, and — implicitly —
+    /// no unbounded batch size. A hard cap on both the parsed model output AND (separately,
+    /// defense in depth) the confirm-batch command keeps a single click's blast radius small.</summary>
+    public const int MaxBatchSize = 3;
 
     private static readonly JsonSerializerOptions AuditJsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -67,13 +75,21 @@ public sealed class ToolCallPlanner(
         if (parsed.Action == "none")
             return new ToolPlanResult(ToolPlanOutcome.FallbackToQa, null, null);
 
-        // parsed.Action == "tool_call" here — Tool/Arguments are guaranteed non-null by
-        // TryCompleteAndParseAsync's validation, so this TryGet is expected to always
-        // succeed; the check is kept to satisfy null-flow analysis and fail safely regardless.
-        if (!registry.TryGet(parsed.Tool!, out var tool))
+        return parsed.Calls.Count == 1
+            ? await ResolveSingleAsync(parsed.Calls[0], ctx, conversation, ct)
+            : await ResolveBatchAsync(parsed.Calls, ctx, ct);
+    }
+
+    private async Task<ToolPlanResult> ResolveSingleAsync(
+        ParsedCall call, ToolExecutionContext ctx, ConversationTurn[]? conversation, CancellationToken ct)
+    {
+        // Tool/Arguments are guaranteed valid by TryCompleteAndParseAsync's validation, so this
+        // TryGet is expected to always succeed; the check is kept to satisfy null-flow analysis
+        // and fail safely regardless.
+        if (!registry.TryGet(call.Tool, out var tool))
             return new ToolPlanResult(ToolPlanOutcome.ParseFailed, null, "Nem sikerült értelmeznem ezt utasításként.");
 
-        var resolution = await tool.ResolveAsync(parsed.Arguments, ctx, ct);
+        var resolution = await tool.ResolveAsync(call.Arguments, ctx, ct);
 
         if (!resolution.Ok)
         {
@@ -91,16 +107,50 @@ public sealed class ToolCallPlanner(
             return new ToolPlanResult(ToolPlanOutcome.ResolveFailed, null, message);
         }
 
-        var (token, expiresUtc) = tokenService.CreateToken(tool.Name, resolution.ResolvedArguments, ctx.UserAccountId);
-        var proposal = new ToolCallProposalDto(
+        var proposal = BuildProposal(tool.Name, resolution, ctx);
+        return new ToolPlanResult(ToolPlanOutcome.Ready, proposal, null);
+    }
+
+    /// <summary>
+    /// 07-llm-melyebb-integracio C2 — resolves every item in the batch before issuing ANY
+    /// token. Batch-level clarify buttons are out of scope (a single-item concept, B3); an
+    /// ambiguous item in a multi-call batch falls back to the plain ResolveFailed message
+    /// instead, asking the user to rephrase the whole request — there is nothing to roll back
+    /// yet at resolve time, so a half-issued batch would only add confusing partial state for
+    /// no benefit.
+    /// </summary>
+    private async Task<ToolPlanResult> ResolveBatchAsync(
+        IReadOnlyList<ParsedCall> calls, ToolExecutionContext ctx, CancellationToken ct)
+    {
+        var proposals = new List<ToolCallProposalDto>(calls.Count);
+        foreach (var call in calls)
+        {
+            if (!registry.TryGet(call.Tool, out var tool))
+                return new ToolPlanResult(ToolPlanOutcome.ParseFailed, null, "Nem sikerült értelmeznem ezt utasításként.");
+
+            var resolution = await tool.ResolveAsync(call.Arguments, ctx, ct);
+            if (!resolution.Ok)
+            {
+                var message = resolution.Error ?? string.Join(" ", resolution.Warnings);
+                return new ToolPlanResult(ToolPlanOutcome.ResolveFailed, null, message);
+            }
+
+            proposals.Add(BuildProposal(tool.Name, resolution, ctx));
+        }
+
+        return new ToolPlanResult(ToolPlanOutcome.BatchReady, null, null, BatchProposal: new ToolCallBatchProposalDto(proposals));
+    }
+
+    private ToolCallProposalDto BuildProposal(string toolName, ToolResolution resolution, ToolExecutionContext ctx)
+    {
+        var (token, expiresUtc) = tokenService.CreateToken(toolName, resolution.ResolvedArguments, ctx.UserAccountId);
+        return new ToolCallProposalDto(
             token,
-            tool.Name,
+            toolName,
             resolution.Summary,
             resolution.Display.Select(d => new ToolCallParameterDto(d.Label, d.Value)).ToList(),
             resolution.Warnings,
             expiresUtc);
-
-        return new ToolPlanResult(ToolPlanOutcome.Ready, proposal, null);
     }
 
     private async Task<(ParsedToolCall? Parsed, string? Error)> TryCompleteAndParseAsync(
@@ -132,27 +182,61 @@ public sealed class ToolCallPlanner(
 
             var action = actionEl.GetString();
             if (action == "none")
-                return (new ParsedToolCall("none", null, default), null);
+                return (new ParsedToolCall("none", []), null);
 
-            if (action != "tool_call")
-                return (null, $"unknown action '{action}'");
+            if (action == "tool_call")
+            {
+                var (call, callError) = ParseSingleCall(root);
+                return call is null ? (null, callError) : (new ParsedToolCall("tool_call", [call]), null);
+            }
 
-            if (!root.TryGetProperty("tool", out var toolEl) || toolEl.ValueKind != JsonValueKind.String)
-                return (null, "missing 'tool'");
+            if (action == "tool_calls")
+            {
+                if (!root.TryGetProperty("calls", out var callsEl) || callsEl.ValueKind != JsonValueKind.Array)
+                    return (null, "missing 'calls'");
 
-            var toolName = toolEl.GetString()!;
-            if (!registry.TryGet(toolName, out var tool))
-                return (null, $"unknown tool '{toolName}'");
+                var callElements = callsEl.EnumerateArray().ToList();
+                if (callElements.Count == 0)
+                    return (null, "empty 'calls' array");
+                if (callElements.Count > MaxBatchSize)
+                    return (null, $"too many calls in batch (max {MaxBatchSize})");
 
-            if (!root.TryGetProperty("arguments", out var argsEl) || argsEl.ValueKind != JsonValueKind.Object)
-                return (null, "missing 'arguments'");
+                var parsedCalls = new List<ParsedCall>(callElements.Count);
+                foreach (var callEl in callElements)
+                {
+                    var (call, callError) = ParseSingleCall(callEl);
+                    if (call is null)
+                        return (null, callError);
+                    parsedCalls.Add(call);
+                }
 
-            if (!JsonSchemaLiteValidator.TryValidate(tool.JsonSchema, argsEl, out var schemaError))
-                return (null, schemaError);
+                return (new ParsedToolCall("tool_calls", parsedCalls), null);
+            }
 
-            // Clone: argsEl is backed by `doc`, which is disposed at the end of this block.
-            return (new ParsedToolCall("tool_call", toolName, argsEl.Clone()), null);
+            return (null, $"unknown action '{action}'");
         }
+    }
+
+    /// <summary>Reads "tool"/"arguments" off a JSON object — the root object itself for a
+    /// single "tool_call", or one element of the "calls" array for "tool_calls" (C2).</summary>
+    private (ParsedCall? Call, string? Error) ParseSingleCall(JsonElement obj)
+    {
+        if (!obj.TryGetProperty("tool", out var toolEl) || toolEl.ValueKind != JsonValueKind.String)
+            return (null, "missing 'tool'");
+
+        var toolName = toolEl.GetString()!;
+        if (!registry.TryGet(toolName, out var tool))
+            return (null, $"unknown tool '{toolName}'");
+
+        if (!obj.TryGetProperty("arguments", out var argsEl) || argsEl.ValueKind != JsonValueKind.Object)
+            return (null, "missing 'arguments'");
+
+        if (!JsonSchemaLiteValidator.TryValidate(tool.JsonSchema, argsEl, out var schemaError))
+            return (null, schemaError);
+
+        // Clone: argsEl is backed by the enclosing JsonDocument, which is disposed once
+        // TryCompleteAndParseAsync's caller-side using block returns.
+        return (new ParsedCall(toolName, argsEl.Clone()), null);
     }
 
     /// <summary>
@@ -203,13 +287,24 @@ public sealed class ToolCallPlanner(
         sb.AppendLine("3 nap múlva) számold ki a fenti NowUtc+TimeZoneId alapján abszolút \"dueDate\" (yyyy-MM-dd) ");
         sb.AppendLine("formára. Ha konkrét horgony elhangzik, azt részesítsd előnyben a \"none\" helyett.");
         sb.AppendLine();
-        sb.AppendLine("A válaszod KIZÁRÓLAG egyetlen JSON objektum legyen, más szöveg nélkül. Formátum tool-hívásnál:");
+        sb.AppendLine("Ha az üzenet TÖBB, egymással összefüggő végrehajtható utasítást");
+        sb.AppendLine("tartalmaz (pl. \"vegyél fel egy fogorvosi határidőt, ÉS állíts be hozzá egy emlékeztetőt\"),");
+        sb.AppendLine("NE csak az elsőt javasold: adj egy tool-hívás LISTÁT (\"action\":");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"\"tool_calls\"), legfeljebb {MaxBatchSize} tétellel. Ha ennél több");
+        sb.AppendLine("különálló utasítás van, csak az elsőket vedd fel a limitig, a többit hagyd figyelmen kívül.");
+        sb.AppendLine("Egyetlen, önmagában álló utasításnál MARADJ az \"action\":\"tool_call\" formánál.");
+        sb.AppendLine();
+        sb.AppendLine("A válaszod KIZÁRÓLAG egyetlen JSON objektum legyen, más szöveg nélkül. Formátum EGYETLEN tool-hívásnál:");
         sb.AppendLine("""{"action":"tool_call","tool":"<név>","arguments":{...},"userConfirmationText":"<magyar megerősítő kérdés>"}""");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Formátum TÖBB összefüggő tool-hívásnál (legfeljebb {MaxBatchSize}):");
+        sb.AppendLine("""{"action":"tool_calls","calls":[{"tool":"<név1>","arguments":{...}},{"tool":"<név2>","arguments":{...}}]}""");
         sb.AppendLine("Ha nincs illeszkedő szándék:");
         sb.AppendLine("""{"action":"none","reason":"<magyar indoklás>"}""");
 
         return sb.ToString();
     }
 
-    private sealed record ParsedToolCall(string Action, string? Tool, JsonElement Arguments);
+    private sealed record ParsedCall(string Tool, JsonElement Arguments);
+
+    private sealed record ParsedToolCall(string Action, IReadOnlyList<ParsedCall> Calls);
 }

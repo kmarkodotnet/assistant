@@ -47,6 +47,9 @@ export interface SearchResponse {
   answerSources?: string[];
   confidence?: number;
   toolCallProposal?: ToolCallProposal | null;
+  /** Command-módú láncolt (2-3 tételes) javaslat egy kártyán, egy jóváhagyással
+   * (07-llm-melyebb-integracio C2). Egyszerre csak ez VAGY a fenti toolCallProposal van jelen. */
+  toolCallProposalBatch?: ToolCallBatchProposal | null;
   /** Command-módú tisztázó visszakérdezés (07-llm-melyebb-integracio B3) — akkor jelenik meg,
    * ha egy RefMatcher-feloldás több találatot adott. Nincs proposalToken/confirm-kapu ehhez. */
   clarifyQuestion?: string | null;
@@ -83,6 +86,24 @@ export interface ToolCallResult {
   summary: string;
 }
 
+/** 2-3 összefüggő, EGY kártyán jóváhagyandó javaslat (api-design.md §16.3.3,
+ * 07-llm-melyebb-integracio C2). Minden tétel a MEGLÉVŐ ToolCallProposal alakot használja —
+ * saját proposalToken-nel, saját replay-guard-érvényességgel. Nincs batch-szintű token. */
+export interface ToolCallBatchProposal {
+  items: ToolCallProposal[];
+}
+
+/** A `/tool-calls/confirm-batch` egy tételének eredménye — siker/hiba tételenként, nem
+ * batch-szinten (07-llm-melyebb-integracio C2, nincs tranzakciós összevonás). */
+export interface ToolCallBatchItemResult {
+  proposalToken: string;
+  executed: boolean;
+  resultType?: string;
+  resultId?: string;
+  summary?: string;
+  error?: string;
+}
+
 /** A megerősítő kártya kliensoldali állapota — a §16.3 flow-t tükrözi. */
 export type ToolCallStatus = 'pending' | 'executing' | 'executed' | 'rejected';
 
@@ -100,6 +121,11 @@ export interface SearchEntry {
   /** Csak akkor releváns, ha response.toolCallProposal jelen van. */
   toolCallStatus?: ToolCallStatus;
   toolCallResult?: ToolCallResult;
+  /** Csak akkor releváns, ha response.toolCallProposalBatch jelen van
+   * (07-llm-melyebb-integracio C2) — a KÁRTYA egy státusszal rendelkezik (a gombok ez alapján
+   * váltanak), de az eredmény tételenkénti. */
+  toolCallBatchStatus?: ToolCallStatus;
+  toolCallBatchResults?: ToolCallBatchItemResult[];
   /** Igaz, amíg a válasz szövege a qa-stream hubon keresztül folyamatosan épül
    * (07-llm-melyebb-integracio A2) — a chat-buborék ez alapján mutat "gépel..." jelzést. */
   streaming?: boolean;

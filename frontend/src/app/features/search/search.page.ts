@@ -18,8 +18,9 @@ import { SearchFacade } from './services/search.facade';
 import { ChatUserMessageComponent } from './components/chat-user-message.component';
 import { ChatAnswerMessageComponent } from './components/chat-answer-message.component';
 import { ToolCallProposalCardComponent } from './components/tool-call-proposal-card.component';
+import { ToolCallBatchProposalCardComponent } from './components/tool-call-batch-proposal-card.component';
 import { ClarifyCardComponent } from './components/clarify-card.component';
-import type { SearchMode, SearchRequest } from './models/search.dto';
+import type { SearchMode, SearchRequest, ToolCallBatchProposal } from './models/search.dto';
 
 @Component({
   selector: 'app-search-page',
@@ -29,6 +30,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
     ChatUserMessageComponent,
     ChatAnswerMessageComponent,
     ToolCallProposalCardComponent,
+    ToolCallBatchProposalCardComponent,
     ClarifyCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,6 +89,15 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
                     [result]="entry.toolCallResult ?? null"
                     (confirm)="facade.confirmToolCall(proposal.proposalToken)"
                     (reject)="facade.rejectToolCall(proposal.proposalToken)"
+                  />
+                }
+                @if (entry.response.toolCallProposalBatch; as batchProposal) {
+                  <app-tool-call-batch-proposal-card
+                    [proposal]="batchProposal"
+                    [status]="entry.toolCallBatchStatus ?? 'pending'"
+                    [results]="entry.toolCallBatchResults ?? null"
+                    (confirm)="facade.confirmToolCallBatch(batchTokens(batchProposal))"
+                    (reject)="facade.rejectToolCallBatch(batchTokens(batchProposal))"
                   />
                 }
                 @if (entry.response.clarifyQuestion; as question) {
@@ -220,6 +231,10 @@ export class SearchPage implements OnInit, AfterViewInit, OnDestroy {
   private paramSub?: Subscription;
 
   canSubmit = computed(() => this.queryText().trim().length > 0 && !this.facade.loading());
+
+  batchTokens(batch: ToolCallBatchProposal): string[] {
+    return batch.items.map(i => i.proposalToken);
+  }
 
   private scrollEffect = effect(() => {
     // Re-run whenever history or loading changes

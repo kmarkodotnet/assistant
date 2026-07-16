@@ -19,10 +19,12 @@ public sealed class ToolCallPlannerTests
     private static readonly ToolExecutionContext Ctx =
         new(Guid.NewGuid(), null, "Adult", DateTime.UtcNow, "Europe/Budapest");
 
-    private static ITool FakeTool(ToolResolution resolution)
+    private static ITool FakeTool(ToolResolution resolution) => FakeTool("create_reminder", resolution);
+
+    private static ITool FakeTool(string name, ToolResolution resolution)
     {
         var tool = Substitute.For<ITool>();
-        tool.Name.Returns("create_reminder");
+        tool.Name.Returns(name);
         tool.Description.Returns("teszt tool");
         tool.JsonSchema.Returns(JsonDocument.Parse("""
             {"type":"object","additionalProperties":false,"required":["anchorRef"],
@@ -33,9 +35,12 @@ public sealed class ToolCallPlannerTests
         return tool;
     }
 
-    private static ToolCallPlanner BuildPlanner(IAiProvider aiProvider, ITool tool, out IAuditLogger auditLogger)
+    private static ToolCallPlanner BuildPlanner(IAiProvider aiProvider, ITool tool, out IAuditLogger auditLogger) =>
+        BuildPlanner(aiProvider, [tool], out auditLogger);
+
+    private static ToolCallPlanner BuildPlanner(IAiProvider aiProvider, IReadOnlyList<ITool> tools, out IAuditLogger auditLogger)
     {
-        var registry = new ToolRegistry([tool]);
+        var registry = new ToolRegistry(tools);
         var tokenService = new ToolCallTokenService(
             new ToolCallTokenOptions { FeatureEnabled = true, SigningKey = "test-key-0123456789", TtlSeconds = 600 });
         auditLogger = Substitute.For<IAuditLogger>();
@@ -225,6 +230,83 @@ public sealed class ToolCallPlannerTests
         capturingProvider.LastUserPrompt.Should().Contain("emlékeztess Katára");
         capturingProvider.LastUserPrompt.Should().Contain("Kis Kata vagy Nagy Kata");
         capturingProvider.LastUserPrompt.Should().Contain("Kis Kata");
+    }
+
+    // 07-llm-melyebb-integracio C2 — chained batch proposals (max 3, per-item tokens)
+
+    [Fact]
+    public async Task PlanAsync_TwoChainedToolCalls_ReturnsBatchReadyWithBothProposals()
+    {
+        var provider = new SequencedAiProvider("""
+            {"action":"tool_calls","calls":[
+                {"tool":"create_deadline","arguments":{"anchorRef":"fogorvos"}},
+                {"tool":"create_reminder","arguments":{"anchorRef":"fogorvos"}}
+            ]}
+            """);
+        var deadlineTool = FakeTool("create_deadline",
+            new ToolResolution(true, JsonDocument.Parse("""{"anchorRef":"fogorvos"}""").RootElement,
+                "Határidőt hozok létre: fogorvos.", [], [], null));
+        var reminderTool = FakeTool("create_reminder",
+            new ToolResolution(true, JsonDocument.Parse("""{"anchorRef":"fogorvos"}""").RootElement,
+                "Emlékeztetőt hozok létre a fogorvoshoz.", [], [], null));
+        var planner = BuildPlanner(provider, [deadlineTool, reminderTool], out _);
+
+        var result = await planner.PlanAsync("vegyél fel egy fogorvosi határidőt, és állíts be hozzá egy emlékeztetőt is", Ctx, default);
+
+        result.Outcome.Should().Be(ToolPlanOutcome.BatchReady);
+        result.Proposal.Should().BeNull();
+        result.BatchProposal.Should().NotBeNull();
+        result.BatchProposal!.Items.Should().HaveCount(2);
+        result.BatchProposal.Items[0].ToolName.Should().Be("create_deadline");
+        result.BatchProposal.Items[1].ToolName.Should().Be("create_reminder");
+        // Each item gets its OWN token (no shared batch token, C2 "Tilos").
+        result.BatchProposal.Items[0].ProposalToken.Should().NotBe(result.BatchProposal.Items[1].ProposalToken);
+    }
+
+    [Fact]
+    public async Task PlanAsync_BatchOneItemFailsResolve_ReturnsResolveFailedNotPartialBatch()
+    {
+        var provider = new SequencedAiProvider("""
+            {"action":"tool_calls","calls":[
+                {"tool":"create_deadline","arguments":{"anchorRef":"fogorvos"}},
+                {"tool":"create_reminder","arguments":{"anchorRef":"ismeretlen"}}
+            ]}
+            """);
+        var deadlineTool = FakeTool("create_deadline",
+            new ToolResolution(true, JsonDocument.Parse("""{"anchorRef":"fogorvos"}""").RootElement, "s", [], [], null));
+        var reminderTool = FakeTool("create_reminder",
+            ToolResolution.Failure("Nem található feladatot ezzel a névvel: \"ismeretlen\"."));
+        var planner = BuildPlanner(provider, [deadlineTool, reminderTool], out _);
+
+        var result = await planner.PlanAsync("vegyél fel egy fogorvosi határidőt, és emlékeztess ismeretlenre", Ctx, default);
+
+        result.Outcome.Should().Be(ToolPlanOutcome.ResolveFailed);
+        result.Proposal.Should().BeNull();
+        result.BatchProposal.Should().BeNull();
+        result.Message.Should().Contain("Nem található");
+    }
+
+    [Fact]
+    public async Task PlanAsync_BatchExceedsMaxSize_ParseFailed()
+    {
+        const string fourItemBatch = """
+            {"action":"tool_calls","calls":[
+                {"tool":"create_deadline","arguments":{"anchorRef":"a"}},
+                {"tool":"create_deadline","arguments":{"anchorRef":"b"}},
+                {"tool":"create_deadline","arguments":{"anchorRef":"c"}},
+                {"tool":"create_deadline","arguments":{"anchorRef":"d"}}
+            ]}
+            """;
+        var provider = new SequencedAiProvider(fourItemBatch, fourItemBatch);
+        var deadlineTool = FakeTool("create_deadline",
+            new ToolResolution(true, JsonDocument.Parse("{}").RootElement, "s", [], [], null));
+        var planner = BuildPlanner(provider, [deadlineTool], out _);
+
+        var result = await planner.PlanAsync("négy különálló határidőt vegyél fel", Ctx, default);
+
+        result.Outcome.Should().Be(ToolPlanOutcome.ParseFailed);
+        result.BatchProposal.Should().BeNull();
+        provider.CallCount.Should().Be(2); // one corrective retry, still over the limit
     }
 
     private sealed class CapturingAiProvider(string response) : IAiProvider
