@@ -1768,3 +1768,40 @@ appsettings.json`), `Ai:Insights:LookbackDays` (default 7).
 
 **Docs:** `api-design.md` §14.4 (`"WeeklyInsight"` feed-bejegyzés-típus és
 az `actionUrl` deep-link konvenció).
+
+## 07-llm-melyebb-integracio — C4: Vision-bemenet (fotózott dokumentum) — DRAFT, emberi jóváhagyásra vár
+
+**Státusz: NEM implementálva.** A kártya saját explicit "⛔ EMBERI KAPU"
+előírását követve (a vision-modell kiválasztása RAM-igény miatt emberi
+döntés) a felhasználó kifejezetten KUTATÁS+JAVASLATOT kért, modell-
+letöltés/eval-futtatás NÉLKÜL — a tényleges implementáció a
+modellválasztás jóváhagyására vár.
+
+**Elkészült:** `docs/decisions/ADR-0019-vision-modell-valasztas-c4.md`
+— Ollama-könyvtár kutatás alapján (nem élő mérés) összeveti a
+`moondream`/`llava`/`qwen2.5vl` (3b/7b/32b) családot lemez-/RAM-igény
+és dokumentum-OCR-benchmark szempontjából, és **`qwen2.5vl:7b`-t
+javasolja elsődlegesen** (6 GB lemez, ~8 GB RAM, ebben a
+súlyosztályban a legjobb mért OCR-teljesítmény strukturált
+dokumentumokon), `qwen2.5vl:3b`-t konzervatívabb alternatívaként.
+Draft `docker-compose.strong-pc.yml` részlet az ADR-ben, **NEM
+alkalmazva**.
+
+**Konkrét, a modellválasztástól FÜGGETLEN előfeltétel-hiány, amit a
+kutatás közben találtam:** a kártya "olvasd el először... az
+OCR-konfidencia elérhetősége a Tesseract-ágból" pontja hallgatólagosan
+feltételezi, hogy ez a jel ma elérhető — **valójában nem az.**
+`IDocumentTextExtractor.ExtractionResult` mai alakja `(Text,
+ExtractionMethod, Language)`, NINCS Confidence mezője; a
+`TesseractOcrExtractor.ExtractAsync` KISZÁMÍTJA a konfidenciát
+(`page.GetMeanConfidence()`), de ez a lokális változó utána sehol nem
+kerül felhasználásra — holt kód. A C4 "alacsony OCR-konfidenciánál
+aktiválódik" kapuja emiatt ma megvalósíthatatlan e nélkül a (kis,
+alacsony kockázatú) előkészítő javítás nélkül. **Szándékosan NEM
+javítottam ezen az ágon** — a felhasználó kutatás+javaslatot kért,
+kódmódosítás nélkül; ez a C4 tényleges indításának első lépése lesz.
+
+**Következő lépés:** a felhasználó modellválasztása után (1) az
+`ExtractionResult` Confidence-mezőjének bekötése, (2) a választott
+modell lehúzása, (3) élő eval `eval/scanned/`-en (OCR vs. vision vs.
+hibrid), (4) a compose-draft alkalmazása.
