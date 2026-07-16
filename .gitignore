@@ -28,6 +28,10 @@ full_tests/.auth/
 # Coverage (ci/coverage-report, TD3) — collected/generated locally or in CI, never committed
 coverage/
 coverage-report/
+
+# DB dumps/backups — may contain real family data (documents, financial/medical records,
+# audit logs), never committed regardless of when/why they were taken
+scripts/*.dump
 *.cobertura.xml
 
 # Build results
