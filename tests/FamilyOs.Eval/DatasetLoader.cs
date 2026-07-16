@@ -82,4 +82,13 @@ public static class DatasetLoader
             .Select(l => JsonSerializer.Deserialize<IntentCase>(l, JsonOptions)!)
             .ToList();
     }
+
+    public static IReadOnlyList<FollowupCase> LoadFollowups()
+    {
+        var path = Path.Combine(EvalRoot, "datasets", "followups.jsonl");
+        return File.ReadAllLines(path)
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Select(l => JsonSerializer.Deserialize<FollowupCase>(l, JsonOptions)!)
+            .ToList();
+    }
 }
