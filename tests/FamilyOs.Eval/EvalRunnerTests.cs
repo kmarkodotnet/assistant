@@ -1,7 +1,12 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Ai;
+using FamilyOs.Application.Common.Abstractions;
+using FamilyOs.Application.Common.Options;
+using FamilyOs.Domain.Enums;
 using FamilyOs.Application.Search.Intent;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Eval;
 
@@ -31,6 +36,7 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
         var summarizeMetric = await EvaluateSummarizeAsync(documents);
         var emailMetric = await EvaluateEmailClassificationAsync(emails);
         var intentMetric = EvaluateIntentClassifier(intents);
+        var queryPlannerMetric = await EvaluateQueryPlannerAsync(intents);
         var (retrievalMetric, qaMetric) = await EvaluateRetrievalAndQaAsync(documents, questions);
 
         var result = new
@@ -47,6 +53,7 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
                 summarize = summarizeMetric,
                 qa = qaMetric,
                 intentClassifier = intentMetric,
+                queryPlanner = queryPlannerMetric,
                 retrieval = retrievalMetric,
             },
         };
@@ -159,6 +166,70 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
     {
         var correct = intents.Count(i => IntentClassifier.Classify(i.Query).intent.ToString() == i.ExpectedIntent);
         return new { accuracy = (double)correct / intents.Count };
+    }
+
+    /// <summary>
+    /// B1 (07-llm-melyebb-integracio) A/B measurement: heuristic-only vs. two-stage
+    /// (heuristic + LLM QueryPlanner, only consulted below 0.5 confidence) routing accuracy on
+    /// the SAME intents.jsonl set. Reports the escalated subset separately — that is where B1
+    /// can actually move the needle, since a confident heuristic result is never overridden.
+    /// </summary>
+    private async Task<object> EvaluateQueryPlannerAsync(IReadOnlyList<IntentCase> intents)
+    {
+        var planner = new QueryPlanner(
+            fixture.ProviderFactory.GetProvider(),
+            Options.Create(new QueryPlannerOptions { Enabled = true }),
+            new NoOpAuditLogger());
+
+        var nowUtc = DateTime.UtcNow;
+        var escalated = 0;
+        var heuristicCorrectOnEscalated = 0;
+        var twoStageCorrectOnEscalated = 0;
+        var twoStageCorrectOverall = 0;
+
+        foreach (var i in intents)
+        {
+            var (heuristicIntent, confidence) = IntentClassifier.Classify(i.Query);
+            var heuristicLabel = heuristicIntent.ToString();
+            var twoStageLabel = heuristicLabel;
+
+            if (confidence < 0.5)
+            {
+                escalated++;
+                if (heuristicLabel == i.ExpectedIntent) heuristicCorrectOnEscalated++;
+
+                var plan = await planner.PlanAsync(i.Query, userAccountId: null, nowUtc, "Europe/Budapest", default);
+                if (plan is not null)
+                    twoStageLabel = plan.Intent.ToString();
+
+                if (twoStageLabel == i.ExpectedIntent) twoStageCorrectOnEscalated++;
+            }
+
+            if (twoStageLabel == i.ExpectedIntent) twoStageCorrectOverall++;
+        }
+
+        return new
+        {
+            overall = new
+            {
+                heuristicOnlyAccuracy = (double)intents.Count(i => IntentClassifier.Classify(i.Query).intent.ToString() == i.ExpectedIntent) / intents.Count,
+                twoStageAccuracy = (double)twoStageCorrectOverall / intents.Count,
+            },
+            escalatedSubset = new
+            {
+                count = escalated,
+                heuristicOnlyAccuracy = escalated == 0 ? (double?)null : (double)heuristicCorrectOnEscalated / escalated,
+                twoStageAccuracy = escalated == 0 ? (double?)null : (double)twoStageCorrectOnEscalated / escalated,
+            },
+        };
+    }
+
+    private sealed class NoOpAuditLogger : IAuditLogger
+    {
+        public Task LogAsync(
+            AuditAction action, Guid? userAccountId, string? entityType = null, Guid? entityId = null,
+            string? ipAddress = null, string? userAgent = null, string? detailsJson = null, CancellationToken ct = default)
+            => Task.CompletedTask;
     }
 
     private async Task<(object Retrieval, object Qa)> EvaluateRetrievalAndQaAsync(

@@ -18,3 +18,18 @@
 {"id": "i-18", "query": "Mit döntöttünk a nyári szabadságról?", "expectedIntent": "Summarize"}
 {"id": "i-19", "query": "Röviden mit lehet tudni a biztosításokról?", "expectedIntent": "Summarize"}
 {"id": "i-20", "query": "Adj egy összefoglalást a gyerek egészségügyi állapotáról", "expectedIntent": "Summarize"}
+{"id": "i-21", "query": "Nagyjából mekkora terhet jelentett a gázszámla az elmúlt fél évben?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-22", "query": "Körülbelül mekkora kiadásunk volt gyógyszerekre a nyáron?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-23", "query": "Összeadva mennyibe kerültek a szülinapi ajándékok idén?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-24", "query": "Mi jött össze költségben a szabadság alatt?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-25", "query": "Sorold fel az aktív feladatainkat, kérlek.", "expectedIntent": "Filter", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-26", "query": "Add meg az aktuális dokumentumok teljes körét.", "expectedIntent": "Filter", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-27", "query": "Szeretném áttekinteni a nyitva lévő tennivalókat egyben.", "expectedIntent": "Filter", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-28", "query": "Milyen napra esik a biztosítás megújítása?", "expectedIntent": "Lookup", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-29", "query": "Meddig érvényes még a garancia a mosógépre?", "expectedIntent": "Lookup", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-30", "query": "Pontosan melyik napon esedékes a következő biztosítási részlet?", "expectedIntent": "Lookup", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-31", "query": "Elakadtam, nem találom, hogy hova tettem a garanciajegyet.", "expectedIntent": "Find", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-32", "query": "Nincs meg a szerződésem, elveszett valahol a fájlok között.", "expectedIntent": "Find", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-33", "query": "Adj egy gyors áttekintést a közelmúlt fontos híreiről a családban.", "expectedIntent": "Summarize", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-34", "query": "Szeretnék egy tömör képet kapni arról, mi történt mostanában az egészségügyi ügyeinkben.", "expectedIntent": "Summarize", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-35", "query": "Vázold fel nekem, hogyan alakult a nyaralás megszervezése eddig.", "expectedIntent": "Summarize", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}

@@ -1072,3 +1072,72 @@ kártyához képest, és a viselkedést a facade-szintű vitest-tesztek már
 determinisztikusan lefedik. A MEGLÉVŐ 7 keresés-e2e teszt (amik nem
 mockolják a `/hubs/qa-stream`-et) már ma is igazolja a sima útra
 esést — ha a hub elérhetetlen, a keresés változatlanul működik.
+
+## 07-llm-melyebb-integracio — B1: LLM-alapú lekérdezés-tervező (kétlépcsős router)
+
+**Megvalósítva:**
+- `QueryPlanner` (Application/Ai) — a `ToolCallPlanner`-rel azonos szigorú-
+  JSON protokoll: `JsonBlockExtractor` + egy korrekciós retry + minden
+  hívás után `AiCall` audit-bejegyzés (siker/hiba egyaránt). Kimenete:
+  `intent` (`filter|lookup|find|summarize|aggregate|qa`) + opcionális
+  `filters` (`topics`, `familyMember`, `dateRange`, `docKinds`) +
+  `rewrittenQuery` + `confidence`. Kikapcsolható:
+  `Ai:QueryPlanner:Enabled` (default true).
+- `QueryModeRouter` (Application/Search/Handlers) — a kétlépcsős döntés
+  KIEMELVE a `SearchHandler`-ből egy önálló, `FilterSearchHandler` és
+  társai nélkül (tehát `sealed`/DB-függő osztályok nélkül) egységtesztelhető
+  osztályba: a heurisztikus `IntentClassifier` marad a gyorsút, a
+  `QueryPlanner` CSAK 0.5 alatti heurisztikus konfidenciánál fut le, és
+  soha nem írja felül egy magabiztos heurisztikai döntést.
+- `QueryPlanFilterResolver` — a tervező szöveges `filters` mezőit a
+  meglévő `SearchRequest` mezőkre fordítja: téma-NÉV → `TopicSlugs`
+  (`RefMatcher` a `Topic.Name`-en), családtag-NÉV → `RelatedFamilyMemberId`
+  (`RefMatcher` a `FullName`/`DisplayName`-en, pontosan az
+  `AssignDocumentTool`-ban is használt "soha nem tippel" — ambiguitásnál/
+  nem-találatnál csendben eldobja — mintával), `dateRange` → `From`/`To`
+  közvetlenül. **Tudatosan NEM alkalmazza a `docKinds`-ot** — nincs
+  dokumentum-típus fogalom a jelenlegi sémában, és ennek bevezetése
+  túlmutatna a kártya keretein ("Tilos: a search-handler kontraktjainak
+  módosítása").
+- A `SearchHandler` maga változatlan felelősségű maradt (csak a
+  `QueryModeRouter`-t hívja `mode == Auto` esetén) — a `FilterSearchHandler`
+  és a többi al-handler kontraktja NEM változott.
+
+**Élő A/B mérés (elfogadási kritérium — "intent-accuracy ≥ baseline,
+alacsony konfidenciás ragozott kérdések javulnak"):** az `eval/datasets/
+intents.jsonl` 15 új, kifejezetten a heurisztika vak foltjára célzott
+esettel bővült (körülírt/ragozott kifejezések, amik EGYETLEN
+kulcsszó-listát sem találnak el — ellenőrzött, mind 0.4-es heurisztikus
+konfidenciával futnak). Ugyanazon a 35 esetes teljes készleten, éles
+`qwen3-coder:30b` modellel mérve:
+
+| | heurisztika-csak | kétlépcsős (B1) |
+|---|---|---|
+| Teljes készlet (35 eset) | 62,9% | **100%** |
+| Alacsony konfidenciás részhalmaz (15 eset) | 13,3% | **100%** |
+
+A 15 alacsony-konfidenciás esetből mind a 15-öt helyesen sorolta be a
+tervező (`Aggregate`/`Filter`/`Lookup`/`Summarize` — a heurisztika ezeket
+szinte mind a "Find" alapértelmezésre esett vissza), miközben a
+magabiztos (≥0.5) heurisztikus döntéseket egyáltalán nem érintette — ez
+pontosan a kártya tervezési elve ("a heurisztika marad a gyorsút").
+A mérés az `eval/datasets/intents.jsonl`-en és a valódi `QueryPlanner`
+osztályon fut (nem mock), egy erre a célra írt, nem commitolt scratch
+konzol-eszközzel — a `FamilyOs.Eval` projektbe egy `EvaluateQueryPlannerAsync`
+metódus is bekerült (`make eval` részeként, Postgres Testcontainers
+mellett), ugyanezt a heurisztika-csak/kétlépcsős A/B-t számolja ki éles
+CI-futáskor is.
+
+**Tesztek:** BE unit — `QueryPlannerTests` (séma-validálás, egy
+korrekciós retry, provider-hiba/parse-hiba esetén csendes `null`-fallback
++ audit-naplózás, letiltva nincs hívás); `QueryModeRouterTests`
+(**a fő elfogadási kritérium**: magas konfidenciánál a `QueryPlanner`
+SOHA nem hívódik — `provider.CallCount == 0`; alacsony konfidenciánál
+a tervező eredménye érvényesül; tervező-hiba esetén csendes visszaesés
+a heurisztikára); `QueryPlanFilterResolverTests` (téma/családtag
+feloldás, ambiguitásnál/nem-találatnál eredeti érték megmarad,
+dátumtartomány-alkalmazás, egyéb mezők megőrzése).
+
+**Config:** `Ai:QueryPlanner:Enabled` (`appsettings.json`, default true)
+— hiba/timeout esetén némán visszaesik a heurisztika eredményére, a
+keresés SOSEM bukhat a tervező miatt.
