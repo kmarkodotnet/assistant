@@ -5,7 +5,9 @@ using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Application.Common.Options;
 using FamilyOs.Domain.Enums;
 using FamilyOs.Application.Search.Intent;
+using FamilyOs.Application.Search.Rrf;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Eval;
@@ -237,8 +239,10 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
     {
         var idToDocumentId = await fixture.SeedCorpusAsync(documents);
         var semanticSearch = new FamilyOs.Infrastructure.Ai.Search.SemanticSearchService(fixture.Db, fixture.Embedder);
+        var queryExpander = new QueryExpander(fixture.ProviderFactory.GetProvider(), NullLogger<QueryExpander>.Instance);
 
         var recallHits = 0;
+        var multiQueryRecallHits = 0;
         var groundedCount = 0;
         var factCoverageRatios = new List<double>();
 
@@ -251,6 +255,11 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
             var expectedDocumentId = idToDocumentId[q.SourceDocId];
             if (hits.Any(h => h.EntityId == expectedDocumentId)) recallHits++;
 
+            // B2 (07-llm-melyebb-integracio) — same corpus/question, WITH multi-query expansion:
+            // measurement only, does not affect the baseline recallAt10 above.
+            if (await EvaluateMultiQueryRecallAsync(queryExpander, semanticSearch, q.Question, expectedDocumentId))
+                multiQueryRecallHits++;
+
             var sources = hits.Take(5).Select(h => (h.ChunkId.ToString(), h.Snippet)).ToList();
             var retrievedIds = sources.Select(s => s.Item1).ToList();
             var answer = await fixture.QaService.AnswerAsync(q.Question, sources);
@@ -262,8 +271,39 @@ public sealed class EvalRunnerTests(EvalFixture fixture) : IClassFixture<EvalFix
             factCoverageRatios.Add(q.ExpectedFacts.Length == 0 ? 1.0 : (double)hits2 / q.ExpectedFacts.Length);
         }
 
-        var retrieval = new { recallAt10 = (double)recallHits / questions.Count };
+        var retrieval = new
+        {
+            recallAt10 = (double)recallHits / questions.Count,
+            multiQueryRecallAt10 = (double)multiQueryRecallHits / questions.Count,
+        };
         var qa = new { groundedness = (double)groundedCount / questions.Count, factCoverage = factCoverageRatios.Average() };
         return (retrieval, qa);
+    }
+
+    /// <summary>
+    /// B2 (07-llm-melyebb-integracio) A/B measurement: expands the question into up to 2
+    /// alternative rephrasings, embeds all query variants, and RRF-fuses the resulting
+    /// entity-ranked lists (the same N-way <see cref="ReciprocalRankFusion.Fuse"/> HybridSearchHandler
+    /// uses) — reports whether the expected document lands in the fused top 10.
+    /// </summary>
+    private async Task<bool> EvaluateMultiQueryRecallAsync(
+        QueryExpander queryExpander,
+        FamilyOs.Infrastructure.Ai.Search.SemanticSearchService semanticSearch,
+        string question,
+        Guid expectedDocumentId)
+    {
+        var alternatives = await queryExpander.ExpandAsync(question, default);
+
+        var rankedLists = new List<IReadOnlyList<Guid>>();
+        foreach (var variant in new[] { question }.Concat(alternatives))
+        {
+            var embedding = await fixture.Embedder.EmbedAsync(variant, EmbeddingPurpose.Query);
+            var hits = await semanticSearch.SearchAsync(
+                embedding, limit: 10, userId: null, role: null, familyMemberId: null, minSimilarity: 0.0);
+            rankedLists.Add(hits.Select(h => h.EntityId).ToList());
+        }
+
+        var fused = ReciprocalRankFusion.Fuse(rankedLists);
+        return fused.Take(10).Any(f => f.id == expectedDocumentId);
     }
 }

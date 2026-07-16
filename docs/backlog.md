@@ -1252,10 +1252,85 @@ fallback, rövid follow-up + `conversation` → kondenzálás lefut és a
 kondenzált kérdés megy tovább, 21 chunkos dokumentumnál a koszinusz-
 rangsorolás helyesen dobja el a kilógó chunkot és pontosan 20-at ad
 tovább). BE integrációs (`AskDocumentQuestionTests` — saját dokumentum
-→ 200, idegen privát dokumentum → 403, ismeretlen ID → 404); **ezt a
-sandboxot futtató Docker/Testcontainers npipe-hiba miatt csak fordítva,
-élesben nem futtatva ellenőriztük** (ugyanaz a korlátozás, ami a teljes
-munkamenet alatt a Postgres-alapú `FamilyOs.Eval`/`FamilyOs.Api.
-IntegrationTests` valódi futtatását is akadályozta — nem ezen kártya
-hozta be). FE vitest (`document-detail.page.spec.ts` — a conversation-
-építő logika: üres history, mezőleképezés, 6-os sapka/legrégebbi eldobása).
+→ 200, idegen privát dokumentum → 403, ismeretlen ID → 404) — **élesben
+lefuttatva, mind a 3 zöld** (lásd a B2 kártya végi jegyzetet: a
+Testcontainers/Docker npipe-hiba, ami korábban ezt (és a teljes
+Postgres-alapú `FamilyOs.Eval`-t) akadályozta a sandboxban, egy explicit
+`DOCKER_HOST=npipe://./pipe/docker_engine` felülírással megkerülhető).
+FE vitest (`document-detail.page.spec.ts` — a conversation-építő logika:
+üres history, mezőleképezés, 6-os sapka/legrégebbi eldobása).
+
+## 07-llm-melyebb-integracio — B2: Multi-query lekérdezés-bővítés
+
+**Megvalósítva:**
+- `QueryExpander` (Application/Ai) — egyetlen olcsó LLM-hívással
+  legfeljebb 2 alternatív átfogalmazást kér (`{"alternatives":[...]}`
+  séma, korrekciós retry NÉLKÜL — B2 tudatosan "olcsó, best-effort"
+  hívás, nem a `ToolCallPlanner`/`QueryPlanner` szigorú protokollja).
+  Bármilyen hiba (provider elérhetetlen, parse-hiba) csendes, CSAK
+  Debug-szinten naplózott üres listát ad — a hívó ilyenkor az eredeti
+  kérdéssel megy tovább, pontosan úgy, mintha a funkció ki lenne kapcsolva.
+- `ReciprocalRankFusion.Fuse` N-listás túlterhelése — a MEGLÉVŐ 2-listás
+  (`fts`, `vector`) overload változatlan default `k=60`-nal MOST már
+  csak egy 1-elemű hívás az új `Fuse(IReadOnlyList<IReadOnlyList<Guid>>, k=60)`
+  overloadra; maga a képlet (Σ 1/(k+rank+1) listánként) NEM változott —
+  csak annyi listát kap, amennyit a hívó ad.
+- `HybridSearchHandler` (a `QaHandler` retrievalje, tehát a Qa-intent
+  útvonal) — `Ai:Search:MultiQuery:Enabled` esetén az eredeti kérdés
+  MELLETT a `QueryExpander` alternatíváit is embeddeli
+  (`IQueryEmbeddingCache`-elve), mindegyikre lefut a szemantikus keresés,
+  és az összes vektor-rangsor + az FTS-rangsor megy az N-listás RRF-be.
+  Kikapcsolva (default) a kód pontosan az 1-embeddinges, 2-listás
+  útvonalra esik vissza — bitre azonos a B2 előttivel.
+- **Tudatos hatókör-szűkítés:** a kártya "Qa/Find intent" hatókört jelöl
+  ki, de a "Find" heurisztika `SearchMode.Semantic`-re térképez, ami a
+  `SemanticSearchHandler`-t hívja — ez az osztály MA sem használ RRF-et
+  (nyers koszinusz-score szerint rendez), tehát ott a "meglévő RRF csak
+  több listát kap" kártya-keret nem alkalmazható közvetlenül; ennek
+  RRF-esítése egy külön, nagyobb változás lenne, ezért a B2 kizárólag a
+  Qa-intent (`HybridSearchHandler`) útvonalra korlátozódik — dokumentálva,
+  jövőbeli kezdeményezésként hagyva.
+
+**Élő A/B mérés (elfogadási kritérium — "recall@10 javulás
+dokumentálva"), a `FamilyOs.Eval` harness 17 kérdéses eval-készletén,
+valós `qwen3-coder:30b` modellel és Postgres-en:**
+
+| | multi-query KI (baseline) | multi-query BE |
+|---|---|---|
+| recall@10 | **94,1%** (16/17) | **88,2%** (15/17) |
+
+**A mérés NEM mutatott javulást — enyhe romlást mutatott** (pontosan 1
+kérdés esett ki). A baseline már eleve nagyon magas (94%), így itt egy
+plafon-hatás érvényesül: a 17 kérdéses készlet nem tartalmaz elég
+"nehéz" (kétértelmű/szinonimákra érzékeny) esetet ahhoz, hogy a
+multi-query hozama megmutatkozzon, miközben az LLM-generált
+átfogalmazások néha ELTÉRÍTIK az RRF-rangsort egy egyébként már
+megtalált helyes találattól. Ez **pontosan az az eredmény, amit a
+kártya defenzív alapértéke (`Enabled: false`) előre vár** — a mérés
+alapján a multi-query bekapcsolása jelenleg NEM javasolt; a
+`Ai:Search:MultiQuery:Enabled` flag változatlanul `false` marad, amíg
+egy nagyobb, kifejezetten "nehéz" (rövid/kétértelmű/szinonima-érzékeny)
+esetekkel bővített mérőkészlet mást nem mutat — hasonlóan ahhoz, ahogy
+a B1 kártyánál a `intents.jsonl`-t kifejezetten a heurisztika vak
+foltjára célzott esetekkel kellett bővíteni ahhoz, hogy a hozam
+látszódjon.
+
+**Sandbox-jegyzet (Docker/Testcontainers):** ez a mérés az ELSŐ ebben a
+munkamenetben, ami ténylegesen lefuttatta a Postgres-alapú
+`FamilyOs.Eval`/`FamilyOs.Api.IntegrationTests`-t — a korábbi kártyáknál
+(A1–A3) dokumentált "Testcontainers npipe-hiba a sandboxban" végül egy
+`DOCKER_HOST=npipe://./pipe/docker_engine` explicit felülírással
+megkerülhetőnek bizonyult (a Docker Desktop `desktop-linux` kontextusa
+egy Testcontainers.NET-tel inkompatibilis URI-formátumot ad vissza).
+Ezzel visszamenőleg az A3 RBAC-integrációs tesztje (`AskDocumentQuestionTests`)
+is élesben lefutott — mind a 3 zöld.
+
+**Tesztek:** BE unit — `ReciprocalRankFusionTests` (az N-listás overload
+2 listával bitre megegyezik a régi 2-argumentumos hívással; 3 listában
+szereplő elem megelőzi az 1 listásat; üres lista-gyűjtemény → üres
+eredmény); `QueryExpanderTests` (érvényes JSON → max 2 alternatíva,
+3+ alternatívánál levágás 2-re, hibás JSON/hiányzó mező/provider-hiba →
+csendes üres lista, KORREKCIÓS RETRY NÉLKÜL — ez a kártya explicit
+"olcsó hívás" döntése).
+**Nem változott:** az RRF `k=60` paramétere és maga a fúziós képlet;
+alapértelmezett bekapcsolás mérés nélkül (a flag `false` marad).
