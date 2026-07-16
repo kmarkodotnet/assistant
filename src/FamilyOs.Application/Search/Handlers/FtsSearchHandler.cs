@@ -73,11 +73,18 @@ public sealed class FtsSearchHandler
 
         if (entityTypes.Contains("notes", StringComparer.OrdinalIgnoreCase))
         {
+            // Visibility mirrors the documents branch above / FamilyOsAuthorizationService.CanReadDocument
+            // (07-llm-melyebb-integracio C1 review, second-opinion finding): a Child must only see
+            // non-private notes related to their OWN family member, not every family member's notes.
             var noteResults = await _db.Notes
                 .AsNoTracking()
                 .Where(n => n.Title.Contains(q) || n.Title.Contains(primaryWord) ||
                             n.Body.Contains(q) || n.Body.Contains(primaryWord))
-                .Where(n => !n.IsPrivate || n.CreatedByUserAccountId == userId)
+                .Where(n =>
+                    role == "Admin"
+                    || (role == "Child"
+                        ? !n.IsPrivate && n.RelatedFamilyMemberId == familyMemberId
+                        : !n.IsPrivate || n.CreatedByUserAccountId == userId))
                 .OrderByDescending(n => n.UpdatedUtc)
                 .Take(req.PageSize)
                 .Select(n => new

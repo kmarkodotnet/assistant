@@ -145,12 +145,15 @@ public sealed class OllamaReadOnlyAgentTests
             ToolCallResponse("nonexistent_tool", new { }),
             FinalAnswerResponse("Nincs ilyen eszközöm, de a rendelkezésre álló adatokból nem tudok választ adni."));
         var registry = new ReadOnlyToolRegistry([]); // registry is empty — the called tool is unknown
-        var agent = BuildAgent(handler, registry, out _);
+        var agent = BuildAgent(handler, registry, out var auditLogger);
 
         var result = await agent.AnswerAsync("kérdés", Ctx, default);
 
         result.Answer.Should().Contain("Nincs ilyen eszközöm");
         handler.CallCount.Should().Be(2); // loop continued instead of crashing
+        await auditLogger.Received(1).LogAsync(
+            AuditAction.AiCall, Ctx.UserAccountId, "ReadOnlyTool:nonexistent_tool",
+            Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

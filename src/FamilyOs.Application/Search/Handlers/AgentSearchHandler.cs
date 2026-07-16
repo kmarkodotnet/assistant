@@ -34,7 +34,22 @@ public sealed class AgentSearchHandler(
             };
         }
 
-        var ctx = new ToolExecutionContext(userId.Value, familyMemberId, role ?? "Adult", DateTime.UtcNow, appOptions.Value.TimeZone);
+        // A missing role claim means an invalid/incomplete session, not "an average adult"
+        // (same reasoning as ConfirmToolCallCommandHandler) — defaulting to "Adult" here would
+        // let a malformed session read non-private family data the tool set's Child-role
+        // filters would otherwise deny (07-llm-melyebb-integracio C1 review, second-opinion
+        // finding: fail-open default was inconsistent with the CanReadTask/CanReadDeadline
+        // tools, which already fail closed for an unrecognized role).
+        if (role is null)
+        {
+            return new SearchResponse
+            {
+                ModeUsed = SearchMode.Agent,
+                Answer = "A munkamenet érvénytelen (hiányzó szerepkör). Kérjük, jelentkezzen be újra.",
+            };
+        }
+
+        var ctx = new ToolExecutionContext(userId.Value, familyMemberId, role, DateTime.UtcNow, appOptions.Value.TimeZone);
         var result = await agentService.AnswerAsync(req.Query, ctx, ct);
 
         return new SearchResponse

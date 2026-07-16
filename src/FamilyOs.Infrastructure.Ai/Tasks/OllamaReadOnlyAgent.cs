@@ -91,6 +91,13 @@ public sealed class OllamaReadOnlyAgent(
     {
         if (!registry.TryGet(call.ToolName, out var tool))
         {
+            // Invariant #5 applies here too (07-llm-melyebb-integracio C1 review, second-opinion
+            // finding): a model calling a non-whitelisted tool name is exactly the anomalous event
+            // worth an audit trail entry, not just a silent error fed back to the model.
+            await auditLogger.LogAsync(
+                AuditAction.AiCall, ctx.UserAccountId, entityType: $"ReadOnlyTool:{call.ToolName}",
+                detailsJson: JsonSerializer.Serialize(new { tool = call.ToolName, ok = false, error = "unknown tool" }, AuditJsonOpts),
+                ct: ct);
             return JsonSerializer.Serialize(new { error = $"Ismeretlen tool: {call.ToolName}" });
         }
 
