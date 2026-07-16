@@ -54,6 +54,10 @@ describe('notificationIcon', () => {
     expect(notificationIcon('DailyDigest')).toBe('📋');
   });
 
+  it('WeeklyInsight → 💡 (07-llm-melyebb-integracio C3)', () => {
+    expect(notificationIcon('WeeklyInsight')).toBe('💡');
+  });
+
   it('unknown type → default bell icon (does not throw)', () => {
     expect(() => notificationIcon('SomeFutureType')).not.toThrow();
     expect(notificationIcon('SomeFutureType')).toBe('🔔');
@@ -67,6 +71,10 @@ describe('notificationIcon', () => {
 describe('notificationLabel', () => {
   it('DailyDigest → "Napi összefoglaló"', () => {
     expect(notificationLabel('DailyDigest')).toBe('Napi összefoglaló');
+  });
+
+  it('WeeklyInsight → "Heti észrevétel" (07-llm-melyebb-integracio C3)', () => {
+    expect(notificationLabel('WeeklyInsight')).toBe('Heti észrevétel');
   });
 
   it('unknown type → generic fallback label (does not throw)', () => {

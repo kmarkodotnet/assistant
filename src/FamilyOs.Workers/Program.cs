@@ -1,4 +1,5 @@
 using FamilyOs.Application.Common.Ai;
+using FamilyOs.Application.Insights;
 using FamilyOs.Infrastructure;
 using FamilyOs.Infrastructure.Ai.DependencyInjection;
 using FamilyOs.Infrastructure.Hangfire;
@@ -74,7 +75,24 @@ var builder = Host.CreateDefaultBuilder(args)
         // Proactive daily/weekly digest (docs/contracts/daily-digest-contract.md, ADR-0011)
         services.Configure<DailyDigestOptions>(ctx.Configuration.GetSection("DailyDigest"));
         services.AddHostedService<DailyDigestJob>();
+
+        // Proactive weekly insights (07-llm-melyebb-integracio C3) — default OFF
+        // (Ai:Insights:Enabled). Registered directly here (not via FamilyOs.Application's
+        // AddApplication, which only FamilyOs.Api calls) since Workers needs its OWN config
+        // binding and DI lifetime for these — see WeeklyInsightsJob's own doc comment for why
+        // this is a Hangfire RECURRING job instead of another poll-loop BackgroundService.
+        services.Configure<WeeklyInsightsOptions>(ctx.Configuration.GetSection(WeeklyInsightsOptions.Section));
+        services.AddScoped<WeeklyInsightsDataGatherer>();
+        services.AddScoped<WeeklyInsightsPlanner>();
+        services.AddTransient<WeeklyInsightsJob>();
     });
 
 var host = builder.Build();
+
+// Monday 08:00 UTC, once a week — the Ai:Insights:Enabled check happens INSIDE
+// WeeklyInsightsJob.RunAsync itself, not by conditionally skipping this registration, so
+// toggling the flag is a config-only change (no redeploy needed to turn it back on/off).
+RecurringJob.AddOrUpdate<WeeklyInsightsJob>(
+    "weekly-insights", job => job.RunAsync(CancellationToken.None), "0 8 * * MON");
+
 await host.RunAsync();

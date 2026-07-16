@@ -7,6 +7,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
 /** Type -> megjelenítési metaadat. Ismeretlen type esetén a default-ra esik vissza. */
 const TYPE_META: Record<string, { icon: string; label: string }> = {
   DailyDigest: { icon: '📋', label: 'Napi összefoglaló' },
+  WeeklyInsight: { icon: '💡', label: 'Heti észrevétel' },
 };
 const DEFAULT_TYPE_META = { icon: '🔔', label: 'Értesítés' };
 

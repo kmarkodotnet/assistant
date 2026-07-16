@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.Configure<QueryPlannerOptions>(configuration.GetSection(QueryPlannerOptions.Section));
         services.Configure<Search.AiMultiQueryOptions>(configuration.GetSection(Search.AiMultiQueryOptions.Section));
         services.Configure<AiAgentOptions>(configuration.GetSection(AiAgentOptions.Section));
+        services.Configure<Insights.WeeklyInsightsOptions>(configuration.GetSection(Insights.WeeklyInsightsOptions.Section));
         services.AddSingleton(BuildToolCallTokenOptions(configuration));
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -85,6 +86,11 @@ public static class DependencyInjection
         services.AddScoped<IReadOnlyTool, ListTasksTool>();
         services.AddScoped<IReadOnlyTool, AggregateFinancialTool>();
         services.AddScoped<IReadOnlyToolRegistry, ReadOnlyToolRegistry>();
+
+        // Proactive weekly insights (07-llm-melyebb-integracio C3) — default OFF
+        // (Ai:Insights:Enabled); the Hangfire recurring job itself lives in FamilyOs.Workers.
+        services.AddScoped<Insights.WeeklyInsightsDataGatherer>();
+        services.AddScoped<Insights.WeeklyInsightsPlanner>();
 
         // In-process replay guard for /tool-calls/confirm (code review finding on c43dd87) —
         // singleton lifetime is required since the whole point is to remember jtis across

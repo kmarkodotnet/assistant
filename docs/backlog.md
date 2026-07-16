@@ -1665,3 +1665,106 @@ dupla-klikk védelem) + típusellenőrzés (`tsc --noEmit`) zöld.
 
 **Docs:** `api-design.md` §16.1 (`toolCallProposalBatch` alak) + új §16.3.3
 (`/tool-calls/confirm-batch`).
+
+## 07-llm-melyebb-integracio — C3: Proaktív insight-ok (heti észrevételek)
+
+**Megvalósítva**, autonóm módon, sonnet modellel.
+
+- **Új `WeeklyInsightsJob` — a kódbázis ELSŐ Hangfire RECURRING job-ja.**
+  Minden korábbi AI-job (`AiJobScheduler`) per-entitás `BackgroundJob.Enqueue`;
+  a `DailyDigestJob` egy poll-loop `BackgroundService` saját napi
+  idempotencia-kulccsal, NEM Hangfire-en át fut. A kártya kifejezetten
+  "Hangfire, az F7-es ai-queue-n" futást kért, ezért `RecurringJob.
+  AddOrUpdate<WeeklyInsightsJob>("weekly-insights", ..., "0 8 * * MON")`
+  (`Program.cs`, host build UTÁN, host run ELŐTT) + `[Queue("ai")]` a
+  `RunAsync`-en — az F7-es dedikált "ai" Hangfire-szerveren fut, nem a
+  "default"-on. A `RunAsync` MINDIG regisztrálva van; az `Ai:Insights:
+  Enabled` (default **false**) kikapcsolót MAGA a `RunAsync` ellenőrzi
+  elsőként — ez azt jelenti, hogy a flag be/kikapcsolása tisztán
+  konfigurációs változás, nem igényel újraindítást a job-regisztráció
+  szintjén.
+- **Application-réteg (`src/FamilyOs.Application/Insights/`), teljesen
+  DB-mentesen tesztelhető magja:**
+  - `WeeklyInsightsDataGatherer` — EGY felhasználó heti adatablakát
+    gyűjti (új dokumentumok, közelgő határidők, pénzügyi összesítés),
+    RBAC-cal, ami PONTOSAN a kanonikus képletet tükrözi
+    (`SemanticSearchService`/`FamilyOsAuthorizationService`/
+    `AggregateSearchHandler`): Admin mindent lát; Child csak a SAJÁT
+    családtagjához kötött, nem-privát tételeket; Adult a nem-privátakat
+    vagy a sajátjait.
+  - **Élesben talált és javított valódi hiba:** a pénzügyi tételek
+    "IssueDate vagy CreatedUtc" hatékony-dátum számítását ELŐSZÖR
+    közvetlenül SQL-ben próbáltam kifejezni — ez `timestamp with time
+    zone` és `timestamp without time zone` keverése miatt
+    `NotSupportedException`-nel bukott éles Postgres ellenében (az
+    EF InMemory/MockDbSet-es unit tesztek ezt NEM buktatták volna le).
+    Javítva az `AggregateSearchHandler`-ben MÁR bevált mintával: az
+    RBAC-szűrt tételeket előbb lekérjük, a hatékony-dátum ablakot
+    memóriában szűrjük. **Ez konkrét bizonyíték arra, hogy a valós
+    Postgres elleni integrációs tesztelés (Testcontainers) ténylegesen
+    talál olyan hibát, amit a mockolt unit tesztek nem.**
+  - `WeeklyInsightsPromptBuilder` — tiszta, oldalhatás-mentes
+    prompt-építés (rendszer- és felhasználói prompt), a `ToolCallPlanner`/
+    `QueryPlanner` bevált mintáját követve.
+  - `WeeklyInsightsPlanner` — ugyanaz a szigorú-JSON protokoll, mint a
+    `ToolCallPlanner`/`QueryPlanner`-nél: 1 korrekciós újrapróbálkozás,
+    majd CSENDES, auditált, ÜRES visszaesés bármilyen parse-/provider-
+    hibánál — egy hibás heti futás SOHA nem jelenik meg hibaként a
+    felhasználónak, egyszerűen nem keletkezik értesítés azon a héten.
+  - `WeeklyInsightsGuard` — a `HallucinationGuard` mintájára: egy
+    észrevétel, ami akár EGYETLEN, a ténylegesen átadott adatok között
+    nem szereplő ID-t hivatkozna, TELJESEN eldobódik (nem részlegesen
+    javítva); a forrás-ID NÉLKÜLI észrevétel is eldobódik (a kártya
+    "MINDEN észrevétel forrás-ID-kkal" követelménye szerint). Max 3
+    tételre vágva.
+- **Szigorúan jelzés, sosem cselekvés:** a job maga SOHA nem hív
+  `ITool`-t és nem ír üzleti adatot. Egy konkrét teendőt javasló
+  észrevétel `ActionUrl`-je a MEGLÉVŐ Command-módú `/search` keresésre
+  mutat (`?q=<url-encoded parancs>&mode=Command`), NEM egy előre aláírt
+  proposal-tokenre — egy ~10 perces TTL-ű token régen lejárt volna, mire
+  a felhasználó napok múlva megnyitja az értesítést. A kattintás a
+  MEGSZOKOTT Command-mód folyamatot indítja (friss token, normál
+  confirm-kapu) — a search-oldal `ngOnInit`-je egy opcionális `mode`
+  query-paramot is elfogad mostantól (korábban csak `q`-t), hogy a
+  deep-link Command módot kényszeríthessen (az `Auto` mód SOHA nem
+  klasszifikál Command-ba magától, lásd `QueryModeRouter`).
+- **Feed-integráció:** a meglévő `NotificationFeed`/`INotificationService`
+  útvonalat használja (`InAppNotificationService`, `Type: "WeeklyInsight"`),
+  ÚJ entitás/migráció NÉLKÜL. Per-felhasználó, per-ISO-hét idempotencia-
+  kulcs (`weekly-insights-{userId}-{isoYear}-W{isoWeek}`), a
+  `DailyDigestJob` napi kulcsának mintájára — de PREFIX-egyezéssel
+  ellenőrizve (nem egzakt), mivel 1-3 sor tartozhat egy héthez.
+  Üres hét/nulla citálható észrevétel esetén NEM íródik idempotencia-
+  jelző (ugyanaz a "DailyDigestContent.IsEmpty" konvenció) — egy
+  esetleges újrafuttatás ilyenkor ártalmatlanul csak újra kiértékeli
+  ugyanazt a hetet.
+- **FE:** a `notifications.page.ts` meglévő `TYPE_META` szótára kapott
+  egy "WeeklyInsight" bejegyzést (💡 ikon, "Heti észrevétel" címke) — a
+  feed maga (lista, olvasottá jelölés, `actionUrl`-navigáció) VÁLTOZATLAN,
+  mert generikusan kezel minden típust.
+
+**Tesztek:** BE unit (`tests/FamilyOs.Application.Tests/Insights/`) —
+`WeeklyInsightsGuardTests` (5: citálható/nem-citálható/forrás nélküli/
+max-3-vágás/vegyes lista); `WeeklyInsightsPromptBuilderTests` (5:
+determinisztikus prompt-tartalom); `WeeklyInsightsPlannerTests` (7: siker,
+hallucinált ID eldobása, retry, mindkétszeri parse-hiba → üres + audit,
+üres `insights` tömb, 3 fölötti vágás, `suggestedCommand` átadása);
+`WeeklyInsightsDataGathererTests` (6: Child/Adult/Admin RBAC dokumentumra/
+határidőre, ablakon kívüli tétel kizárása — a pénzügyi összesítés RBAC-ja
+NEM ide tartozik, lásd alább). BE integrációs (valós Postgres,
+Testcontainers) — `WeeklyInsightsDataGathererRbacTests` (5: Child/Adult/
+Admin × saját/nem-privát/idegen-privát mátrix a pénzügyi összesítésre —
+`FinancialRecord.Document` navigáció miatt `MockDbSet`-tel nem
+tesztelhető, ugyanaz a korlát, mint `AggregateSearchHandlerRbacTests`-nél;
+EZEN a teszten bukott ki élesben a fenti SQL-fordítási hiba). FE —
+`notifications.page.spec.ts` (2 új: `WeeklyInsight` ikon/címke) +
+típusellenőrzés (`tsc --noEmit`) zöld; a `search.page.ts` `mode`
+query-param kiterjesztésének NINCS külön komponens-szintű tesztje (a
+`SearchPage` `ngOnInit`-jének a `q`-kezelése SEM volt eddig tesztelve
+ebben a kódbázisban — arányos döntés, nem új hiányosság bevezetése).
+
+**Config:** `Ai:Insights:Enabled` (default **false**, `FamilyOs.Workers/
+appsettings.json`), `Ai:Insights:LookbackDays` (default 7).
+
+**Docs:** `api-design.md` §14.4 (`"WeeklyInsight"` feed-bejegyzés-típus és
+az `actionUrl` deep-link konvenció).

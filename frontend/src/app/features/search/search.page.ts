@@ -244,11 +244,21 @@ export class SearchPage implements OnInit, AfterViewInit, OnDestroy {
     requestAnimationFrame(() => this.scrollToBottom());
   });
 
+  private static readonly validModes: readonly SearchMode[] =
+    ['Auto', 'Filter', 'Text', 'Semantic', 'Qa', 'Command', 'Agent'];
+
   ngOnInit(): void {
     this.facade.loadSaved();
     this.paramSub = this.route.queryParamMap.subscribe(params => {
       const q = params.get('q')?.trim();
       if (q) {
+        // Optional ?mode= (07-llm-melyebb-integracio C3 — a weekly-insight deep link forces
+        // Command mode, since Auto never classifies into Command on its own). Falls back to
+        // the current selectedMode (Auto by default) for any other/missing/invalid value.
+        const modeParam = params.get('mode');
+        if (modeParam && (SearchPage.validModes as string[]).includes(modeParam)) {
+          this.selectedMode = modeParam as SearchMode;
+        }
         this.queryText.set(q);
         void this.submit();
         void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });

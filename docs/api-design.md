@@ -552,6 +552,30 @@ Mindegyik 200 + frissített `TaskDto`. Audit log bejegyzés keletkezik.
 ### 14.3 `POST /api/v1/notifications/read-all`
 - 204.
 
+### 14.4 `"WeeklyInsight"` feed-bejegyzés-típus (07-llm-melyebb-integracio C3)
+Egy proaktív heti Hangfire-job (`FamilyOs.Workers.Services.WeeklyInsightsJob`, a dedikált "ai"
+queue-n, lásd F7) legfeljebb 3, forrás-hivatkozott, magyar nyelvű észrevételt ír a §14.1 feed-be
+felhasználónként, hetente egyszer — `Ai:Insights:Enabled` (default **false**) mögött, opt-in.
+**Szigorúan jelzés, sosem cselekvés:** a job maga SOHA nem hív ITool-t/ír adatot; ha egy
+észrevétel egy konkrét teendőt javasol, az `actionUrl` a MEGLÉVŐ Command-módú keresésre
+mutat, EGY friss, kattintáskor generált javaslattal (nem egy előre aláírt, előre lejáró
+tokennel — egy napok múlva olvasott értesítésnél egy ~10 perces token már régen lejárt volna):
+```json
+{
+  "type": "WeeklyInsight",
+  "title": "Heti észrevétel",
+  "body": "A gázszámla határideje 3 nap múlva jár le, és még nincs hozzá emlékeztető.",
+  "actionUrl": "/search?q=%C3%81ll%C3%ADts%20be%20eml%C3%A9keztet%C5%91t...&mode=Command"
+}
+```
+- A kattintás a meglévő `/search` oldalra navigál, ami a `q`/`mode` query-paramokat olvasva
+  automatikusan elindítja a Command-módú keresést — onnantól a §16.1/§16.3 megszokott
+  javaslat/jóváhagyás folyamata fut, változtatás nélkül.
+- Forrás-validálás (`WeeklyInsightsGuard`, a `HallucinationGuard` mintájára): egy olyan
+  észrevétel, ami akár egyetlen, a hét tényleges adatai között nem szereplő ID-t is hivatkozna,
+  TELJESEN eldobódik (nem részlegesen javítva) — minden megjelenő észrevétel forrás-ID-i
+  garantáltan valós tételekre mutatnak.
+
 ---
 
 ## 15. Suggestions inbox
