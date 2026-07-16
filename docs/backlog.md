@@ -1920,3 +1920,62 @@ törölte az összes alkalmazás-adatot a felhasználók/családtagok és a
 témák KIVÉTELÉVEL — ez tiszta tesztkörnyezetet ad ehhez a funkcióhoz
 (és a jövőbeli munkához), a valós, meglévő 5 témával (`egeszsegugy`,
 `feladat`, `szamla`, `erd`, `other`).
+
+## Gmail-fiók csatlakoztatás 500-as hibájának javítása (`app.source.config_json` oszloptípus)
+
+**A felhasználó jelentése:** Gmail-fiók csatlakoztatásakor a UI 500-as
+"Belső hiba"-t adott vissza.
+
+**Root cause (API-konténer logjából azonosítva):**
+`ConnectGmailCommandHandler.Handle`-ben `Npgsql.PostgresException:
+22P02: invalid input syntax for type json`. Az `app.source.config_json`
+oszlop `jsonb`-nek volt tipizálva, DE minden író útvonal (ez a handler,
+és `GmailIngestionService`) egy TITKOSÍTOTT blob-ot ír bele
+(`ISourceConfigProtector.Protect` — ASP.NET Core Data Protection,
+base64 titkosított szöveg), SOHA nem nyers JSON-t. Postgres jogosan
+utasította el, mert a titkosított szöveg szintaktikailag nem érvényes
+JSON. **A meglévő unit teszt ezt NEM tudta elkapni**, mert a
+`ISourceConfigProtector`-t mockolja — sosem ér el egy valós oszlopot.
+
+**Megvalósítva:**
+- `SourceConfiguration.cs`: `ConfigJson` oszloptípus `jsonb` → `text`
+  (a tartalma sosem volt ténylegesen JSON, mindig titkosított blob).
+- Új migráció: `20260716220000_FixSourceConfigJsonColumnType.cs` —
+  **kézzel írva**, NEM a `dotnet ef migrations add` scaffolderrel
+  (lásd alább, miért).
+- A javítás azonnal alkalmazva a futó éles adatbázisra is (közvetlen
+  SQL-lel, a `dotnet ef database update` design-time kapcsolati
+  string hiánya miatt) — `ALTER COLUMN ... TYPE text` + a
+  `'{}'::jsonb` alapértelmezés `'{}'::text`-re javítva.
+
+**⚠ FONTOS, KÜLÖN talált, súlyos, MEGLÉVŐ infrastruktúra-hiba (nem ez a
+kártya vezette be, csak eközben bukkant rá):** a `dotnet ef migrations
+add` parancs futtatásakor egy KATASZTROFÁLIS méretű migráció
+scaffoldolódott — a teljes séma nagy részét (dokumentum, jegyzet,
+feladat, határidő, téma, címke, garancia, orvosi/pénzügyi rekord,
+forrás stb. — kb. 26 tábla) DROP+CREATE-elte volna. **Ok:**
+`FamilyOsDbContextModelSnapshot.cs` súlyosan elavult — csak 5 táblát
+ismer (`ai_processing_job`, `family_member`, `pending_invite`,
+`revoked_session`, `user_account`) a ténylegesen alkalmazott 24
+migráció (`app.__ef_migrations_history`) által létrehozott ~30-ból.
+A migrációs FÁJLOK és az adatbázisban rögzített előzmény teljesen
+összhangban vannak egymással (24/24 egyezik) — KIZÁRÓLAG a snapshot
+fájl (ami csak a `migrations add` diff-hez kell, a `database update`-
+hez NEM) van szinkronból kikerülve, valószínűleg már hosszú ideje.
+**Ez azt jelenti, hogy `dotnet ef migrations add` jelenleg NEM
+biztonságosan használható ebben a repóban**, amíg valaki gondosan,
+külön feladatként újra nem generálja a snapshotot a teljes aktuális
+modellhez igazítva. A most hozzáadott migráció emiatt kézzel lett
+megírva (a `20260712000001_RelaxReminderAnchorConstraint` mintájára,
+ami — utólag látható — ugyanezen okból már korábban is kézzel készült),
+Designer.cs fájl nélkül (az csak a scaffolder-eszközökhöz kell,
+`database update`-hez nem). **Javaslat:** külön, célzott kártya a
+snapshot-újragenerálásra, mielőtt bárki legközelebb valódi
+`dotnet ef migrations add`-ot próbál futtatni.
+
+**Tesztek:** BE integrációs (valós Postgres, Testcontainers, friss DB —
+ez a 25 migráció, beleértve az újat is, hibátlan végigfutását is
+igazolja) — `ConnectGmailCommandHandlerIntegrationTests` (2 új: valós
+`DataProtectionSourceConfigProtector`-ral — NEM mockolt — sikeresen
+lefut a Gmail-csatlakoztatás; második hívás a meglévő sort frissíti,
+nem duplikál).

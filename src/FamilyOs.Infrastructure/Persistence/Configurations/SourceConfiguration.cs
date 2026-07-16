@@ -23,9 +23,14 @@ internal sealed class SourceConfiguration : IEntityTypeConfiguration<Source>
             .HasConversion<string>()
             .HasMaxLength(50);
 
+        // NOT jsonb: despite the property's name, every write path (ConnectGmailCommandHandler,
+        // GmailIngestionService) stores an ENCRYPTED blob here (ISourceConfigProtector.Protect,
+        // ASP.NET Core Data Protection — a base64 ciphertext), never raw JSON. jsonb rejects that
+        // at the Postgres level ("invalid input syntax for type json") the moment real encryption
+        // is used, since a unit test mocking the protector never exercises the real column type.
         builder.Property(x => x.ConfigJson)
             .IsRequired()
-            .HasColumnType("jsonb");
+            .HasColumnType("text");
 
         builder.Property(x => x.IsActive)
             .IsRequired();
