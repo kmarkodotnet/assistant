@@ -1207,3 +1207,55 @@ a `conversation` a clarify-fordulót tartalmazza.
 **Nem változott:** a confirm/token flow (ADR-0011) — a `Clarify` ág
 sosem generál proposalToken-t, a `ToolCallTokenService`/replay-guard
 kódja érintetlen.
+
+## 07-llm-melyebb-integracio — A3: Dokumentum-chat (detail-oldali kérdezés)
+
+**Megvalósítva:**
+- `POST /api/v1/documents/{id}/ask` (`AskDocumentQuestionQuery`/Handler,
+  `Application.Documents.AskDocumentQuestion`) — RBAC (`CanReadDocument`)
+  a legelején: hiányzó dokumentumnál 404, nem olvasható (idegen privát)
+  dokumentumnál 403, MIELŐTT bármilyen retrieval elindulna.
+- Retrieval KIZÁRÓLAG a kiválasztott dokumentum saját chunkjaira szűkítve
+  (nincs globális keresés/RRF): legfeljebb 20 chunkig egyszerű
+  `ChunkIndex` sorrend (a legtöbb dokumentum ennyibe belefér); afölött a
+  kérdéshez legrelevánsabb 20 chunkot koszinusz-hasonlósággal választja
+  ki — memóriában számolva (nem `pgvector <=>` raw SQL-lel), hogy az
+  Application réteg adatbázis-szolgáltatótól független maradjon; a
+  hasonlítás egyetlen dokumentum chunkjaira korlátozódik, sosem a teljes
+  korpuszra.
+- A meglévő `OllamaQuestionAnswerer`/`qa-magyar` prompt fut VÁLTOZATLANUL
+  — a kártya "MEGLÉVŐ QA-prompt fut" döntése szerint semmilyen
+  dokumentum-specifikus promptváltozat nem készült.
+  `HallucinationGuard.Validate` ugyanúgy fut, mint a globális Q&A-nál.
+- `conversation` (A1 mintája): opcionális, az utolsó legfeljebb 6
+  fordulat a dokumentum-chatből; a meglévő `QaHandler.ShouldCondense`
+  heurisztikát és `IQuestionCondenser`-t újrahasznosítja rövid/névmással
+  kezdődő follow-upoknál.
+- FE: új "Kérdezz" fül a dokumentum-részletoldalon (`document-detail.
+  page.ts`) — chat-buborék UI, `DocumentsApiService.askQuestion`, a
+  conversation-építés ugyanazt a "6 forduló, régi eldobva" szabályt
+  követi, mint a keresés A1-es `search.facade.ts`-e.
+
+**Arányossági döntés — NEM streamelt:** a kártya kifejezetten
+elfogadhatónak jelöli a nem-streamelt első verziót, ha A2 más sorrendben
+készül el — mivel jelen esetben A2 MÁR kész volt, felmerült a
+`/hubs/qa-stream` bekötése ide is, de ez egy MÁSODIK, különálló
+Q&A-felületet jelentene ugyanazon SignalR-csatornán (más request-alak,
+más hub-metódus-igény), ami a kártya 1,5 napos keretéhez képest
+aránytalan hozam/erőfeszítés arányú lett volna egy detail-oldali
+kényelmi panelhez — dokumentálva, jövőbeli kezdeményezésként hagyva.
+
+**Tesztek:** BE unit (`AskDocumentQuestionQueryHandlerTests` — 404/403,
+üres dokumentum → "nincs kinyert szöveg" válasz QaService-hívás nélkül,
+guard-validált happy path, nem-létező chunkra hivatkozó válasz →
+fallback, rövid follow-up + `conversation` → kondenzálás lefut és a
+kondenzált kérdés megy tovább, 21 chunkos dokumentumnál a koszinusz-
+rangsorolás helyesen dobja el a kilógó chunkot és pontosan 20-at ad
+tovább). BE integrációs (`AskDocumentQuestionTests` — saját dokumentum
+→ 200, idegen privát dokumentum → 403, ismeretlen ID → 404); **ezt a
+sandboxot futtató Docker/Testcontainers npipe-hiba miatt csak fordítva,
+élesben nem futtatva ellenőriztük** (ugyanaz a korlátozás, ami a teljes
+munkamenet alatt a Postgres-alapú `FamilyOs.Eval`/`FamilyOs.Api.
+IntegrationTests` valódi futtatását is akadályozta — nem ezen kártya
+hozta be). FE vitest (`document-detail.page.spec.ts` — a conversation-
+építő logika: üres history, mezőleképezés, 6-os sapka/legrégebbi eldobása).

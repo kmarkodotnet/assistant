@@ -1,7 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent, HttpHeaders, HttpRequest } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { DocumentDto, DocumentDetailDto, DocumentListResponse, DocumentTextDto } from '../models/document.dto';
+import type {
+  DocumentDto,
+  DocumentDetailDto,
+  DocumentListResponse,
+  DocumentTextDto,
+  DocumentConversationTurn,
+  DocumentAskResponse,
+} from '../models/document.dto';
 import type { DocumentFilter } from '../models/document-filter.model';
 
 export interface ClassificationTagDto {
@@ -85,5 +92,10 @@ export class DocumentsApiService {
 
   removeTopic(id: string, topicId: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}/topics/${topicId}`);
+  }
+
+  /** 07-llm-melyebb-integracio A3 — dokumentum-scope-olt Q&A, nincs globális keresés. */
+  askQuestion(id: string, question: string, conversation?: DocumentConversationTurn[]): Observable<DocumentAskResponse> {
+    return this.http.post<DocumentAskResponse>(`${this.base}/${id}/ask`, { question, conversation });
   }
 }

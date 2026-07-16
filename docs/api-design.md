@@ -382,6 +382,45 @@ csússzanak el.
 - 202 + queued job ID-k.
 - **Policy:** `RequireAdult` + row-level.
 
+### 7.13 `POST /api/v1/documents/{id}/ask` (07-llm-melyebb-integracio A3)
+
+Dokumentum-scope-olt Q&A a detail-oldalon — a retrieval KIZÁRÓLAG ennek az
+egy dokumentumnak a chunkjaira szűkül, nincs globális keresés/RRF.
+
+Request:
+```json
+{
+  "question": "Mennyi az önrész?",
+  "conversation": [
+    { "question": "Milyen típusú a biztosítás?", "answerSummary": "CASCO.", "referencedIds": [] }
+  ]
+}
+```
+- `conversation` (opcionális, 07-llm-melyebb-integracio A1 mintája): az utolsó
+  legfeljebb 6 fordulat a dokumentum-chatből — ugyanaz a kondenzálási
+  heurisztika fut (rövid/névmással kezdődő follow-up esetén), mint a
+  globális Q&A-nál.
+
+Response:
+```json
+{
+  "answer": "Az önrész 50 000 forint.",
+  "answerSources": ["7f3e...-chunk-id"],
+  "confidence": 0.9
+}
+```
+- **RBAC:** `CanReadDocument` a kérés elején — idegen privát dokumentumnál
+  `403`, nem létező `id`-nál `404`.
+- Legfeljebb 20 chunk megy a QA-promptba; ha a dokumentumnak ennél több
+  chunkja van, a kérdéshez legrelevánsabb 20-at választja ki koszinusz-
+  hasonlóság alapján (ugyanaz az elv, mint a globális szemantikus
+  keresésnél, csak erre az egy dokumentumra szűkítve).
+- A `HallucinationGuard` ugyanúgy fut, mint a globális Q&A-nál — nem
+  létező forrásra hivatkozó válasz elutasítva, fallback-szöveggel.
+- **Rate limit:** ugyanaz az `ai` policy, mint a `/search` `qa` módnál.
+- Nem streamelt (A2 SignalR-csatornáját ehhez a kártyához nem kötöttük
+  be — lásd backlog.md, arányossági döntés).
+
 ---
 
 ## 8. Notes
