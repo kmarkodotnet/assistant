@@ -1,4 +1,4 @@
-export type SearchMode = 'Auto' | 'Filter' | 'Text' | 'Semantic' | 'Qa' | 'Command';
+export type SearchMode = 'Auto' | 'Filter' | 'Text' | 'Semantic' | 'Qa' | 'Command' | 'Agent';
 
 /** Egy korábbi beszélgetés-fordulat (07-llm-melyebb-integracio A1) — a kontextus a
  * kérésben utazik, nincs szerveroldali beszélgetés-perzisztencia. */

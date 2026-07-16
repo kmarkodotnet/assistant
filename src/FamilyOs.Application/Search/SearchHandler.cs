@@ -12,6 +12,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
     private readonly HybridSearchHandler _hybridHandler;
     private readonly QaHandler _qaHandler;
     private readonly CommandHandler _commandHandler;
+    private readonly AgentSearchHandler _agentHandler;
     private readonly QueryModeRouter _modeRouter;
 
     public SearchHandler(
@@ -21,6 +22,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         HybridSearchHandler hybridHandler,
         QaHandler qaHandler,
         CommandHandler commandHandler,
+        AgentSearchHandler agentHandler,
         QueryModeRouter modeRouter)
     {
         _filterHandler = filterHandler;
@@ -29,6 +31,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         _hybridHandler = hybridHandler;
         _qaHandler = qaHandler;
         _commandHandler = commandHandler;
+        _agentHandler = agentHandler;
         _modeRouter = modeRouter;
     }
 
@@ -51,6 +54,8 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
                 ? _qaHandler.SearchStreamAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken)
                 : _qaHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken)),
             SearchMode.Command => await _commandHandler.SearchAsync(
+                req, userId, command.UserFamilyMemberId, command.UserRole, cancellationToken),
+            SearchMode.Agent => await _agentHandler.SearchAsync(
                 req, userId, command.UserFamilyMemberId, command.UserRole, cancellationToken),
             _ => await _hybridHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
         };

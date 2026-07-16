@@ -77,6 +77,7 @@ public static class AiServiceRegistration
         services.AddScoped<IQuestionAnswerService, OllamaQuestionAnswerer>();
         services.AddScoped<IQuestionAnswerStreamService, OllamaQuestionAnswererStreaming>();
         services.AddScoped<IQuestionCondenser, OllamaQuestionCondenser>();
+        services.AddScoped<IReadOnlyAgentService, OllamaReadOnlyAgent>();
 
         // Email ingestion
         services.AddScoped<IEmailIngestionService, GmailIngestionService>();

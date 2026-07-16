@@ -1,6 +1,7 @@
 using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Ai;
+using FamilyOs.Application.Ai.ReadOnlyTools;
 using FamilyOs.Application.Ai.Tools;
 using FamilyOs.Application.Auth;
 using FamilyOs.Application.Auth.Options;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         services.Configure<LoginThrottleOptions>(configuration.GetSection("RateLimiting:Login"));
         services.Configure<QueryPlannerOptions>(configuration.GetSection(QueryPlannerOptions.Section));
         services.Configure<Search.AiMultiQueryOptions>(configuration.GetSection(Search.AiMultiQueryOptions.Section));
+        services.Configure<AiAgentOptions>(configuration.GetSection(AiAgentOptions.Section));
         services.AddSingleton(BuildToolCallTokenOptions(configuration));
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<AggregateSearchHandler>();
         services.AddScoped<QaHandler>();
         services.AddScoped<CommandHandler>();
+        services.AddScoped<AgentSearchHandler>();
 
         // Two-stage query router (07-llm-melyebb-integracio B1) — LLM fallback for
         // low-confidence heuristic classifications.
@@ -71,6 +74,17 @@ public static class DependencyInjection
         services.AddScoped<IToolRegistry, ToolRegistry>();
         services.AddScoped<IToolCallTokenService, ToolCallTokenService>();
         services.AddScoped<ToolCallPlanner>();
+
+        // Read-only tool-calling ("kutató asszisztens", 07-llm-melyebb-integracio C1) — a
+        // SEPARATE registry/DI collection from the write ITool space above; a class registered
+        // here is never visible to IToolRegistry (and vice versa), which is how the card's
+        // "két tool-tér" requirement is enforced at the DI/type level, not just by convention.
+        services.AddScoped<IReadOnlyTool, SearchDocumentsTool>();
+        services.AddScoped<IReadOnlyTool, GetDocumentSummaryTool>();
+        services.AddScoped<IReadOnlyTool, ListDeadlinesTool>();
+        services.AddScoped<IReadOnlyTool, ListTasksTool>();
+        services.AddScoped<IReadOnlyTool, AggregateFinancialTool>();
+        services.AddScoped<IReadOnlyToolRegistry, ReadOnlyToolRegistry>();
 
         // In-process replay guard for /tool-calls/confirm (code review finding on c43dd87) —
         // singleton lifetime is required since the whole point is to remember jtis across

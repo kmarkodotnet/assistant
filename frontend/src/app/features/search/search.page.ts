@@ -130,6 +130,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
                   <option value="Qa">Q&A</option>
                   <option value="Filter">Szűrő</option>
                   <option value="Command">Parancs</option>
+                  <option value="Agent">Kutató asszisztens</option>
                 </select>
               </div>
 
