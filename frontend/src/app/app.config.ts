@@ -7,6 +7,7 @@ import { APP_ROUTES } from './app.routes';
 import { traceIdInterceptor } from './core/api/trace-id.interceptor';
 import { withCredentialsInterceptor } from './core/api/with-credentials.interceptor';
 import { httpErrorInterceptor } from './core/api/http-error.interceptor';
+import { baseUrlInterceptor } from './core/api/base-url.interceptor';
 
 export function createTranslateLoader(http: HttpClient) {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
@@ -21,7 +22,14 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding()
     ),
     provideHttpClient(
-      withInterceptors([traceIdInterceptor, withCredentialsInterceptor, httpErrorInterceptor])
+      // X5-döntés (08-android-port-terv-full.md §5 + M1.3): baseUrlInterceptor MINDIG utolsó
+      // — a rá épülő prefix-ellenőrzések (withCredentials, trace-id) relatív URL-en futnak.
+      withInterceptors([
+        traceIdInterceptor,
+        withCredentialsInterceptor,
+        httpErrorInterceptor,
+        baseUrlInterceptor,
+      ])
     ),
     importProvidersFrom(
       TranslateModule.forRoot({

@@ -1,6 +1,7 @@
 .PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
 	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
-	helm-lint deploy images images-local up-images
+	helm-lint deploy images images-local up-images \
+	android-sync android-apk
 
 up:
 	docker compose up -d
@@ -123,6 +124,19 @@ zap-scan:
 	@docker run --rm -t zaproxy/zap-stable zap-baseline.py \
 	  -t http://localhost:8080 \
 	  -r zap-report.html || true
+
+# ---- Android (Capacitor) — lásd docs/fable_review_sonnet_implement/08-android-port-terv-full.md, M1 ----
+# Előfeltétel a CI-gépen: JDK 17 (Temurin), Android SDK (compileSdk/targetSdk 35, minSdk 29
+# a frontend/android/variables.gradle-ben pinnelve) — lásd a terv 4. szakaszát.
+# `assembleDebug` az AGP alapértelmezett, automatikusan generált debug-keystore-jával írja
+# alá az APK-t (nincs repóba tett keystore — az release-aláírás csak M8.1-ben jön, K3/K4
+# emberi kapuval).
+android-sync: fe-build
+	cd frontend && npx cap sync android
+
+android-apk: android-sync
+	cd frontend/android && ./gradlew assembleDebug
+	@echo "Debug APK: frontend/android/app/build/outputs/apk/debug/app-debug.apk"
 
 # ---- Raspberry Pi cross-build — lásd docs/deploy-raspberry-pi.md ----
 # RPI_PLATFORM/RPI_TAG együtt változtatandó a Pi architektúrája szerint:
