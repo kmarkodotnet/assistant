@@ -114,15 +114,20 @@ inkompatibilitást és reprodukálhatatlan CI-t okoz. A CI és a lokális dev EZ
 
 | Komponens | Pinnelt érték | Megj. |
 |---|---|---|
-| Capacitor | **7.x** (major pin) | `@capacitor/core`, `/android`, `/cli` azonos major. |
+| Capacitor | **7.6.8** (M1-ben installálva) | `@capacitor/core`, `/android`, `/cli` azonos verzió. |
 | Node | **20 LTS** | a `cap` CLI-hez és az Angular buildhez. |
-| pnpm | a repo `packageManager` mezője szerint | frontend csomagkezelő (frontend-structure §1.1). |
-| JDK | **17** (Temurin) | Capacitor 7 + AGP 8 elvárása. |
-| Android Gradle Plugin | **8.x** | JDK 17-tel kompatibilis. |
-| Gradle | **8.x** (wrapper-pin) | `gradle/wrapper/gradle-wrapper.properties`. |
+| Csomagkezelő | **npm** (a repo `package-lock.json` + Makefile alapján) | ⚠️ a frontend-structure §1.1 pnpm-et ír, de a repo valósága npm; a `pnpm-lock.yaml` elavult. Egységesítés backlog-tétel. |
+| **JDK** | **21** (Temurin) ⚠️ **JAVÍTVA** | Az X1 „JDK 17" feltevése TÉVES: a Capacitor 7.6.8 az auto-generált `capacitor.build.gradle`-be (`DO NOT EDIT`, `cap sync` felülírja) `VERSION_21`-et ír → a build JDK 21-et követel. Kézzel tartósan nem javítható. |
+| Android Gradle Plugin | **8.7.2** | JDK 21-gyel kompatibilis. |
+| Gradle | **8.11.1** (wrapper-pin) | `frontend/android/gradle/wrapper/gradle-wrapper.properties`. |
 | compileSdk / targetSdk | **35 / 35** | Android 15. |
 | minSdk | **29** | Android 10. |
 | Android Studio | **Ladybug (2024.2)+** | referencia IDE; a CI headless Gradle-t használ. |
+
+> **Megjegyzés (M1 tapasztalat):** a JDK 21-et véglegesnek vesszük (Capacitor 7 marad — a
+> Capacitor 6-ra visszalépés indokolatlan regresszió). A tényleges `gradle assembleDebug`
+> egy JDK 21 + Android SDK-val ellátott környezetet igényel — az M1 kódszinten kész és
+> tesztelt, de az APK-build futtatása CI/valós gépen még **igazolandó** (lásd M1-státusz).
 
 **Emulátor-stratégia (X2 — SÚLYOS, feloldva).**
 
