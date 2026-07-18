@@ -8,8 +8,8 @@
   úton (Beállítások → Biztonság → Tanúsítvány telepítése). Ezért a trust-anchors
   KIZÁRÓLAG "user" és "system" — nincs custom-anchor, nincs hamis biztonságérzet.
 
-  A domain a kanonikus hosztnév (2. szakasz "Kanonikus hosztnév"): family-os.local.
-  includeSubdomains="true", mert az mDNS-publikálás (M3.2) aldomain-mintákat is
+  A domain PONTOSAN a kanonikus hosztnév (2. szakasz "Kanonikus hosztnév"): family-os.local.
+  includeSubdomains="true", mert az avahi/mDNS-publikálás (M3.2) aldomain-mintákat is
   szülhet, és a subdomain-lezárás semmilyen jelenlegi flow-t nem sért.
 -->
 <network-security-config>

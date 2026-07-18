@@ -147,6 +147,36 @@ services:
         max-file: "3"
     restart: unless-stopped
 
+  # M3.2 (08-android-port-terv-full.md) + 09-hordozhato-telepitokeszlet.md L4 KÖZÖS
+  # építőelem (X6) — a 09/L4 avahi/mDNS-automatizálása MÉG NINCS implementálva ebben az
+  # ágban, ezért ezt a service-t itt vezetjük be MINIMÁLISAN, hogy az Android M3.3 (mDNS-
+  # felderítés) fejleszthető/tesztelhető legyen. HA a 09/L4 később bemegy: NE duplikáld —
+  # egyeztesd/olvassz össze ezzel a definícióval (ugyanaz a docker/avahi/family-os.service
+  # a közös artefaktum).
+  #
+  # ⚠️ REVIEW-KÖTELES + Linux-only korlát: a `network_mode: host` a Docker-hoszt VALÓS
+  # hálózati interfészét használja, ami mDNS/multicast-hoz szükséges (bridge-hálón a
+  # multicast NEM jut ki a fizikai LAN-ra). Ez Linux Docker-hoszton (pl. Raspberry Pi,
+  # docs/deploy-raspberry-pi.md célkörnyezete) működik; Docker Desktop (Windows/macOS)
+  # alatt a "host" mód a belső VM hálózatára korlátozódik, NEM a fizikai LAN-ra — ott a
+  # tényleges mDNS-broadcast NEM lesz látható a telefonon. Fizikai LAN-on, valós eszközzel
+  # NINCS igazolva ebben a körben (lásd zárójelentés).
+  avahi:
+    image: flungo/avahi:latest
+    network_mode: host
+    environment:
+      SERVER_HOST_NAME: family-os
+      SERVER_USE_IPV4: "yes"
+      SERVER_USE_IPV6: "no"
+    volumes:
+      - ./docker/avahi/family-os.service:/etc/avahi/services/family-os.service:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
   backup:
     # Saját image (docker/backup.Dockerfile): pg_dump/pg_restore 16 + age. A korábbi csupasz
     # alpine-ban nem volt pg_dump, és az entrypoint-ba égetett crond miatt a

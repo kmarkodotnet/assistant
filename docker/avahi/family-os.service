@@ -1,0 +1,19 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!--
+  Android-port M3.2 (08-android-port-terv-full.md) + 09-hordozhato-telepitokeszlet.md L4
+  KÖZÖS építőelem (X6) — standard avahi statikus szolgáltatás-leíró, amit minden
+  avahi-daemon a /etc/avahi/services/ alól tölt be, függetlenül a konténer-image-től.
+
+  A telefon (Android NsdManager, M3.3) ezt a _familyos._tcp rekordot keresi mDNS-en, majd
+  a válaszban kapott IP-re csatlakozik (a szerver-cert SAN-ja ezt az IP-t is tartalmazza,
+  lásd init-tls-ca.sh + M3-b döntés). A gépnév (avahi SERVER_HOST_NAME=family-os env,
+  lásd docker-compose.yml) adja a "family-os.local" végleges mDNS-nevet.
+-->
+<service-group>
+  <name replace-wildcards="yes">Family OS (%h)</name>
+  <service>
+    <type>_familyos._tcp</type>
+    <port>443</port>
+  </service>
+</service-group>

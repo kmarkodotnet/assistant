@@ -25,6 +25,14 @@ const TAB_BASE = 'px-4 py-2 text-sm text-[var(--color-text-muted)] hover:text-[v
           Személyes
         </a>
 
+        <a routerLink="mobile"
+          routerLinkActive="${TAB_ACTIVE}"
+          [routerLinkActiveOptions]="{ exact: false }"
+          data-testid="settings-tab-mobile"
+          class="${TAB_BASE}">
+          Mobil
+        </a>
+
         @if (isAdmin()) {
           <a routerLink="system"
             routerLinkActive="${TAB_ACTIVE}"

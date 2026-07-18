@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideZoneChangeDetection, importProvidersFrom } from '@angular/core';
+import { ApplicationConfig, provideZoneChangeDetection, importProvidersFrom, provideAppInitializer, inject } from '@angular/core';
 import { provideRouter, withEnabledBlockingInitialNavigation, withComponentInputBinding } from '@angular/router';
 import { provideHttpClient, withInterceptors, HttpClient } from '@angular/common/http';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
@@ -8,6 +8,7 @@ import { traceIdInterceptor } from './core/api/trace-id.interceptor';
 import { withCredentialsInterceptor } from './core/api/with-credentials.interceptor';
 import { httpErrorInterceptor } from './core/api/http-error.interceptor';
 import { baseUrlInterceptor } from './core/api/base-url.interceptor';
+import { NativeSetupService } from './core/platform/native-setup.service';
 
 export function createTranslateLoader(http: HttpClient) {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
@@ -41,5 +42,13 @@ export const appConfig: ApplicationConfig = {
         },
       })
     ),
+    // M3.3 (08-android-port-terv-full.md): a korábbi appindításból elmentett natív
+    // base-URL-t a router/guardok ELŐTT visszaírjuk a PlatformService-be — így egy már
+    // egyszer felderített/beállított family-os szerver mellett a varázsló nem indul
+    // újra minden indításnál. Weben no-op (NativeSetupService.applyPersistedBaseUrl()
+    // rögtön visszatér, ha !isNative()).
+    provideAppInitializer(() => {
+      inject(NativeSetupService).applyPersistedBaseUrl();
+    }),
   ],
 };

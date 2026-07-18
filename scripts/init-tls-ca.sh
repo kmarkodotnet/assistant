@@ -1,15 +1,16 @@
 #!/bin/sh
 # Belső CA + önaláírt tanúsítvány generálása Family OS-hez
-# Használat: ./scripts/init-tls-ca.sh [hostname]
+# Használat: ./scripts/init-tls-ca.sh [hostname] [lan-ip]
 #   hostname: a cert CN-je és a SAN-listába felvett első DNS-név.
-#             Alapérték family-os.lan (VÁLTOZATLAN — a meglévő hívók, pl. a CI
-#             playwright-fullstack job "./scripts/init-tls-ca.sh localhost"-tal,
-#             kompatibilisek maradnak).
-# Env:
-#   LAN_IP:   opcionális, a szerver LAN-IP-je (pl. LAN_IP=192.168.1.50). Ha meg van
-#             adva, a cert SAN-ja tartalmazni fogja — az Android-kliens (Capacitor)
-#             natívan erre az IP-re/névre csatlakozhat, és a TLS-kézfogáshoz a
-#             SAN-nak egyeznie kell a csatlakozási céllal.
+#             Alapérték family-os.local (kanonikus hosztnév — 08-android-port-terv-full.md
+#             2. szakasz "Kanonikus hosztnév": a .local mDNS-kompatibilis, a .lan NEM;
+#             a .lan a meglévő hívók, pl. a CI playwright-fullstack job, kompatibilitása
+#             miatt marad a SAN-ban).
+#   lan-ip:   a szerver statikus/DHCP-foglalt LAN-IP-je. NEM hardcode-olt — env-változóval
+#             (LAN_IP) vagy második pozícionális paraméterrel is átadható. Az Android-kliens
+#             (M3.3) az mDNS-találat vagy a "Szerver címe" képernyőn kézzel megadott IP-re
+#             csatlakozik, ezért a cert SAN-jának tartalmaznia KELL ezt az IP-t (2. szakasz
+#             "TLS SAN", M3-b), különben a TLS-kézfogás elbukik.
 # Eredmény: docker/nginx/certs/family-os.crt és family-os.key
 #
 # A SAN MINDIG tartalmazza — a hívó paraméterétől függetlenül — a
@@ -19,7 +20,8 @@
 
 set -e
 
-HOSTNAME="${1:-family-os.lan}"
+HOSTNAME="${1:-family-os.local}"
+LAN_IP="${2:-${LAN_IP:-}}"
 CERTS_DIR="docker/nginx/certs"
 mkdir -p "$CERTS_DIR"
 
@@ -59,6 +61,11 @@ SAN="$SAN,IP:127.0.0.1"
 if [ -n "$LAN_IP" ]; then
   SAN="$SAN,IP:$LAN_IP"
   echo "LAN_IP megadva — a cert SAN tartalmazni fogja: IP:$LAN_IP"
+else
+  echo "WARNING: nincs LAN-IP megadva (2. arg vagy LAN_IP env) - a cert SAN nem fog" >&2
+  echo "         IP-t tartalmazni. Az Android natív kliens (M3.3) az mDNS-talalat vagy a" >&2
+  echo "         kezzel megadott IP-re csatlakozik, es a TLS-kezfogas elbukik, ha a SAN nem" >&2
+  echo "         tartalmazza azt az IP-t." >&2
 fi
 
 cat > "$CERTS_DIR/ext.cnf" << EOF
