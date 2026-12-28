@@ -1,8 +1,13 @@
 # Family OS telepítés Raspberry Pi-n
 
-> Státusz: v0.2 · Dátum: 2026-07-02 · Nyelv: magyar
+> Státusz: v0.3 · Dátum: 2026-12-28 · Nyelv: magyar
 > Kiegészíti: [DELIVERY.md](DELIVERY.md) (OAuth, backup, TLS, incidenskezelés —
-> ott van részletesen, itt nincs duplikálva)
+> ott van részletesen, itt nincs duplikálva) és
+> [deploy-docker-images.md](deploy-docker-images.md) (az indító parancsok
+> pontos, összes-platformra egységesített verziója — Windows/Pi/szerver — a
+> `docker-compose.images.yml` felülbírálással; EZT a dokumentumot a
+> Pi-specifikus hardver/OS-kérdésekhez és a cross-build workflow-hoz érdemes
+> olvasni).
 
 Ez a dokumentum azt írja le, hogyan futtasd a Family OS-t egy Raspberry
 Pi-n. A cél egy alacsony fogyasztású, mindig bekapcsolva hagyható háztartási
@@ -11,15 +16,19 @@ LAN-only elvével.
 
 ## 0. Melyik topológia illik hozzád?
 
-A Family OS 5 Docker service-ből áll: `api`, `workers`, `web` (.NET +
-Angular/nginx — **32-bit Pi-n is futtathatók**), valamint `postgres`
-(pgvector-ral) és `ollama` (**csak 64-bit-en futtathatók** — nincs 32-bit
-image-ük). Két support-olt elrendezés van:
+A Family OS 4 Docker service-ből áll: `api`, `workers`, `web` (.NET +
+Angular/nginx — **32-bit Pi-n is futtathatók**) és `postgres` (pgvector-ral,
+**csak 64-bit-en futtatható** — nincs 32-bit image-e). Az **Ollama ebben a
+stackben soha nem fut konténerben** — mindig natívan telepítve fut azon a
+gépen, amelyiket kijelölöd neki (lásd
+[deploy-docker-images.md](deploy-docker-images.md) 3. szakasz az
+indoklásért). Két support-olt elrendezés van:
 
 | | **A) Osztott** (AJÁNLOTT, ha van egy erős, gyakran bekapcsolt PC-d) | **B) Minden a Pi-n** |
 |---|---|---|
-| Pi szerepe | `api` + `workers` + `web` | `api` + `workers` + `web` + `postgres` + `ollama` |
-| Erős PC szerepe | `postgres` + `ollama` | — (nincs rá szükség) |
+| Pi szerepe | `api` + `workers` + `web` | `api` + `workers` + `web` + `postgres` |
+| Erős PC szerepe | `postgres` (konténerben) + Ollama (natívan) | — (nincs rá szükség) |
+| Ollama hol fut | natívan az erős PC-n | natívan magán a Pi-n (64-bit kötelező hozzá is) |
 | Pi OS | **32-bit VAGY 64-bit** — mindkettő jó | **kizárólag 64-bit** |
 | Ollama teljesítmény | jó (az erős gépen fut) | gyenge (lásd 6. szakasz) |
 | Hálózati függés | a Pi-nek mindig el kell érnie az erős PC-t | nincs külső függés |
@@ -32,22 +41,25 @@ a 2. és 6. szakasz jelöléssel tér ki rá.
 
 ## 1. Kompatibilitás — mit ellenőriztünk
 
-`docker buildx imagetools inspect <image>` paranccsal ellenőrizve
-(2026-07-02):
+`docker manifest inspect <image>` paranccsal ellenőrizve, legutóbb
+2026-12-28-án (a .NET verzió 8.0→10.0 frissítése után újra-ellenőrizve —
+a 10.0 image-ek is publikálnak arm/v7-et):
 
 | Image | linux/arm64 | linux/arm/v7 (32-bit) | Melyik service |
 |---|---|---|---|
-| `mcr.microsoft.com/dotnet/sdk:8.0` | ✅ | ✅ | api, workers (build stage) |
-| `mcr.microsoft.com/dotnet/aspnet:8.0` | ✅ | ✅ | api, workers (runtime) |
+| `mcr.microsoft.com/dotnet/sdk:10.0` | ✅ | ✅ | api, workers (build stage) |
+| `mcr.microsoft.com/dotnet/aspnet:10.0` | ✅ | ✅ | api, workers (runtime) |
 | `node:22-alpine` | ✅ | ✅ | web (build stage) |
 | `nginx:1.25-alpine` | ✅ | ✅ | web (runtime) |
 | `pgvector/pgvector:pg16` | ✅ | ❌ **nincs 32-bit** | postgres |
-| `ollama/ollama` | ✅ | ❌ **nincs 32-bit** | ollama |
+| `ollama/ollama` | ✅ | ❌ **nincs 32-bit** | (nem releváns — Ollama natívan fut, nem ebből az image-ből) |
 | `alpine:3.19` | ✅ | ✅ | backup (opcionális) |
 
 Ez a táblázat pontosan megmagyarázza a 0. szakasz döntési logikáját: az
-`api`/`workers`/`web` bármelyik architektúrán fut, a `postgres`/`ollama`
-csak 64-biten.
+`api`/`workers`/`web` bármelyik architektúrán fut, a `postgres` csak
+64-biten. Az Ollama sor csak tájékoztató jellegű (mutatja, hogy ha valaha
+konténeres Ollamát akarnál, az is 64-bitre lenne korlátozva) — a stack ezt
+az image-et nem használja.
 
 ## 2. Hardver- és OS-választás
 
@@ -174,18 +186,27 @@ gunzip -c family-os-images-armv7-latest.tar.gz | docker load
 ```
 
 **Opció B — push egy container registry-be** (docker.io, ghcr.io, vagy egy
-saját LAN-on belüli registry):
+saját LAN-on belüli registry) — ÉS ez az útja a hivatalos
+`ghcr.io/kmarkodotnet/`-re publikált image-eknek is, amiket a
+`.github/workflows/release.yml` tesz közzé automatikusan, lásd
+[deploy-docker-images.md](deploy-docker-images.md):
 
 ```bash
 docker login ghcr.io   # vagy docker.io
 make rpi-push RPI_PLATFORM=linux/arm/v7 RPI_TAG=armv7-latest RPI_REGISTRY=ghcr.io/felhasznalonev/
 ```
 
-A Pi-n ez esetben a `.env`-ben állítsd be:
+A Pi-n a `docker-compose.images.yml` felülbírálás húzza be az image-eket
+(ugyanazt a mechanizmust használva, mint Windowson/szerveren — lásd
+[deploy-docker-images.md](deploy-docker-images.md)); a `.env`-ben állítsd be:
 ```
-RPI_IMAGE_PREFIX=ghcr.io/felhasznalonev/
-RPI_TAG=armv7-latest
+IMAGE_PREFIX=ghcr.io/felhasznalonev/
+IMAGE_TAG=armv7-latest
 ```
+
+Opció A (helyi `docker load`) esetén nincs prefix — a `.env`-ben hagyd
+üresen az `IMAGE_PREFIX`-et, és `IMAGE_TAG=armv7-latest` (a `rpi-save`
+által betöltött tag megegyezik ezzel).
 
 ### 4d. Alternatíva: natív build a Pi-n
 
@@ -198,12 +219,12 @@ türelmes:
 docker compose build api workers web   # ~30-60 perc a 3 image-hez, Pi 4-en
 ```
 
-## 5. Az erős PC oldala — postgres + ollama közzététele a LAN-on
+## 5. Az erős PC oldala — postgres közzététele a LAN-on + Ollama natív beállítása
 
-Az alap `docker-compose.yml`-ben a `postgres` és `ollama` service **nem**
-publikál portot a hosztra (csak a compose-belső Docker hálózaton érhető el
-más konténerekből, mivel eredetileg egy-gépes elrendezésre lett tervezve).
-Az osztott topológiához fel kell nyitni őket a LAN-ra — ehhez való a
+Az alap `docker-compose.yml`-ben a `postgres` service **nem** publikál
+portot a hosztra (csak a compose-belső Docker hálózaton érhető el más
+konténerekből, mivel eredetileg egy-gépes elrendezésre lett tervezve). Az
+osztott topológiához fel kell nyitni a LAN-ra — ehhez való a
 `docker-compose.strong-pc.yml` felülbírálás:
 
 ```bash
@@ -212,12 +233,30 @@ cp .env.example .env   # ha még nincs
 # töltsd ki a .env-et (POSTGRES_PASSWORD, APP_DB_PASSWORD stb. — lásd DELIVERY.md 2b.)
 
 make strong-pc-up
-# ekvivalens: docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres ollama
+# ekvivalens: docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres
 ```
 
-Ez elindítja a `postgres`-t az `5432`-es, az `ollama`-t a `11434`-es porton,
-a gép LAN-interfészén elérhetően. Jegyezd fel ennek a gépnek a LAN IP-jét
-(pl. `192.168.1.50`) — ez kell a Pi oldali `.env`-be (7. szakasz).
+Ez elindítja a `postgres`-t az `5432`-es porton, a gép LAN-interfészén
+elérhetően. Jegyezd fel ennek a gépnek a LAN IP-jét (pl. `192.168.1.50`) —
+ez kell a Pi oldali `.env`-be (7. szakasz).
+
+Az **Ollama NEM ezzel a compose-paranccsal indul** — natívan telepítve fut
+ezen a gépen (lásd [deploy-docker-images.md](deploy-docker-images.md) 3.
+szakasz, miért döntöttünk így). Telepítsd az
+[Ollamát natívan](https://ollama.com/download), majd állítsd úgy, hogy a
+LAN-ra is figyeljen (alapból csak `127.0.0.1`-re hallgat):
+
+```bash
+# Linux (systemd) — pl. az erős PC maga is Linuxot futtat:
+sudo systemctl edit ollama
+# a megnyíló drop-in fájlba:
+#   [Service]
+#   Environment="OLLAMA_HOST=0.0.0.0:11434"
+sudo systemctl daemon-reload && sudo systemctl restart ollama
+```
+
+Windows erős PC-n: állítsd be az `OLLAMA_HOST=0.0.0.0:11434` felhasználói
+környezeti változót, majd indítsd újra az Ollama appot/service-t.
 
 > **Tűzfal:** ha az erős PC-n fut valamilyen tűzfal (Windows Defender
 > Firewall, ufw), engedélyezd az 5432 és 11434 portokat a LAN alhálózatról
@@ -230,16 +269,16 @@ Ha Ollama az erős PC-n fut (A topológia), a modellválasztás ugyanúgy
 történik, mint egy normál asztali telepítésnél — nincs Pi-specifikus
 korlátozás, lásd `docs/ai-pipeline.md`.
 
-Ha mégis a Pi-n futtatnád az Ollamát (B topológia): a rendszer
+Ha mégis a Pi-n futtatnád az Ollamát natívan (B topológia): a rendszer
 alapértelmezett modellje a **`llama3.2:3b`** (ADR-0006), ami ~3–4 GB
 RAM-mal egy **Pi 5 (8 GB)**-on elfér; a jobb minőségű `gpt-oss:20b`
 opció ~13–16 GB RAM-ot igényel, Pi-n kizárt. 4 GB-os Pi-n még kisebb
 modell kell (minőség-áldozattal):
 
 ```bash
-docker compose exec ollama ollama pull llama3.2:3b     # default (Pi 5, 8 GB)
-docker compose exec ollama ollama pull qwen2.5:1.5b    # 4 GB-os Pi-re
-docker compose exec ollama ollama pull nomic-embed-text
+ollama pull llama3.2:3b     # default (Pi 5, 8 GB)
+ollama pull qwen2.5:1.5b    # 4 GB-os Pi-re
+ollama pull nomic-embed-text
 ```
 
 Számíts rá, hogy egy dokumentum-összefoglalás **10-60 másodpercig** is
@@ -270,21 +309,22 @@ APP_DB_PASSWORD=<ugyanaz-mint-az-eros-gepen>
 DB_HOST=192.168.1.50
 OLLAMA_HOST=192.168.1.50
 
-# ha helyi docker load-dal töltötted be az image-eket:
-RPI_TAG=armv7-latest   # vagy arm64-latest, a Pi architektúrája szerint
+# image-forrás (lásd 4c. szakasz és deploy-docker-images.md):
+IMAGE_PREFIX=                   # üres = helyi docker load; vagy ghcr.io/felhasznalonev/
+IMAGE_TAG=armv7-latest          # vagy arm64-latest, a Pi architektúrája szerint
 ```
 
 ```bash
 make init-tls   # vagy: ./scripts/init-tls-ca.sh family-os.lan
 
 make rpi-up
-# ekvivalens: docker compose -f docker-compose.yml -f docker-compose.rpi.yml \
-#             up -d --no-build --no-deps api workers web
+# ekvivalens: docker compose -f docker-compose.yml -f docker-compose.images.yml \
+#             -f docker-compose.rpi.yml up -d --no-build --no-deps api workers web
 ```
 
-A `--no-deps` fontos: enélkül Compose megpróbálná a (Pi-n nem létező,
-mert az erős PC-n futó) `postgres`/`ollama` service-t is helyben
-elindítani, mert az `api` service `depends_on`-ban hivatkozik rájuk.
+A `--no-deps` fontos: enélkül Compose megpróbálná a (Pi-n nem létező, mert
+az erős PC-n futó) `postgres` service-t is helyben elindítani, mert az
+`api` service `depends_on`-ban hivatkozik rá.
 
 ### B) Minden a Pi-n
 
@@ -296,8 +336,12 @@ cp .env.example .env
 
 make init-tls
 make rpi-up-all
-# ekvivalens: docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --no-build
+# ekvivalens: docker compose -f docker-compose.yml -f docker-compose.images.yml \
+#             -f docker-compose.rpi.yml up -d --no-build
 ```
+
+(Az Ollama ezzel NEM indul el — B) topológiánál is natívan kell telepítened
+a Pi saját OS-ére, lásd 6. szakasz.)
 
 ### Mindkét esetben utána
 
@@ -343,13 +387,15 @@ kell (4b. szakasz táblázat), és buildelj újra a helyes `RPI_PLATFORM`-mal.
 (osztott topológia)**
 → ellenőrizd: `DB_HOST`/`OLLAMA_HOST` helyesen van-e kitöltve a Pi `.env`-jében;
 az erős PC-n fut-e a `strong-pc` override (`docker compose ... -f
-docker-compose.strong-pc.yml ps`); a két gép ugyanazon a LAN-on van-e
-(`ping <eros-pc-ip>` a Pi-ről); tűzfal nem blokkolja-e az 5432/11434 portot.
+docker-compose.strong-pc.yml ps`) és natívan fut-e rajta az Ollama
+`OLLAMA_HOST=0.0.0.0:11434`-gyel (`curl http://<eros-pc-ip>:11434/api/tags`);
+a két gép ugyanazon a LAN-on van-e (`ping <eros-pc-ip>` a Pi-ről); tűzfal
+nem blokkolja-e az 5432/11434 portot.
 
 **A konténer folyamatosan újraindul (`OOMKilled`) — csak B) topológiánál**
-→ `docker compose logs <service>` és `dmesg | grep -i oom`. Tipikusan az
-`ollama` fut ki a memóriából nagyobb modellel — válts kisebb modellre
-(6. szakasz), vagy térj át A) topológiára.
+→ `docker compose logs <service>` és `dmesg | grep -i oom`. Tipikusan a
+natívan futó Ollama fut ki a memóriából nagyobb modellel — válts kisebb
+modellre (6. szakasz), vagy térj át A) topológiára.
 
 **Nagyon lassú I/O, magas `iowait`**
 → `vmstat 1` — ha `wa` oszlop tartósan magas, valószínűleg SD kártyáról
@@ -383,8 +429,9 @@ make rpi-up          # A) osztott topológia
 # vagy: make rpi-up-all   # B) minden a Pi-n
 ```
 
-Osztott topológiánál az erős PC oldalán (`postgres`/`ollama` image-ek,
-ha azok is frissültek):
+Osztott topológiánál az erős PC oldalán (ha a `postgres` image is
+frissült; az Ollama natívan frissül, a saját telepítőjén/csomagkezelőjén
+keresztül, nem ezzel a paranccsal):
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml pull
 make strong-pc-up

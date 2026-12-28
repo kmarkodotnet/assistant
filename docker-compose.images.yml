@@ -1,0 +1,45 @@
+# Előre buildelt (publikált) image-ek használata a `build:` szakaszok helyett
+# — ez teszi lehetővé, hogy a termék build NÉLKÜL fusson bármilyen gépen,
+# amelyre a .github/workflows/release.yml multi-arch image-eket publikált:
+# Windows (Docker Desktop, linux/amd64), Raspberry Pi 64-bit (linux/arm64,
+# és ha a Pi 32-bit OS-t futtat: linux/arm/v7), vagy bármilyen Linux szerver.
+#
+# Használat — a repo gyökeréből, az alap docker-compose.yml-lel együtt:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml \
+#     --env-file .env pull
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml \
+#     --env-file .env up -d --no-build
+#   (vagy: make up-images)
+#
+# A --no-build KÖTELEZŐ: enélkül a Compose megpróbálná a build: szakaszt is
+# lefuttatni, ha a megadott tag pontosan nem létezik már helyben.
+#
+# Image-forrás kiválasztása .env-ben (mindkettőnek van ésszerű default-ja —
+# a release.yml pontosan ezekre a névre/tagekre publikál):
+#   IMAGE_PREFIX=ghcr.io/kmarkodotnet/   → default; írd felül saját registry-re,
+#                                           pl. docker.io/felhasznalo/ vagy egy
+#                                           LAN-belüli registry URL-jére
+#   IMAGE_TAG=latest                     → default; pl. v1.2.3 egy konkrét
+#                                           release-hez (lásd release.yml
+#                                           semver tag-jei)
+#
+# A docker-compose.rpi.yml-lel is kombinálható (Pi-specifikus mem_limit +
+# AI-finomhangolás) ugyanígy, harmadik -f-ként — lásd docs/deploy-docker-images.md
+# (B) szcenárió és Makefile `rpi-up`.
+#
+# DB_HOST / OLLAMA_HOST (split-GPU topológia: API GPU nélküli gépen, Ollama
+# egy MÁSIK gépen) — ugyanúgy működik build-es és image-es módban is,
+# mert az alap docker-compose.yml env-blokkja olvassa ezeket, nem ez a fájl:
+#   DB_HOST=192.168.1.50
+#   OLLAMA_HOST=192.168.1.50
+
+services:
+  api:
+    image: ${IMAGE_PREFIX:-ghcr.io/kmarkodotnet/}family-os-api:${IMAGE_TAG:-latest}
+
+  workers:
+    image: ${IMAGE_PREFIX:-ghcr.io/kmarkodotnet/}family-os-workers:${IMAGE_TAG:-latest}
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/kmarkodotnet/}family-os-web:${IMAGE_TAG:-latest}

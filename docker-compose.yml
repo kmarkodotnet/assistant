@@ -26,8 +26,11 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
-      ConnectionStrings__MigrationConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}"
+      # DB_HOST: üres = a compose-belső "postgres" service (egy-gépes default).
+      # Osztott/split topológiánál (pl. Raspberry Pi + másik gépen futó DB) állítsd
+      # a másik gép LAN IP-jére/hosztnevére — lásd docs/deploy-docker-images.md.
+      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
+      ConnectionStrings__MigrationConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}"
       # Default Production for safety. The dev-only /api/v1/auth/test-login endpoint 404s
       # unconditionally in Production (no config can re-enable it — see ADR-0018) and ALSO
       # requires ASPNETCORE_ENVIRONMENT=Development + TEST_LOGIN_ENABLED=true + a >=32-char
@@ -54,7 +57,11 @@ services:
       RateLimiting__Login__WindowMinutes: ${LOGIN_THROTTLE_WINDOW_MINUTES:-10}
       RateLimiting__Login__LockoutMinutes: ${LOGIN_THROTTLE_LOCKOUT_MINUTES:-15}
       Ai__PrivacyMode: "LocalOnly"
-      Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
+      # OLLAMA_HOST: üres = host.docker.internal, azaz az Ollama a konténer HOST gépén fut
+      # natívan (nem ebben a compose-stackben) — ez a default, egy-gépes eset. Split-GPU
+      # topológiánál (API GPU nélküli gépen, Ollama egy MÁSIK, GPU-s gépen) állítsd az adott
+      # gép LAN IP-jére/hosztnevére — lásd docs/deploy-docker-images.md (B) szcenárió.
+      Ai__Ollama__BaseUrl: "http://${OLLAMA_HOST:-host.docker.internal}:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"
       Ai__Ollama__SupportedLanguages: "hu"
       # Vision-fallback fotózott dokumentumokhoz (07-llm-melyebb-integracio C4, ADR-0019) — a
@@ -67,6 +74,12 @@ services:
       - documents:/data/documents
       - logs:/var/log/family-os
       - dp_keys:/var/lib/family-os/dp-keys
+    # host.docker.internal csak Docker Desktopon (Windows/macOS) feloldott név alapból;
+    # Linux Docker Engine-en (Raspberry Pi OS, Linux szerver) ez a sor kell hozzá, hogy a
+    # fenti OLLAMA_HOST default is működjön ott is (Docker 20.10+, "host-gateway" speciális
+    # érték). Ártalmatlan Docker Desktopon is, ott redundáns, de nem okoz hibát.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,10 +100,10 @@ services:
       context: .
       dockerfile: docker/workers.Dockerfile
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
+      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       FAMILYOS_DATA_DIR: /data
       Ai__PrivacyMode: "LocalOnly"
-      Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
+      Ai__Ollama__BaseUrl: "http://${OLLAMA_HOST:-host.docker.internal}:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"
       Ai__Ollama__SupportedLanguages: "hu"
       Ai__Vision__Enabled: ${AI_VISION_ENABLED:-true}
@@ -100,6 +113,8 @@ services:
       - documents:/data/documents
       - logs:/var/log/family-os
       - dp_keys:/var/lib/family-os/dp-keys
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

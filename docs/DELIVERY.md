@@ -8,6 +8,16 @@
 > [deploy-raspberry-pi.md](deploy-raspberry-pi.md) (arch-kompatibilitás,
 > osztott topológia külön Ollama-géppel, cross-build workflow) — ez a
 > dokumentum a kiegészítője, nem helyettesíti.
+>
+> Build nélkül, előre buildelt (publikált) image-ekből futtatnád — Windows
+> Docker Desktopon, Raspberry Pi-n, vagy egy Linux/Windows szerveren? Lásd
+> [deploy-docker-images.md](deploy-docker-images.md): a
+> `.github/workflows/release.yml` multi-arch (linux/amd64, linux/arm64,
+> linux/arm/v7) image-eket publikál a `ghcr.io/kmarkodotnet/` registrybe, a
+> `docker-compose.images.yml` felülbírálással pedig egyetlen `docker compose
+> up` paranccsal indítható a teljes stack bármelyik platformon — a
+> GPU-s/GPU nélküli gép közötti Ollama-split topológia (`OLLAMA_HOST`/
+> `DB_HOST`) build-es és image-es módban is ugyanúgy működik.
 
 ---
 

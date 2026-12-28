@@ -1,4 +1,8 @@
-FROM node:22-alpine AS build
+# --platform=$BUILDPLATFORM: az Angular build kimenete platform-független
+# statikus JS/CSS/HTML, így a build-stage futhat a natív (gyorsabb) host-
+# architektúrán is, miközben a végső nginx runtime image a valódi
+# TARGETPLATFORM-ra készül — lásd docker/api.Dockerfile megjegyzését.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 # --legacy-peer-deps: a package-lock.json-ban van egy @angular/animations

@@ -1,12 +1,38 @@
 .PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
 	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
-	helm-lint deploy
+	helm-lint deploy images images-local up-images
 
 up:
 	docker compose up -d
 
 down:
 	docker compose down
+
+# ---- Előre buildelt multi-arch image-ek (Windows/RPi/szerver, build nélkül futtatható
+#      stack) — lásd docs/deploy-docker-images.md. IMAGE_PREFIX/IMAGE_TAG a
+#      docker-compose.images.yml-lyel megegyező env-változók.
+IMAGE_PREFIX ?= ghcr.io/kmarkodotnet/
+IMAGE_TAG ?= latest
+IMAGE_PLATFORMS ?= linux/amd64,linux/arm64,linux/arm/v7
+
+# Multi-arch build + push egy registrybe (előtte `docker login` és
+# `make rpi-buildx-setup` szükséges — ugyanazt a buildx buildert használja).
+images:
+	docker buildx build --platform $(IMAGE_PLATFORMS) -f docker/api.Dockerfile -t $(IMAGE_PREFIX)family-os-api:$(IMAGE_TAG) --push .
+	docker buildx build --platform $(IMAGE_PLATFORMS) -f docker/workers.Dockerfile -t $(IMAGE_PREFIX)family-os-workers:$(IMAGE_TAG) --push .
+	docker buildx build --platform $(IMAGE_PLATFORMS) -f docker/web.Dockerfile -t $(IMAGE_PREFIX)family-os-web:$(IMAGE_TAG) --push .
+
+# Csak a gép natív platformjára, helyi image store-ba (gyors, teszteléshez) —
+# nincs --push, nincs szükség registry-fiókra.
+images-local:
+	docker buildx build -f docker/api.Dockerfile -t $(IMAGE_PREFIX)family-os-api:$(IMAGE_TAG) --load .
+	docker buildx build -f docker/workers.Dockerfile -t $(IMAGE_PREFIX)family-os-workers:$(IMAGE_TAG) --load .
+	docker buildx build -f docker/web.Dockerfile -t $(IMAGE_PREFIX)family-os-web:$(IMAGE_TAG) --load .
+
+# A stack indítása a publikált/helyi image-ekből, build NÉLKÜL.
+up-images:
+	docker compose -f docker-compose.yml -f docker-compose.images.yml pull
+	docker compose -f docker-compose.yml -f docker-compose.images.yml up -d --no-build
 
 build:
 	dotnet build FamilyOs.sln
@@ -140,23 +166,32 @@ rpi-push:
 	docker buildx build --platform $(RPI_PLATFORM) -f docker/web.Dockerfile -t $(RPI_REGISTRY)family-os-web:$(RPI_TAG) --push .
 
 # A Pi-n futtatandó parancsok (dokumentáció, nem helyi végrehajtásra szánt).
-# 32-bit / split topológiánál (postgres+ollama egy másik gépen fut) az
+# Előre buildelt image-eket húz (docker-compose.images.yml — IMAGE_PREFIX/IMAGE_TAG,
+# pl. a RPI_REGISTRY-vel pusholt saját image-ekhez: IMAGE_PREFIX=$(RPI_REGISTRY)
+# IMAGE_TAG=$(RPI_TAG)) + a Pi-specifikus mem_limit/AI-tuning felülbírálást
+# (docker-compose.rpi.yml). Ollama SOHA nem fut ebben a compose-stackben — mindig
+# natívan, lásd docs/deploy-docker-images.md (B) szcenárió.
+#
+# A) osztott topológia (postgres egy másik, "erős" gépen fut) — ezért az
 # api/workers/web --no-deps-szel indul, hogy a compose NE próbálja meg a
-# (Pi-n nem létező) postgres/ollama service-t is helyben elindítani:
+# (Pi-n nem létező) postgres service-t is helyben elindítani:
 rpi-up:
-	docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --no-build --no-deps api workers web
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml pull api workers web
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml up -d --no-build --no-deps api workers web
 
-# 64-bit / minden-egy-gépen topológiánál (postgres+ollama IS a Pi-n fut):
+# B) minden-egy-gépen topológia (postgres IS a Pi-n fut; Ollama natívan a Pi OS-én):
 rpi-up-all:
-	docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --no-build
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml pull
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml up -d --no-build
 
 rpi-down:
-	docker compose -f docker-compose.yml -f docker-compose.rpi.yml down
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml down
 
-# A Pi-től külön, "erős" gépen futtatandó (postgres + ollama), split
-# topológia esetén — lásd docs/deploy-raspberry-pi.md 5. szakasz:
+# A Pi-től külön, "erős" gépen futtatandó (postgres — az Ollama NEM ezzel
+# indul, natívan telepítve fut ezen a gépen, lásd a docker-compose.strong-pc.yml
+# fejlécét), split topológia esetén — lásd docs/deploy-raspberry-pi.md 5. szakasz:
 strong-pc-up:
-	docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres ollama
+	docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres
 
 strong-pc-down:
 	docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml down
