@@ -738,9 +738,10 @@ docker compose logs ollama | tail -30
 # Teszteld kézzel:
 curl http://localhost:11434/api/tags
 
-# Ha a modell nem töltődött le (default: llama3.2:3b — ADR-0006;
-# erős hardveren opcionálisan gpt-oss:20b, Ai-konfig átállítással):
-docker compose exec ollama ollama pull llama3.2:3b
+# Fő Compose-profil, erős gép (ADR-0006 v2):
+docker compose exec ollama ollama pull qwen3-coder:30b
+# Gyenge hardveren a konfigurált llama3.2:3b modellt töltsd le:
+# docker compose exec ollama ollama pull llama3.2:3b
 docker compose exec ollama ollama pull nomic-embed-text
 ```
 

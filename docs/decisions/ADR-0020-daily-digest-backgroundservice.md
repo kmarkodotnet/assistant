@@ -1,4 +1,4 @@
-# ADR-0011 — Napi digest: BackgroundService (nem Hangfire recurring), üres digest elhagyása
+# ADR-0020 — Napi digest: BackgroundService (nem Hangfire recurring), üres digest elhagyása
 
 - Státusz: Elfogadva
 - Dátum: 2026-07-11
@@ -91,5 +91,3 @@ Indoklás:
   értékkel (nincs DB-migráció).
 - A quiet_hours-logika (`IsQuietHour` / `GetQuietHoursEnd`) újrafelhasználandó
   a `DueReminderDispatcher`-ből; javasolt közös statikus helperbe kiemelni.
-</content>
-</invoke>

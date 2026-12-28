@@ -2,7 +2,7 @@
 
 > CR: [CR260710-02](../change-requests/cr260710-02-proaktiv-napi-osszefoglalo.md)
 > · Feature-id: `daily-digest` · Státusz: **Tervezve**
-> · Architekturális döntés: [ADR-0011](../decisions/ADR-0011-daily-digest-backgroundservice.md)
+> · Architekturális döntés: [ADR-0020](../decisions/ADR-0020-daily-digest-backgroundservice.md)
 > · Kapcsolódó: [ADR-0007 (Child RBAC)](../decisions/ADR-0007-child-szerepkor-rbac.md),
 > [ADR-0008 (worker→realtime tiltás)](../decisions/ADR-0008-workers-realtime-jelzes.md)
 
@@ -12,7 +12,7 @@ Kód (C#/Angular) implementálása NEM része ennek a dokumentumnak.
 
 ---
 
-## 0. Összefoglaló döntések (ADR-0011)
+## 0. Összefoglaló döntések (ADR-0020)
 
 | Kérdés | Döntés |
 |---|---|
@@ -210,7 +210,7 @@ csendben skip-el — a job ettől nem hibázik.
 
 ---
 
-## 5. "Nincs mai teendő" eset (ADR-0011 döntés)
+## 5. "Nincs mai teendő" eset (ADR-0020 döntés)
 
 Ha `reminders.Count == 0 && deadlines.Count == 0 && newDocuments.Count == 0`:
 - a job **nem** hoz létre `notification_feed` bejegyzést,
@@ -221,7 +221,7 @@ Ha `reminders.Count == 0 && deadlines.Count == 0 && newDocuments.Count == 0`:
   minden ciklusban ugyanazt az üres eredményt adná — ez elfogadható, mert a
   lekérdezés olcsó és a §6 kulcs hiánya nem okoz duplikációt).
 
-Indoklás: lásd ADR-0011 (értesítési fáradtság elkerülése).
+Indoklás: lásd ADR-0020 (értesítési fáradtság elkerülése).
 
 ---
 
@@ -311,7 +311,7 @@ felülírható, a CLAUDE.md konvenció szerint: `DailyDigest__RunAtLocal` stb.):
 
 **Nem módosítandó (csak használat):** entitások (`Reminder`, `Deadline`, `Document`,
 `UserAccount`, `NotificationFeed`), notification-szolgáltatások.
-**Nincs DB-migráció** (ADR-0011 — `Type="DailyDigest"`, nincs új oszlop).
+**Nincs DB-migráció** (ADR-0020 — `Type="DailyDigest"`, nincs új oszlop).
 
 ### Frontend
 
@@ -354,7 +354,7 @@ mechanizmus elég; a digest a következő poll-nál/oldalbetöltésnél jelenik 
 | CR kritérium | Kontrakt-fedés |
 |---|---|
 | Aktív user, quiet_hours-on kívül, digest-időben → feed-bejegyzés a 3 forrással | §1.1, §4 |
-| Nincs teendő → nem kap digestet | §5 (ADR-0011) |
+| Nincs teendő → nem kap digestet | §5 (ADR-0020) |
 | Child → csak hozzá kötött, nem-privát rekordok | §3 (ADR-0007) |
 | Job kétszer fut → csak egy digest | §6 idempotencia |
 | Email opcionálisan, `EmailEnabled`/quiet_hours szerint | §4.5 |

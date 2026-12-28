@@ -35,7 +35,7 @@ Minden fázis befejezésekor:
 6. `docs/DELIVERY.md` (vagy a megfelelő doksi) frissítve, ha a fázis
    új felhasználói képességet ad.
 
-Helm chart, devops-szintű DoD a 12. fázis része.
+Docker Compose és telepítési smoke-teszt a 12. fázis része; Helm nem MVP-cél (ADR-0010).
 
 ---
 
@@ -347,7 +347,7 @@ az `AiProcessingJob` queue durable + catch-up logikával.
 **Agent-routing:**
 - `architect` — `IAiProvider`, `IEmbedder` kontraktus rögzítése.
 - `backend-dev` — `AiProviderFactory`, privacy guard, Hangfire setup.
-- `devops` — `ollama/ollama` image, modell-pull script (`gpt-oss:20b`,
+- `devops` — `ollama/ollama` image, modell-pull script (`qwen3-coder:30b`,
   `nomic-embed-text`).
 
 **Új / változó fájlok:**
@@ -360,7 +360,7 @@ az `AiProcessingJob` queue durable + catch-up logikával.
   `AiJobScheduler.cs` (recurring 10s poll), `AiJobExecutor.cs`.
 - `src/FamilyOs.Workers/Program.cs` — Hangfire server bekötés.
 - `docker-compose.yml` — `ollama` service health-check, model-volume.
-- `scripts/pull-models.sh` — `gpt-oss:20b` és `nomic-embed-text` letöltés.
+- `scripts/pull-models.sh` — `qwen3-coder:30b` és `nomic-embed-text` letöltés.
 
 **Tesztek:**
 - Unit: `AiProviderFactory.GetProvider` `LocalOnly` módban cloud
@@ -430,7 +430,7 @@ látja az AI-által javasolt mezőket.
 - Suggestions inbox 3-5 elemmel feltöltődik.
 
 **Kockázat + rollback:**
-- Kockázat: az `gpt-oss:20b` JSON-mode nem mindig konform → retry „javítsd
+- Kockázat: az `qwen3-coder:30b` JSON-mode nem mindig konform → retry „javítsd
   a JSON-t" prompt (lásd ai-pipeline.md 6.3).
 - Kockázat: párhuzamos worktree-k konfliktusa a `PipelineOrchestrator`-on.
   → A kontraktus rögzíti, melyik `JobType`-okat ad enqueue-ba az orchestrator
@@ -640,7 +640,7 @@ production-szerű környezetben (UC-08 Gmail a 12. fázisban érkezik).
 
 | Kockázat | Valószínűség | Hatás | Mitigáció |
 |---|---|---|---|
-| Ollama / gpt-oss minőség gyengébb a vártnál | közepes | magyar Q&A minőség | golden samples + prompt-iteráció + opcionális hybrid mód v2-ben |
+| Ollama / lokális modell minőség gyengébb a vártnál | közepes | magyar Q&A minőség | golden samples + prompt-iteráció + opcionális hybrid mód v2-ben |
 | Hangfire / DueReminderDispatcher kettős worker race | alacsony | dupla notification | `SKIP LOCKED` + advisory lock + idempotency-key SMTP-re |
 | Postgres `hu-HU` collation hiba | alacsony | rendezés/keresés | előzetes ellenőrzés a base image-ben |
 | Tesseract OCR pontatlan magyar kézírásra | magas | kézi korrekció kell | a UI engedi a szöveg kézi szerkesztését (C4) |

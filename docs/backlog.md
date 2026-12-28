@@ -10,7 +10,7 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
 
 - **Forrás:** [CR260710-02](change-requests/cr260710-02-proaktiv-napi-osszefoglalo.md)
 - **Kontrakt (szerződés):** [daily-digest-contract.md](contracts/daily-digest-contract.md)
-- **Döntés:** [ADR-0011](decisions/ADR-0011-daily-digest-backgroundservice.md)
+- **Döntés:** [ADR-0020](decisions/ADR-0020-daily-digest-backgroundservice.md)
 - **Státusz:** Tervezve (kontrakt kész → BUILD indítható)
 - **Prioritás:** S (Should) — CR szerint
 - **DB-migráció:** nincs (a `notification_feed.Type` mezőt használja)
@@ -36,7 +36,7 @@ külön jelöljük. A `PARALLEL` blokkokon belüli tételek egyszerre indíthat�
 
 | Id | Leírás | Modell | Függ | Párhuzam |
 |---|---|---|---|---|
-| **T-DIGEST-ARCH** | Kontrakt-delta + ADR-0011 (ez a dokumentum outputja) | opus | — | — |
+| **T-DIGEST-ARCH** | Kontrakt-delta + ADR-0020 (ez a dokumentum outputja) | opus | — | — |
 | **T-DIGEST-BE** | `DailyDigestJob` BackgroundService, options, Program.cs regisztráció, quiet-hours helper, InApp+Email küldés, idempotencia (kontrakt §1–§8) | sonnet | T-DIGEST-ARCH | **igen** (FE-vel) |
 | **T-DIGEST-FE** | Notification-feed panel/oldal (`getFeed`), `Type='DailyDigest'` megjelenítés, bell→feed nyitás, `markRead` (kontrakt §9 FE) | sonnet | T-DIGEST-ARCH | **igen** (BE-vel) |
 | **T-DIGEST-QA** | Playwright E2E: nem-üres digest megjelenik; üres eset nem küld; Child RBAC-szűrt; idempotencia (kontrakt §10) | sonnet | T-DIGEST-BE, T-DIGEST-FE | — |

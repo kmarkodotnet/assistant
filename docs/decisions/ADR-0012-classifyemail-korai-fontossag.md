@@ -57,7 +57,7 @@ Alternatíva (eldobva): értesítés **minden** aktív Adult/Admin számára. In
 elvetésre: ingestkor a Document és a `RelatedFamilyMember` még nem ismert, tehát nem
 tudjuk, kihez tartozik az e-mail; a fan-out minden felhasználónak **értesítési
 fáradtságot** okozna minden beérkező fontos e-mailnél — épp a jel/zaj arányt rontaná,
-amit a CR javítani akar (összhangban az ADR-0011 üres-digest-elhagyás filozófiájával).
+amit a CR javítani akar (összhangban az ADR-0020 üres-digest-elhagyás filozófiájával).
 A Gmail-forrást a háztartásban az admin köti be, így ő a természetes, determinisztikus,
 egyszeri címzett; a többi családtag a digest/feed felületén amúgy is látja a
 végül létrejövő Document-et.

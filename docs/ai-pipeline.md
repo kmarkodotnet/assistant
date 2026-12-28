@@ -188,29 +188,30 @@ a UI polling/refresh útján frissül.
 
 ### 3.4 Osztályozás (`JobType = Classify`)
 
-- **Cél:** Topic(ok) és Tag(ek) javaslat + facet típus felismerés (ez egy
+- **Cél:** Legfeljebb egy Topic és Tag(ek) javaslat + facet típus felismerés (ez egy
   Warranty / MedicalRecord / FinancialRecord-e?).
 - **Bemenet:**
   - A `DocumentText.Content` head+tail ablaka (`AiTextWindow.HeadTail`:
     első 8000 + utolsó 4000 karakter, F3/F4 — a határidők/összegek gyakran
     a dokumentum VÉGÉN vannak, ezért nem elég egy flat első-N-karakter vágás).
-  - A topic-taxonómia (`Topic` tábla — lapos lista a slug-okkal).
+  - A létező témák slug–név listája (`TopicCandidate`).
 - **Prompt template (magyar):** lásd 4.1.
 - **Kimenet (várt JSON, `OllamaDocumentClassifier.ParseResult`):**
   ```json
   {
-    "topics": ["kotelezo", "biztositas"],
+    "topicSlug": "biztositas",
     "tags":   ["axa", "2026"],
     "facetType": "Financial"     // "Warranty" | "Medical" | "Financial" | null
   }
   ```
   Nincs `confidence` mező — a `ClassificationResult` nem tartalmaz ilyet.
-  A `topics` elemek **slug-ok** (a `topic.slug` mező, globálisan egyedi,
-  `/` nélkül) — a prompt-taxonómia a lapos slug-listát adja át, a
-  hierarchia csak megjelenítési kérdés. A tag-nevek lowercase-normalizáltak.
+  A `topicSlug` egy létező téma slug-ja vagy `null`, ha nincs találat,
+  üres a jelöltlista, vagy a modell ismeretlen slug-ot ad vissza.
+  A `topic.slug` globálisan egyedi, `/` nélküli azonosító; a prompt
+  a slug–név listát kapja meg. A hierarchia csak megjelenítési kérdés. A tag-nevek lowercase-normalizáltak.
 - **Adatbázis-művelet:**
-  - Topic-slug feloldás → ha létezik, `DocumentTopic` insert
-    (`origin = AiSuggested`); ha nem létezik, **nem hozunk létre** új Topic-ot
+  - Topic-slug feloldás → ha létezik, legfeljebb egy `DocumentTopic` insert
+    (`origin = AiSuggested`, `IsApproved = false`); ha nem létezik, **nem hozunk létre** új Topic-ot
     automatikusan — csak az ismert taxonómiához igazítunk.
   - Tag insert idempotens (`name lower(.)` UNIQUE) — új Tag-et **létrehozhatunk**
     (lapos, olcsó), `usage_count` növelése.
@@ -302,7 +303,7 @@ a UI polling/refresh útján frissül.
 
 ### 3.8 Entitás-kinyerés a facet-hez (sub-step a 3.6/3.7 mellett)
 
-**Láncolás:** a 3.4 Classify lépés a `facet != null` eredmény esetén
+**Láncolás:** a 3.4 Classify lépés a `facetType != null` eredmény esetén
 enqueue-ol egy `JobType = ExtractFacet` jobot (idempotensen: ha már van
 Queued/Running facet-job a dokumentumra, nem duplikál). A facet-lépés a
 9. lépés (`Done`) *után* is befejeződhet — a facet-adat késleltetve
@@ -397,7 +398,7 @@ A feladatod mindig egy konkrét feladatra korlátozódik, amelyet alább kapsz.
 - A nyelv: magyar, ahol szöveges output van.
 - Ha a forrásszöveg nem magyar nyelvű, a kimenetnek akkor is magyarul kell lennie
   (kivéve a tulajdonneveket, márkákat, számokat).
-- Minden kinyert tényhez add meg a "confidence" mezőt 0.0-1.0 között.
+- Csak az adott lépés kimeneti sémájában szereplő mezőket add vissza.
 ```
 
 ### 4.1 Osztályozó prompt
@@ -412,10 +413,9 @@ Lehetséges facet típusok: "Warranty", "Medical", "Financial", null.
 
 Add vissza:
 {
-  "topics": [string],          // legfeljebb 3, csak a fenti slug-okból
+  "topicSlug": string | null,  // egy létező slug; találat nélkül null
   "tags":   [string],          // 0..5 szabad-szöveges címke
-  "facet":  string | null,
-  "confidence": number
+  "facetType": "Warranty" | "Medical" | "Financial" | null
 }
 
 Dokumentum szövege:

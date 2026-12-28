@@ -47,7 +47,9 @@ más userre lejátszani. A titkos kulcs env-változóból jön
 
 ### D2 — Warranty-reminder: szintetizált AiSuggested Deadline (NINCS séma-változás)
 
-A `Reminder` séma **változatlan** marad (XOR Task/Deadline). Ha a parancs egy
+A D2 döntés önmagában nem változtatja a `Reminder` sémáját.
+A későbbi D5 a horgonykövetelményt „legfeljebb egy”-re lazítja; a
+garanciához kapcsolódó, alábbi Deadline-lánc ettől változatlan. Ha a parancs egy
 garancia lejáratára hivatkozik (nincs hozzá Deadline), a `create_reminder`
 tool **kétlépéses, láncolt** végrehajtást javasol egyetlen megerősítés mögött:
 
@@ -117,7 +119,7 @@ kell módosítani az `AuditBehavior` névkonvenció-logikáját.
   parancsot (pl. *"hozz létre emlékeztetőt holnapra"*), mert nincs benne
   feladat/határidő/termék megnevezve, a `Reminder` séma pedig DB-szinten
   kikényszeríti a Task↔Deadline XOR-t.
-- Ez a szakasz a meglévő D1–D4 döntéseket **NEM** módosítja; egy új döntési
+- Ez a szakasz a D2 XOR-előfeltevését felülírja, a D1–D4 működését megtartja; új döntési
   pontot (D5) ad hozzá.
 
 ### D5 — Horgony nélküli (standalone) emlékeztető: az XOR-constraint lazítása
