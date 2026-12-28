@@ -49,6 +49,7 @@ import type { SearchMode, SearchRequest, ToolCallBatchProposal } from './models/
             >Előzmények törlése</button>
           }
           <button
+            data-testid="search-saved-toggle"
             class="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] transition-colors"
             [class.bg-primary-50]="showSaved()"
             [class.text-primary-700]="showSaved()"
@@ -177,23 +178,25 @@ import type { SearchMode, SearchRequest, ToolCallBatchProposal } from './models/
 
         <!-- Saved searches sidebar -->
         @if (showSaved()) {
-          <div class="w-72 shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col overflow-hidden">
+          <div class="w-72 shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col overflow-hidden" data-testid="search-saved-sidebar">
             <div class="px-3 py-3 border-b border-[var(--color-border)]">
               <p class="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Mentett keresések</p>
             </div>
             <div class="flex-1 overflow-y-auto p-3 space-y-2">
               @if (facade.savedSearches().length === 0) {
-                <p class="text-xs text-[var(--color-text-muted)] text-center py-6">Még nincs mentett keresés</p>
+                <p class="text-xs text-[var(--color-text-muted)] text-center py-6" data-testid="search-saved-empty">Még nincs mentett keresés</p>
               } @else {
                 @for (saved of facade.savedSearches(); track saved.id) {
-                  <div class="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
+                  <div class="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3" data-testid="search-saved-item">
                     <p class="text-sm font-medium leading-snug mb-2 truncate">{{ saved.name }}</p>
                     <div class="flex items-center gap-1">
                       <button
+                        data-testid="search-saved-load-btn"
                         class="flex-1 px-2 py-1 text-xs rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 transition-colors"
                         (click)="loadSaved(saved.queryJson)"
                       >Betöltés</button>
                       <button
+                        data-testid="search-saved-delete-btn"
                         class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 hover:bg-danger-50 transition-colors"
                         (click)="facade.deleteSaved(saved.id)"
                       >Törlés</button>
@@ -207,6 +210,7 @@ import type { SearchMode, SearchRequest, ToolCallBatchProposal } from './models/
             @if (queryText().trim()) {
               <div class="p-3 border-t border-[var(--color-border)]">
                 <button
+                  data-testid="search-save-current-btn"
                   class="w-full px-3 py-2 text-xs rounded-xl border border-dashed border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-primary-400 hover:text-primary-600 transition-colors"
                   (click)="promptSave()"
                 >+ Aktuális keresés mentése</button>

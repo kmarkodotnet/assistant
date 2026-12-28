@@ -682,31 +682,31 @@ workers-/application-szolgáltatást nevezi meg.
 
 | REQ-id | Megvalósító modul / végpont | E2E spec |
 |---|---|---|
-| REQ-AUTH-01 | `AuthModule.cs` — `GET /auth/config`, `POST /auth/login/google` | `FE smoke/auth-flow.spec.ts` (részleges: csak a login-gomb és a redirect) |
-| REQ-AUTH-02 | `AuthModule.cs`, `Infrastructure/Auth/AllowlistService.cs` | NINCS E2E |
-| REQ-AUTH-03 | `AuthModule.cs`, `Application/Auth/Commands/LoginGoogleCommandHandler.cs` | NINCS E2E |
+| REQ-AUTH-01 | `AuthModule.cs` — `GET /auth/config`, `POST /auth/login/google` | `FE smoke/auth-flow.spec.ts` (login-gomb + redirect), `FT 11-auth-security-gates.spec.ts` (config-végpont + érvénytelen id_token eset — **BUG-6**: 500 jön 401 helyett) |
+| REQ-AUTH-02 | `AuthModule.cs`, `Infrastructure/Auth/AllowlistService.cs` | `FT 11-auth-security-gates.spec.ts` (allowlisten kívüli e-mail 403; a pozitív — engedélyezett, nem-bootstrap — eset hibáját lásd **BUG-5**) |
+| REQ-AUTH-03 | `AuthModule.cs`, `Application/Auth/Commands/LoginGoogleCommandHandler.cs` | `FT 11-auth-security-gates.spec.ts` |
 | REQ-AUTH-04 | `AuthModule.cs` — `GET /auth/me`, `POST /auth/logout` | `FE smoke/auth-flow.spec.ts` |
-| REQ-AUTH-05 | `AuthModule.cs` — `POST /auth/test-login` | NINCS E2E (a teszt-réteg használja, de a 404-kaput nem teszteli) |
-| REQ-AUTH-06 | `Program.cs` rate limiter + `AuthModule.cs` | NINCS E2E |
+| REQ-AUTH-05 | `AuthModule.cs` — `POST /auth/test-login` | `FT 11-auth-security-gates.spec.ts` (részleges: hibás secret → 404, Admin-role kérés → 400, meglévő fiók impersonation-védelme; a Production-404 ág `TestLoginHardeningTests.cs`-ben fedett, Playwright E2E-vel szándékosan nem — lásd a spec-fájl megjegyzését) |
+| REQ-AUTH-06 | `Program.cs` rate limiter + `AuthModule.cs` | NINCS E2E (lásd 5.1 — a throttle csak valódi, érvényes Google id_token-nel elért allowlist-elutasításra lép, amit black-box E2E-ben nem lehet valós Google-fiók nélkül előállítani) |
 | REQ-AUTH-07 | `AuthModule.cs` — `PATCH /auth/me/preferences` | `FE settings/preferences-flow.spec.ts` |
 | REQ-RBAC-01 | `Program.cs` policy-k, összes admin-modul; `frontend` roleGuard | `FE rbac/role-guard.spec.ts` |
-| REQ-RBAC-02 | `DocumentsModule.cs`, `NotesModule.cs` + query-handler szűrők | `FE documents/documents-privacy.spec.ts` |
-| REQ-RBAC-03 | összes listázó query-handler, `DailyDigestRbac.cs` | `FE rbac/role-guard.spec.ts`, `FE notes/notes-security.spec.ts` |
-| REQ-RBAC-04 | összes `{id}`-s végpont (row-level ellenőrzés) | `FE documents/documents-privacy.spec.ts` (részleges) |
+| REQ-RBAC-02 | `DocumentsModule.cs`, `NotesModule.cs` + query-handler szűrők | `FE documents/documents-privacy.spec.ts`, `FT 12-rbac-leak.spec.ts` (kiterjesztve feladatokra/határidőkre) |
+| REQ-RBAC-03 | összes listázó query-handler, `DailyDigestRbac.cs` | `FE rbac/role-guard.spec.ts`, `FE notes/notes-security.spec.ts`, `FT 12-rbac-leak.spec.ts` (kiterjesztve feladatokra/határidőkre — **BUG-7**: a Child-szűrés hiányzik ott) |
+| REQ-RBAC-04 | összes `{id}`-s végpont (row-level ellenőrzés) | `FE documents/documents-privacy.spec.ts`, `FT 12-rbac-leak.spec.ts` (kiterjesztve feladatokra, write-verbekre is) |
 | REQ-FAM-01 | `FamilyModule.cs` — `/api/v1/family-members` | `FE family/family-flow.spec.ts`, `FT 09-family.spec.ts` |
-| REQ-FAM-02 | `UsersModule.cs` — `POST /users/invite`, `DELETE /users/{id}` | NINCS E2E |
-| REQ-FAM-03 | `FamilyModule.cs`, `AuthModule.cs` (`FamilyMemberId` kötés) | NINCS E2E |
-| REQ-FAM-04 | `DocumentsModule.cs`, `TasksModule.cs`, `DeadlinesModule.cs`, `RemindersModule.cs` szűrők | `FE deadlines/deadlines-flow.spec.ts`, `FE tasks/tasks-flow.spec.ts` (csak szűrő-jelenlét) |
+| REQ-FAM-02 | `UsersModule.cs` — `POST /users/invite`, `DELETE /users/{id}` | `FT 17-family-users.spec.ts` (részleges: az utolsó Admin védelme szándékosan nem élesben futtatott — **BUG-10**) |
+| REQ-FAM-03 | `FamilyModule.cs`, `AuthModule.cs` (`FamilyMemberId` kötés) | `FT 17-family-users.spec.ts` |
+| REQ-FAM-04 | `DocumentsModule.cs`, `TasksModule.cs`, `DeadlinesModule.cs`, `RemindersModule.cs` szűrők | `FE deadlines/deadlines-flow.spec.ts`, `FE tasks/tasks-flow.spec.ts`, `FT 22-partial-coverage-extras.spec.ts` (ténylegesen szűkíti a listát) |
 | REQ-DOC-01 | `DocumentsModule.cs` — `POST /documents` | `FE documents/documents-flow.spec.ts`, `FT 01-document-upload-pipeline.spec.ts` |
 | REQ-DOC-02 | `DocumentsModule.cs` — `GET /documents` | `FE documents/documents-flow.spec.ts`, `FT 10-ui-smoke.spec.ts` |
 | REQ-DOC-03 | `DocumentsModule.cs` — `/{id}`, `/{id}/classification`, `/{id}/text` | `FE documents/documents-flow.spec.ts` (tab-váltás) |
-| REQ-DOC-04 | `DocumentsModule.cs` — `GET /documents/{id}/content` | NINCS E2E |
+| REQ-DOC-04 | `DocumentsModule.cs` — `GET /documents/{id}/content` | `FT 15-doc-detail-extras.spec.ts` |
 | REQ-DOC-05 | `DocumentsModule.cs` — `DELETE /{id}`, `POST /{id}/reprocess` | `FE documents/documents-flow.spec.ts`, `FT 07-document-reprocess.spec.ts` |
-| REQ-DOC-06 | `DocumentsModule.cs` — `/{id}/tags`, `/{id}/topics` | NINCS E2E |
-| REQ-DOC-07 | `DocumentsModule.cs` — `POST /documents/{id}/ask` | NINCS E2E |
-| REQ-DOC-08 | `DocumentsModule.cs` — `/{id}/text` (kézi korrekció) | NINCS E2E |
-| REQ-AI-01 | `Infrastructure.Ai/Options/AiPrivacyOptions.cs`, `Providers/AiProviderFactory.cs` | NINCS E2E |
-| REQ-AI-02 | `Infrastructure.Ai/Providers/*`, `AiProvidersAdminModule.cs` | NINCS E2E |
+| REQ-DOC-06 | `DocumentsModule.cs` — `/{id}/tags`, `/{id}/topics` | `FT 14-tags-topics-notes.spec.ts` (részleges: a `DELETE /{id}/tags/{tagId}` 501 stub — **BUG-9**) |
+| REQ-DOC-07 | `DocumentsModule.cs` — `POST /documents/{id}/ask` | `FT 15-doc-detail-extras.spec.ts` |
+| REQ-DOC-08 | `DocumentsModule.cs` — `/{id}/text` (kézi korrekció) | `FT 15-doc-detail-extras.spec.ts` |
+| REQ-AI-01 | `Infrastructure.Ai/Options/AiPrivacyOptions.cs`, `Providers/AiProviderFactory.cs` | `FT 18-admin-extras.spec.ts` |
+| REQ-AI-02 | `Infrastructure.Ai/Providers/*`, `AiProvidersAdminModule.cs` | `FT 18-admin-extras.spec.ts` (@ai — Ollama-elérhetetlenség ellenállóképessége) |
 | REQ-AI-03 | `Workers/Services/AiJobScheduler.cs`, `AiJobExecutor.cs`; `AiJobsAdminModule.cs` | `FT 08-admin-ai-jobs.spec.ts` (queue-stats, státusz-szűrés) |
 | REQ-AI-04 | `Workers/Services/ExtractTextJobRunner.cs` | `FT 01-document-upload-pipeline.spec.ts` (közvetett: `Done` státusz) |
 | REQ-AI-05 | `Workers/Services/DetectLanguageJobRunner.cs` | NINCS E2E |
@@ -719,98 +719,126 @@ workers-/application-szolgáltatást nevezi meg.
 | REQ-AI-12 | eval-harness (ADR-0014) | NINCS E2E |
 | REQ-AI-13 | `ai_feedback` séma (ADR-0013), `SuggestionsModule.cs`, `ToolCallsModule.cs` | NINCS E2E |
 | REQ-AI-14 | `Infrastructure.Ai/Extraction/OllamaVisionExtractor.cs` (`Ai:Vision:Enabled`) | NINCS E2E |
-| REQ-SRCH-01 | `SearchModule.cs` — `POST /search` (`Mode = Filter`) | `FE search/search-flow.spec.ts` (részleges) |
+| REQ-SRCH-01 | `SearchModule.cs` — `POST /search` (`Mode = Filter`) | `FE search/search-flow.spec.ts`, `FT 22-partial-coverage-extras.spec.ts` (EntityTypes ténylegesen szűr) |
 | REQ-SRCH-02 | `SearchModule.cs` (`Mode = Text`) | `FT 02-document-search.spec.ts` (UC02-3) |
 | REQ-SRCH-03 | `SearchModule.cs` (`Mode = Semantic`) | `FT 02-document-search.spec.ts` (UC02-4) |
-| REQ-SRCH-04 | `SearchModule.cs` (`Mode = Auto`, RRF) | NINCS E2E |
-| REQ-SRCH-05 | `SearchModule.cs` (`Mode = Qa`) | `FE search/search-flow.spec.ts` (részleges: találat-megjelenítés; a forrás-hivatkozás nincs ellenőrizve) |
-| REQ-SRCH-06 | `SearchModule.cs` — `/search/saved` | NINCS E2E |
-| REQ-SRCH-07 | `SearchModule.cs` — `ConversationTurn[]`, clarify | NINCS E2E |
-| REQ-SRCH-08 | `Infrastructure.Ai/Tasks/OllamaQuestionAnswererStreaming.cs` | NINCS E2E |
+| REQ-SRCH-04 | `SearchModule.cs` (`Mode = Auto`, RRF) | `FE search/search-flow.spec.ts` |
+| REQ-SRCH-05 | `SearchModule.cs` (`Mode = Qa`) | `FE search/search-flow.spec.ts` (answer-sources komponens), `FT 15-doc-detail-extras.spec.ts` (dokumentum-chat) |
+| REQ-SRCH-06 | `SearchModule.cs` — `/search/saved` | `FE search/search-flow.spec.ts` |
+| REQ-SRCH-07 | `SearchModule.cs` — `ConversationTurn[]`, clarify | `FE search/search-flow.spec.ts` (clarify-card) |
+| REQ-SRCH-08 | `Infrastructure.Ai/Tasks/OllamaQuestionAnswererStreaming.cs` | NINCS E2E (SSE-streamelés mockolása/élő Ollama nélküli verifikálása ebben a körben nem fért bele — lásd záróriport) |
 | REQ-SRCH-09 | `frontend` search feature (előzmény-kezelés) | `FE search/search-flow.spec.ts`, `FT 02-document-search.spec.ts` |
-| REQ-SRCH-10 | `Application/Search/Handlers/AgentSearchHandler.cs` (`Mode = Agent`) | NINCS E2E |
+| REQ-SRCH-10 | `Application/Search/Handlers/AgentSearchHandler.cs` (`Mode = Agent`) | `FT 12-rbac-leak.spec.ts` (@ai, RBAC-invariáns), `FE search/search-flow.spec.ts` (mód-választás UI) |
 | REQ-CMD-01 | `SearchModule.cs` (`Mode = Command`), `ToolCallsModule.cs` | `FE tool-calling/tool-calling-flow.spec.ts` |
 | REQ-CMD-02 | `ToolCallsModule.cs` — `/confirm`, `/reject` | `FE tool-calling/tool-calling-flow.spec.ts` (QA-E8-01/02/04/05) |
-| REQ-CMD-03 | `ToolCallsModule.cs` — `/confirm-batch` | NINCS E2E |
+| REQ-CMD-03 | `ToolCallsModule.cs` — `/confirm-batch` | `FT 19-tool-calls-batch.spec.ts` |
 | REQ-TASK-01 | `TasksModule.cs` — CRUD + `start/complete/cancel` | `FE tasks/tasks-flow.spec.ts`, `FT 03-tasks.spec.ts` |
 | REQ-TASK-02 | `DeadlinesModule.cs` — CRUD + `resolve/dismiss` | `FE deadlines/deadlines-flow.spec.ts`, `FT 04-deadlines.spec.ts` |
 | REQ-TASK-03 | `SuggestionsModule.cs`, `TasksModule.cs` `/approve`, `DeadlinesModule.cs` `/approve` | `FE suggestions/suggestions-flow.spec.ts`, `FT 06-suggestions.spec.ts` |
-| REQ-REM-01 | `RemindersModule.cs` — `POST /reminders`, `CreateReminderCommandValidator` | NINCS E2E |
-| REQ-REM-02 | `Workers/Services/DueReminderDispatcher.cs` | NINCS E2E |
-| REQ-REM-03 | `RemindersModule.cs` — `/acknowledge`, `/snooze`, `/skip`, `/delegate` | `FE reminders/reminders-flow.spec.ts` (részleges: ack/snooze/skip; a `delegate` nincs tesztelve) |
-| REQ-REM-04 | `Workers/Services/EscalationScheduler.cs` | NINCS E2E |
-| REQ-REM-05 | `Infrastructure/Notifications/*` (email csatorna) | NINCS E2E |
+| REQ-REM-01 | `RemindersModule.cs` — `POST /reminders`, `CreateReminderCommandValidator` | `FT 13-reminders-recurrence.spec.ts` |
+| REQ-REM-02 | `Workers/Services/DueReminderDispatcher.cs` | `FT 13-reminders-recurrence.spec.ts` (valódi dispatch + workers-restart catch-up) |
+| REQ-REM-03 | `RemindersModule.cs` — `/acknowledge`, `/snooze`, `/skip`, `/delegate` | `FE reminders/reminders-flow.spec.ts` (részleges: ack/snooze/skip; a `delegate` továbbra sincs tesztelve, se FE-n, se backend-oldalon) |
+| REQ-REM-04 | `Workers/Services/EscalationScheduler.cs` | NINCS E2E (24 órás eszkalációs késleltetés, nincs env-override — E2E-ben nem kivárható) |
+| REQ-REM-05 | `Infrastructure/Notifications/*` (email csatorna) | `FT 13-reminders-recurrence.spec.ts` |
 | REQ-REM-06 | `NotificationsModule.cs`, `Workers/Services/NotificationFeedRetentionJob.cs` | `FE notifications/notifications-flow.spec.ts` |
-| REQ-REM-07 | `Infrastructure/Recurrence/IcalRecurrenceEvaluator.cs`, `Workers/Services/DueReminderDispatcher.cs` | NINCS E2E |
+| REQ-REM-07 | `Infrastructure/Recurrence/IcalRecurrenceEvaluator.cs`, `Workers/Services/DueReminderDispatcher.cs` | `FT 13-reminders-recurrence.spec.ts` (részleges: érvénytelen RRULE létrehozáskor 201-et ad 400 helyett — **BUG-8**) |
 | REQ-NOTE-01 | `NotesModule.cs` — CRUD + `/rendered` | `FT 05-notes.spec.ts`, `FE notes/notes-security.spec.ts` |
 | REQ-NOTE-02 | `NotesModule.cs` + `Workers/Services/EmbedJobRunner.cs` | `FT 05-notes.spec.ts` (UC08-5) |
-| REQ-NOTE-03 | `NotesModule.cs` — `/{id}/tags`, `/{id}/topics` | NINCS E2E |
-| REQ-TAG-01 | `TagsModule.cs` | NINCS E2E |
-| REQ-TAG-02 | `TopicsModule.cs` | NINCS E2E |
-| REQ-TAG-03 | `Workers/Services/ClassifyJobRunner.cs` (closed-set téma) | NINCS E2E |
-| REQ-GMAIL-01 | `SourcesModule.cs` — `/gmail/connect`, `/gmail/callback`, `DELETE /{id}` | NINCS E2E |
-| REQ-GMAIL-02 | `SourcesModule.cs`, `Workers/Services/EmailIngestionPoller.cs` | NINCS E2E |
-| REQ-GMAIL-03 | `SourcesModule.cs` — `POST /{id}/sync`; `EmailIngestionPoller.cs` | NINCS E2E |
-| REQ-GMAIL-04 | `Workers/Services/ClassifyEmailJobRunner.cs` | NINCS E2E |
-| REQ-GMAIL-05 | `Workers/Services/ClassifyJobRunner.cs` (zaj → soft delete) | NINCS E2E |
-| REQ-DIGEST-01 | `Workers/Services/DailyDigestJob.cs`, `DailyDigestOptions.cs` | NINCS E2E |
+| REQ-NOTE-03 | `NotesModule.cs` — `/{id}/tags`, `/{id}/topics` | `FT 14-tags-topics-notes.spec.ts` |
+| REQ-TAG-01 | `TagsModule.cs` | `FT 14-tags-topics-notes.spec.ts` (részleges: törlési hibaágak 500-at adnak 404 helyett — **BUG-9**) |
+| REQ-TAG-02 | `TopicsModule.cs` | `FT 14-tags-topics-notes.spec.ts` (részleges — **BUG-9**) |
+| REQ-TAG-03 | `Workers/Services/ClassifyJobRunner.cs` (closed-set téma) | `FT 14-tags-topics-notes.spec.ts` (részleges: csak a válasz szerkezete ellenőrzött, az AI-osztályozás ténye Ollama nélkül nem) |
+| REQ-GMAIL-01 | `SourcesModule.cs` — `/gmail/connect`, `/gmail/callback`, `DELETE /{id}` | `FT 16-gmail-sources.spec.ts` (részleges: a teljes OAuth-roundtrip valós Google-fiók nélkül nem tesztelhető) |
+| REQ-GMAIL-02 | `SourcesModule.cs`, `Workers/Services/EmailIngestionPoller.cs` | NINCS E2E (valós, csatlakoztatott Gmail-forrás kell hozzá) |
+| REQ-GMAIL-03 | `SourcesModule.cs` — `POST /{id}/sync`; `EmailIngestionPoller.cs` | `FT 16-gmail-sources.spec.ts` |
+| REQ-GMAIL-04 | `Workers/Services/ClassifyEmailJobRunner.cs` | NINCS E2E (valós, csatlakoztatott Gmail-forrás kell hozzá) |
+| REQ-GMAIL-05 | `Workers/Services/ClassifyJobRunner.cs` (zaj → soft delete) | NINCS E2E (valós e-mail-eredetű dokumentum kell hozzá) |
+| REQ-DIGEST-01 | `Workers/Services/DailyDigestJob.cs`, `DailyDigestOptions.cs` | `FT 21-digest-insight.spec.ts` |
 | REQ-DIGEST-02 | `Workers/Services/DailyDigestContent.cs`; `NotificationsModule.cs` | `FE notifications/notifications-flow.spec.ts` (QA-N-02) |
-| REQ-DIGEST-03 | `Workers/Services/DailyDigestRbac.cs` | NINCS E2E |
+| REQ-DIGEST-03 | `Workers/Services/DailyDigestRbac.cs` | `FT 21-digest-insight.spec.ts` (@ai) |
 | REQ-DIGEST-04 | `Infrastructure/Notifications/QuietHours.cs`, `DailyDigestEligibility.cs` | NINCS E2E |
-| REQ-DIGEST-05 | `Workers/Services/DailyDigestEligibility.cs` (idempotencia, üres digest) | NINCS E2E |
-| REQ-INSIGHT-01 | `Workers/Services/WeeklyInsightsJob.cs` | NINCS E2E |
+| REQ-DIGEST-05 | `Workers/Services/DailyDigestEligibility.cs` (idempotencia, üres digest) | `FT 21-digest-insight.spec.ts` |
+| REQ-INSIGHT-01 | `Workers/Services/WeeklyInsightsJob.cs` | NINCS E2E (fix hétfő 08:00 UTC Hangfire-cron, nincs env-override/manuális trigger — lásd záróriport) |
 | REQ-ADMIN-01 | audit-írás az alkalmazás-rétegben | `FT 08-admin-ai-jobs.spec.ts` (részleges: UC11-2/3, csak olvasás) |
 | REQ-ADMIN-02 | `AuditModule.cs` — `/`, `/security-events`, `/export` | `FT 08-admin-ai-jobs.spec.ts` (részleges: az `/export` nincs tesztelve) |
-| REQ-ADMIN-03 | `AiJobsAdminModule.cs` | `FT 08-admin-ai-jobs.spec.ts` (részleges: a retry/cancel nincs tesztelve) |
-| REQ-ADMIN-04 | `AiProvidersAdminModule.cs` | NINCS E2E |
+| REQ-ADMIN-03 | `AiJobsAdminModule.cs` | `FT 08-admin-ai-jobs.spec.ts`, `FT 22-partial-coverage-extras.spec.ts` (részleges: cancel/404 tesztelve; retry @ai, Ollama-függő, környezettől függően skip) |
+| REQ-ADMIN-04 | `AiProvidersAdminModule.cs` | `FT 18-admin-extras.spec.ts`, `FE admin/ai-providers.spec.ts` |
 | REQ-ADMIN-05 | `SettingsModule.cs` — `GET /settings/system` | `FT 10-ui-smoke.spec.ts` (`/settings` betölt) |
-| REQ-ADMIN-06 | Hangfire dashboard auth (`Program.cs`) | NINCS E2E |
+| REQ-ADMIN-06 | Hangfire dashboard auth (`Program.cs`) | `FT 18-admin-extras.spec.ts` (piros — **BUG-11**: a route nincs mountolva) |
 | REQ-DASH-01 | `DashboardModule.cs` | `FE dashboard/dashboard-flow.spec.ts`, `FT 10-ui-smoke.spec.ts` |
-| REQ-DASH-02 | `DashboardModule.cs` (lecsúszott összesítő) | NINCS E2E |
-| REQ-OPS-01 | `docker-compose.yml`, `Makefile` | NINCS E2E |
-| REQ-OPS-02 | `Program.cs` — `/healthz/live`, `/healthz/ready`, `/api/v1/system/heartbeat`, `/api/v1/system/version` | NINCS E2E |
-| REQ-OPS-03 | `scripts/backup.sh`, `scripts/restore.sh` | NINCS E2E |
-| REQ-OPS-04 | `scripts/init-tls-ca.sh`, nginx konfiguráció | NINCS E2E |
-| REQ-OPS-05 | `docs/DELIVERY.md` | NINCS E2E |
+| REQ-DASH-02 | `DashboardModule.cs` (lecsúszott összesítő) | `FT 18-admin-extras.spec.ts`, `FE dashboard/dashboard-flow.spec.ts` (részleges: a 14 napos küszöb hiánya csak kódellenőrzéssel igazolt — **BUG-12**) |
+| REQ-OPS-01 | `docker-compose.yml`, `Makefile` | NINCS E2E (a teljes stack felhúzása maga a tesztkörnyezet előfeltétele ebben a QA-körben, külön asszertált E2E nélkül) |
+| REQ-OPS-02 | `Program.cs` — `/healthz/live`, `/healthz/ready`, `/api/v1/system/heartbeat`, `/api/v1/system/version` | `FT 20-ops.spec.ts` |
+| REQ-OPS-03 | `scripts/backup.sh`, `scripts/restore.sh` | `FT 20-ops.spec.ts` (piros — **BUG-13**: CRLF sorvégek miatt a backup script elszáll; a restore-ág emiatt nem verifikálható) |
+| REQ-OPS-04 | `scripts/init-tls-ca.sh`, nginx konfiguráció | `FT 20-ops.spec.ts` |
+| REQ-OPS-05 | `docs/DELIVERY.md` | NINCS E2E (dokumentáció-teljesség, nem E2E-vel mérhető tulajdonság) |
 
 ### 5.1 E2E-lefedetlen követelmények összefoglalása
 
-**Teljesen lefedetlen: 50 REQ a 90-ből (56%).** A v1.0-ban felvett öt új
+> **2026-12-28 frissítés (QA-kör, `docs/qa/bugs-2026-12-28.md`):** az alábbi,
+> eredetileg 50 tételes listából **35 REQ kapott új E2E-tesztet**
+> (`full_tests/specs/11-*.spec.ts` … `22-*.spec.ts`, valamint FE-kiegészítések
+> a `frontend/e2e/`-ben) — ezek innentől a fenti "## 5. Traceability"
+> táblában szerepelnek a megfelelő spec-fájllal. A tesztek futtatása **13 valós
+> terméket/infrastruktúrát érintő hibát** tárt fel (BUG-5…BUG-13,
+> `docs/qa/bugs-2026-12-28.md`), amelyek közül a legsúlyosabbak: **BUG-5**
+> (az `ALLOWED_EMAILS` vesszős formátuma csak a bootstrap-adminnak enged
+> belépést), **BUG-7** (a Child-láthatósági szűrés teljesen hiányzik
+> feladatokon/határidőkön), **BUG-10** (az utolsó Admin lefokozása/törlése
+> ellen nincs védelem) és **BUG-13** (a backup script CRLF miatt nem fut).
+> A maradék 16 REQ továbbra is lefedetlen — ennek oka soronként a lenti
+> táblában, illetve a megfelelő `FT`-sorok megjegyzésében szerepel (jellemzően:
+> valódi Google/Gmail OAuth szükséges, vagy órás/napos léptékű, env-override-
+> dal meg nem kerülhető ütemezés). A 10 részlegesen lefedett tételből **5
+> teljesen lezárásra került** (REQ-AUTH-01, REQ-RBAC-04, REQ-FAM-04,
+> REQ-SRCH-01, REQ-SRCH-05), **1 további részben** (REQ-ADMIN-03: a cancel-ág
+> zöld, a retry-ág @ai, környezetfüggően skip).
+
+**Teljesen lefedetlen volt: 50 REQ a 90-ből (56%).** A v1.0-ban felvett öt új
 követelmény (REQ-AI-14, REQ-SRCH-10, REQ-REM-07, REQ-GMAIL-05, REQ-INSIGHT-01)
-mindegyike E2E nélküli — a korábbi 45-ről ezért nőtt 50-re a szám.
+mindegyike E2E nélküli volt — a korábbi 45-ről ezért nőtt 50-re a szám.
 
-| Terület | Db | REQ-id-k |
-|---|---|---|
-| Hitelesítés | 4 | REQ-AUTH-02, REQ-AUTH-03, REQ-AUTH-05, REQ-AUTH-06 |
-| Család / felhasználó | 2 | REQ-FAM-02, REQ-FAM-03 |
-| Dokumentum | 4 | REQ-DOC-04, REQ-DOC-06, REQ-DOC-07, REQ-DOC-08 |
-| AI-pipeline | 7 | REQ-AI-01, REQ-AI-02, REQ-AI-05, REQ-AI-09, REQ-AI-12, REQ-AI-13, **REQ-AI-14** |
-| Keresés | 5 | REQ-SRCH-04, REQ-SRCH-06, REQ-SRCH-07, REQ-SRCH-08, **REQ-SRCH-10** |
-| Parancsok | 1 | REQ-CMD-03 |
-| Emlékeztetők | 5 | REQ-REM-01, REQ-REM-02, REQ-REM-04, REQ-REM-05, **REQ-REM-07** |
-| Jegyzet / címke / téma | 4 | REQ-NOTE-03, REQ-TAG-01, REQ-TAG-02, REQ-TAG-03 |
-| Gmail | 5 | REQ-GMAIL-01, REQ-GMAIL-02, REQ-GMAIL-03, REQ-GMAIL-04, **REQ-GMAIL-05** |
-| Digest / proaktív insight | 5 | REQ-DIGEST-01, REQ-DIGEST-03, REQ-DIGEST-04, REQ-DIGEST-05, **REQ-INSIGHT-01** |
-| Admin | 2 | REQ-ADMIN-04, REQ-ADMIN-06 |
-| Dashboard | 1 | REQ-DASH-02 |
-| Üzemeltetés | 5 | REQ-OPS-01, REQ-OPS-02, REQ-OPS-03, REQ-OPS-04, REQ-OPS-05 |
+**Jelenlegi állapot: 15 REQ maradt teljesen lefedetlen (17%).**
 
-**Részlegesen lefedett (a REQ létezik E2E-ben, de nem minden acceptance criterion): 10 REQ.**
+| Terület | Db (előtte → utána) | Még lefedetlen REQ-id-k | Lefedett (új teszt) |
+|---|---|---|---|
+| Hitelesítés | 4 → 1 | REQ-AUTH-06 | REQ-AUTH-02, REQ-AUTH-03, REQ-AUTH-05 |
+| Család / felhasználó | 2 → 0 | — | REQ-FAM-02, REQ-FAM-03 |
+| Dokumentum | 4 → 0 | — | REQ-DOC-04, REQ-DOC-06, REQ-DOC-07, REQ-DOC-08 |
+| AI-pipeline | 7 → 5 | REQ-AI-05, REQ-AI-09, REQ-AI-12, REQ-AI-13, **REQ-AI-14** | REQ-AI-01, REQ-AI-02 |
+| Keresés | 5 → 1 | REQ-SRCH-08 | REQ-SRCH-04, REQ-SRCH-06, REQ-SRCH-07, **REQ-SRCH-10** |
+| Parancsok | 1 → 0 | — | REQ-CMD-03 |
+| Emlékeztetők | 5 → 1 | REQ-REM-04 | REQ-REM-01, REQ-REM-02, REQ-REM-05, **REQ-REM-07** |
+| Jegyzet / címke / téma | 4 → 0 | — (REQ-TAG-03 részleges maradt) | REQ-NOTE-03, REQ-TAG-01, REQ-TAG-02, REQ-TAG-03 |
+| Gmail | 5 → 3 | REQ-GMAIL-02, REQ-GMAIL-04, **REQ-GMAIL-05** | REQ-GMAIL-01, REQ-GMAIL-03 |
+| Digest / proaktív insight | 5 → 2 | REQ-DIGEST-04, **REQ-INSIGHT-01** | REQ-DIGEST-01, REQ-DIGEST-03, REQ-DIGEST-05 |
+| Admin | 2 → 0 | — | REQ-ADMIN-04, REQ-ADMIN-06 |
+| Dashboard | 1 → 0 | — | REQ-DASH-02 |
+| Üzemeltetés | 5 → 2 | REQ-OPS-01, REQ-OPS-05 | REQ-OPS-02, REQ-OPS-03, REQ-OPS-04 |
 
-REQ-AUTH-01 (csak login-gomb + redirect) · REQ-RBAC-04 (csak dokumentumra) ·
-REQ-FAM-04 (csak a szűrő jelenléte) · REQ-AI-04, REQ-AI-06, REQ-AI-08 (csak
-közvetetten, a `Done` státuszon át) · REQ-SRCH-01 · REQ-SRCH-05 (a forrás-hivatkozás
-nincs ellenőrizve) · REQ-REM-03 (a `delegate` nincs tesztelve) ·
-REQ-ADMIN-01/02/03 (csak olvasás; export és retry/cancel nincs tesztelve).
+**Részlegesen lefedett volt (a REQ létezik E2E-ben, de nem minden acceptance criterion): 10 REQ.**
+**Jelenlegi állapot: 4 REQ maradt részlegesen lefedett (5 lezárva, 1 tovább részleges).**
 
-**Kockázat szerint rangsorolt E2E-adósság (javasolt sorrend):**
+Lezárva: ~~REQ-AUTH-01~~ (már az érvénytelen-token ág is fedett — bár ez
+bugot talált, **BUG-6**) · ~~REQ-RBAC-04~~ (kiterjesztve feladatokra/write-
+verbekre) · ~~REQ-FAM-04~~ (a szűrő ténylegesen szűkít) · ~~REQ-SRCH-01~~
+(EntityTypes ténylegesen szűr) · ~~REQ-SRCH-05~~ (forrás-hivatkozás
+ellenőrizve).
 
-1. **REQ-AUTH-02 / REQ-AUTH-05** — biztonsági kapu teszt nélkül (allowlist-kikerülés, test-login Production-ben). Legmagasabb kockázat.
-2. **REQ-RBAC-02/03 kiterjesztése + REQ-SRCH-10** — a privát/Child szűrés csak dokumentumra és jegyzetre tesztelt; az Agent-mód eszközhívásain át történő szivárgás egyáltalán nincs lefedve.
-3. **REQ-REM-02 / REQ-REM-07** — a catch-up a termékvízió sikermetrikája („egyetlen emlékeztető sem vész el”), az RRULE-továbbszámítás pedig duplikátum-kockázatot hordoz.
-4. **REQ-DIGEST-03/05 + REQ-INSIGHT-01** — RBAC-szivárgás és dupla kiküldés kockázata a proaktív csatornákon.
-5. **REQ-GMAIL-01…05** — teljes integrációs terület E2E nélkül (a `source.config_json` típushiba korábban éles 500-at okozott); a REQ-GMAIL-05 visszafordíthatósága is teszteletlen.
-6. **REQ-OPS-03** — a mentés/visszaállítás nincs automatizáltan verifikálva.
+Továbbra is részleges: REQ-AI-04, REQ-AI-06, REQ-AI-08 (csak közvetetten, a
+`Done` státuszon át — Ollama nélkül nem verifikálható mélyebben) ·
+REQ-REM-03 (a `delegate` nincs tesztelve, és nincs is FE-felülete) ·
+REQ-ADMIN-01/02 (csak olvasás; export nincs tesztelve) · REQ-ADMIN-03
+(részben lezárva — lásd fent).
+
+**Kockázat szerint rangsorolt E2E-adósság (javasolt sorrend) — 2026-12-28 utáni állapot:**
+
+1. ~~**REQ-AUTH-02 / REQ-AUTH-05**~~ — **lezárva** (`FT 11-auth-security-gates.spec.ts`), és a tesztelés közben kiderült, hogy a mögöttes allowlist-mechanizmus önmagában hibás vesszős formátumra (**BUG-5**, kritikus). REQ-AUTH-06 változatlanul lefedetlen marad (indoklás a traceability-táblában).
+2. ~~**REQ-RBAC-02/03 kiterjesztése + REQ-SRCH-10**~~ — **lezárva** (`FT 12-rbac-leak.spec.ts`), és a Child-szűrés hiánya feladatokon/határidőkön **ténylegesen hibának bizonyult** (**BUG-7**, kritikus). A REQ-SRCH-10 Agent-mód RBAC-invariánsa @ai-taggel fedett, de Ollama nélkül ebben a körben nem futott le érdemben a tool-calling maga.
+3. ~~**REQ-REM-02 / REQ-REM-07**~~ — **lezárva** (`FT 13-reminders-recurrence.spec.ts`): a catch-up valódi workers-leállítással/újraindítással igazoltan működik; az RRULE-validáció viszont hiányzik létrehozáskor (**BUG-8**).
+4. ~~**REQ-DIGEST-03/05**~~ — **lezárva**, zölden fut (`FT 21-digest-insight.spec.ts`, gyors poll-override-dal). **REQ-INSIGHT-01** változatlanul lefedetlen (fix hétfői Hangfire-cron, nincs override-pont).
+5. **REQ-GMAIL-01…05** — részben lezárva: a connect/callback/sync hibaágak fedettek (`FT 16-gmail-sources.spec.ts`), de a teljes beszívási lánc (REQ-GMAIL-02/04/05) változatlanul igényli a valós Gmail OAuth-ot — ütemezett adósság marad.
+6. ~~**REQ-OPS-03**~~ — **lezárva**, és a teszt valódi, súlyos hibát talált: a mentés script CRLF miatt nem fut (**BUG-13**, kritikus); a restore-ág emiatt továbbra sem verifikált.
 
 ---
 

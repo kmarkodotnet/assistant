@@ -54,12 +54,12 @@ function truncate(text: string, max: number): string {
           <!-- Q&A answer block (07-llm-melyebb-integracio A2: also shown while streaming, even
                before the first chunk arrives, so the bubble appears immediately) -->
           @if (response().answer || streaming()) {
-            <div class="mb-3 pb-3 border-b border-[var(--color-border)]">
+            <div class="mb-3 pb-3 border-b border-[var(--color-border)]" data-testid="chat-answer-block">
               <p class="text-xs font-semibold text-primary-600 uppercase tracking-wide mb-1.5">Válasz</p>
-              <p class="text-sm leading-relaxed">
+              <p class="text-sm leading-relaxed" data-testid="chat-answer-text">
                 {{ response().answer }}
                 @if (streaming()) {
-                  <span class="inline-flex gap-0.5 align-middle ml-1" aria-label="A válasz íródik...">
+                  <span class="inline-flex gap-0.5 align-middle ml-1" data-testid="chat-answer-streaming" aria-label="A válasz íródik...">
                     <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)] animate-bounce [animation-delay:-0.3s]"></span>
                     <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)] animate-bounce [animation-delay:-0.15s]"></span>
                     <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)] animate-bounce"></span>

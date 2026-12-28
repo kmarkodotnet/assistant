@@ -50,16 +50,16 @@ import { NotificationService } from '../../core/notifications/notification.servi
           </ui-card>
 
           <!-- Overdue Reminders -->
-          <ui-card>
+          <ui-card data-testid="dashboard-overdue-section">
             <div class="flex items-center justify-between mb-3">
               <h2 class="font-semibold text-base">Lecsúszott emlékeztetők</h2>
               <a routerLink="/deadlines" class="text-xs text-danger-600 hover:underline">Összes</a>
             </div>
             @if (data()!.overdueReminders.length === 0) {
-              <p class="text-sm text-[var(--color-text-muted)]">Nincs lejárt határidő.</p>
+              <p class="text-sm text-[var(--color-text-muted)]" data-testid="dashboard-overdue-empty">Nincs lejárt határidő.</p>
             }
             @for (d of data()!.overdueReminders; track d.id) {
-              <div class="flex items-center justify-between py-1.5 border-b border-[var(--color-border)] last:border-0">
+              <div class="flex items-center justify-between py-1.5 border-b border-[var(--color-border)] last:border-0" data-testid="dashboard-overdue-item">
                 <span class="text-sm truncate text-danger-700">{{ d.title }}</span>
                 <span class="text-xs text-danger-500 ml-2 shrink-0">{{ d.dueDateUtc | huDate }}</span>
               </div>
