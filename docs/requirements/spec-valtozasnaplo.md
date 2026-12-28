@@ -79,6 +79,8 @@ valamint a visszafejtés során keletkezett pontosításokat (**pontosítás**).
 
 ## Jóváhagyást igénylő pontok
 
+**Döntés (2026-12-28): a termékgazda mind a 8 pontot elfogadta.** A következményeket a `family-os-mvp.md` v1.0 tartalmazza.
+
 Az alábbi tételeknél a változás **nem volt ADR-ben rögzítve**, vagy ellentmond
 a product-vision nem-céljainak, illetve a hatályos ADR-eknek. Ezeket a
 jóváhagyónak tudatosan el kell fogadnia vagy vissza kell utasítania.

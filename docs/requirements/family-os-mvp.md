@@ -1,21 +1,26 @@
 # Követelményspecifikáció — Family OS (MVP)
 
-> **Státusz: DRAFT — emberi jóváhagyásra vár · Dátum: 2026-12-28 · Forrás: visszafejtve a product-vision/domain-model/backlog/ADR-ek/E2E-specek alapján**
+> **Státusz: ELFOGADVA — jóváhagyta: a termékgazda (kmarko.net@gmail.com), 2026-12-28 · v1.0**
+>
+> Előző állapot: DRAFT (2026-12-28) · Forrás: visszafejtve a
+> product-vision/domain-model/backlog/ADR-ek/E2E-specek alapján.
 
-> **Figyelem (visszafejtett dokumentum):** ez a specifikáció nem előzte meg a
-> fejlesztést, hanem a már meglévő tervdokumentumokból és a megvalósult kódból
-> lett rekonstruálva (lásd [ADR-0021](../decisions/ADR-0021-kovetelmenyspec-visszafejtese.md)).
-> A jóváhagyásig a gyártás továbbra is a `docs/mvp-backlog.md` és a
-> `docs/backlog.md` szerint folyik; ez a fájl a hivatkozási alap a REQ-azonosítókhoz.
+> **A dokumentum keletkezése:** ez a specifikáció nem előzte meg a fejlesztést,
+> hanem a meglévő tervdokumentumokból és a megvalósult kódból lett
+> rekonstruálva (lásd [ADR-0021](../decisions/ADR-0021-kovetelmenyspec-visszafejtese.md)).
+> A 2026-12-28-i jóváhagyással **a gyártás innentől ezt a specifikációt követi**,
+> és a `docs/backlog.md` / `docs/mvp-backlog.md` ehhez igazodik; minden új
+> feature csak REQ-azonosítóval kerülhet BUILD fázisba.
 
 **Felhasznált források:**
 `docs/product-vision.md` · `docs/domain-model.md` · `docs/mvp-backlog.md` ·
 `docs/backlog.md` · `docs/security-privacy.md` · `docs/qa/ui-test-scenarios.md` ·
-`docs/contracts/daily-digest-contract.md` · `docs/decisions/ADR-0001 … ADR-0020` ·
+`docs/contracts/daily-digest-contract.md` · `docs/requirements/spec-valtozasnaplo.md` ·
+`docs/decisions/ADR-0001 … ADR-0020` ·
 `src/FamilyOs.Api/Endpoints/*.cs` · `frontend/e2e/**` · `full_tests/specs/**`
 
-**Terjedelem:** 85 funkcionális követelmény (REQ) · 30 nem-funkcionális
-követelmény (NFR) · 18 explicit nem-cél (NG) · 10 nyitott kérdés (OQ).
+**Terjedelem (v1.0):** 90 funkcionális követelmény (REQ) · 32 nem-funkcionális
+követelmény (NFR) · 18 explicit nem-cél (NG) · 10 lezárt nyitott kérdés (OQ).
 
 ---
 
@@ -32,7 +37,7 @@ család (~2–6 fő) kiszolgálására készül, Docker Compose-ban futtatva ott
 gépen, amelynek **nincs 24/7 rendelkezésre állása** — ezért minden hosszú
 futású munka durable queue-n fut, és az esedékessé vált emlékeztetők
 catch-up logikával tüzelnek az első indulás után. Minden AI-javaslat
-(határidő, feladat, címke, téma, írási parancs) **emberi jóváhagyás** után
+(határidő, feladat, címke, téma, írási parancs) **emberi megerősítés** után
 válik aktív adattá. A felület, a kérdés-válasz és a feldolgozott
 dokumentumok elsődleges nyelve a **magyar**.
 
@@ -46,7 +51,7 @@ dokumentumok elsődleges nyelve a **magyar**.
 | NG-04 | Kétirányú külső naptár-szinkron | product-vision §5.4 |
 | NG-05 | OneDrive/Drive automata fájl-szinkron | product-vision §5.5 |
 | NG-06 | Facebook integráció | product-vision §5.6 |
-| NG-07 | Automatikus AI-cselekvés emberi jóváhagyás nélkül | product-vision §5.7, ADR-0011 |
+| NG-07 | **Az AI önállóan nem cselekszik; javaslatot tehet, a végrehajtáshoz felhasználói megerősítés kell** (ADR-0011) | product-vision §5.7, ADR-0011 |
 | NG-08 | Banki API, költségvetés-tervező, automatikus utalás | product-vision §5.8 |
 | NG-09 | Orvosi diagnosztika / döntéstámogatás | product-vision §5.9 |
 | NG-10 | Kifelé megosztható link (külső felhasználó) | product-vision §5.10 |
@@ -58,6 +63,14 @@ dokumentumok elsődleges nyelve a **magyar**.
 | NG-16 | Kubernetes / Helm mint szállítási cél (termék-kivétel a factory-kapu alól) | ADR-0010 |
 | NG-17 | Cross-process realtime push a workers → UI irányban (polling/refresh helyette) | ADR-0008 |
 | NG-18 | Külső (cloud) AI-szolgáltató hívása az MVP-ben | product-vision §1, security-privacy §8.1 |
+
+> **NG-07 értelmezése (2026-12-28-i döntés):** az NG-07 nem zárja ki a
+> javaslat-alapú írási műveleteket. A tool-calling (REQ-CMD-01…03), a napi
+> digest (REQ-DIGEST-*), a heti insight-ok (REQ-INSIGHT-01), a vision-fallback
+> (REQ-AI-14) és az Agent-mód (REQ-SRCH-10) **MVP-hatókörben vannak**, mert
+> mindegyik vagy csak olvas, vagy megerősítés-köteles javaslatot termel.
+> Egyetlen elfogadott kivétel: REQ-GMAIL-05 (e-mail-zaj soft-delete), amely
+> visszafordítható és auditált.
 
 ---
 
@@ -71,7 +84,7 @@ Forrás: `docs/domain-model.md` §1.1 (`UserRole {Admin, Adult, Child}`),
 | **Admin** | `UserRole.Admin` | Teljes hozzáférés. Családtagok CRUD, felhasználó-meghívás és szerepkör-kezelés, rendszerbeállítások, AI-provider konfiguráció, AI-job adminisztráció (retry/cancel), audit log böngészés + export, törlés. Legalább egy Admin mindig létezik (alkalmazás-szinten kényszerített). |
 | **Adult** | `UserRole.Adult` | Dokumentum / jegyzet / feladat / határidő / emlékeztető CRUD; címke- és téma-kapcsolás; keresés és Q&A; AI-javaslatok jóváhagyása; saját preferenciák szerkesztése. **Nem** lát más felhasználó `IsPrivate = true` rekordját; **nem** érheti el a `/family` és `/admin/*` felületeket. |
 | **Child** | `UserRole.Child` | **Csak olvasás.** Láthatóság = azok a nem-privát rekordok, amelyek explicit hozzá vannak kötve (`RelatedFamilyMemberId` / `AssignedToFamilyMemberId` = ő). A rekord child-hoz kötése maga az explicit megosztási gesztus. Nincs írási művelet, nincs admin-felület, nincs családtag-kezelés. |
-| **Rendszer (háttérfolyamat)** | Workers process | Nem interaktív szereplő: AI-pipeline futtatás, emlékeztető-kiküldés, napi digest, email-beszívás. Nem kerülheti meg az RBAC-szűrést a digest tartalmának összeállításakor (daily-digest-contract §3). |
+| **Rendszer (háttérfolyamat)** | Workers process | Nem interaktív szereplő: AI-pipeline futtatás, emlékeztető-kiküldés, napi digest, heti insight, email-beszívás. Nem kerülheti meg az RBAC-szűrést a digest/insight tartalmának összeállításakor (daily-digest-contract §3). |
 | **Adat-alany családtag** | `FamilyMember` login nélkül | Nem felhasználó, csak adat-horgony (pl. kisgyerek): egészségügyi/iskolai rekordok és feladatok hozzá rendelhetők, de nem jelentkezik be. |
 
 **Hitelesítési korlát:** csak az allowlisten szereplő e-mail címek léphetnek be
@@ -114,7 +127,7 @@ A session 30 napos sliding, HttpOnly + SameSite cookie-ban (security-privacy §3
 A `POST /api/v1/auth/test-login` kizárólag fejlesztői/teszt célra létezik
 ([ADR-0018](../decisions/ADR-0018-test-login.md)).
 - `IHostEnvironment.IsProduction()` esetén **feltétel nélkül 404**, semmilyen konfiguráció nem írhatja felül.
-- Nem-Production környezetben is fut az allowlist-ellenőrzés (REQ-AUTH-02).
+- Nem-Production környezetben is fut az allowlist-ellenőrzés (REQ-AUTH-02), és a végpont opt-in (külön kapcsoló + 32+ karakteres secret).
 - `Admin` szerepkör közvetlen kérésére 400 ProblemDetails; Admin csak bootstrap-egyezéssel jöhet létre.
 
 **REQ-AUTH-06 — Login throttling.**
@@ -126,7 +139,7 @@ A bejelentkezési végpontok brute force ellen korlátozottak (security-privacy 
 A bejelentkezett felhasználó szerkesztheti az értesítési preferenciáit
 (e-mail csatorna be/ki, csendes órák).
 - `PATCH /api/v1/auth/me/preferences` menti az `EmailEnabled`, `QuietHoursStart`, `QuietHoursEnd` értékeket.
-- A mentett csendes órák érvényesülnek az emlékeztető-kiküldésnél és a napi digestnél (REQ-REM-02, REQ-DIGEST-04).
+- A mentett csendes órák érvényesülnek az emlékeztető-kiküldésnél, a napi digestnél és a heti insight-nál (REQ-REM-02, REQ-DIGEST-04, REQ-INSIGHT-01).
 - Érvénytelen időformátumra 400 ProblemDetails.
 
 ### 3.2 Engedélyezés és adatvédelmi szabályok (RBAC)
@@ -237,7 +250,7 @@ kódszinten le van tiltva (security-privacy §8.1, product-vision §1).
 **REQ-AI-02 — AI-provider absztrakció és Ollama-adapter.**
 Az alkalmazásréteg provider-független interfészen hívja az LLM-et; az
 implementáció Ollama ([ADR-0006](../decisions/ADR-0006-ai-modell-llama32.md)).
-- Alapértelmezett modell `llama3.2:3b`; erős gépen `qwen3-coder:30b`; a modell env-ből konfigurálható.
+- Alapértelmezett modell `llama3.2:3b`; erős gépen `qwen3-coder:30b` — a leszállított Compose-stack elfogadott értéke `qwen3-coder:30b` (OQ-08 döntése); a modell env-ből konfigurálható.
 - Ollama elérhetetlensége esetén a job `Failed` státuszba kerül értelmes hibaüzenettel, az API nem omlik össze.
 
 **REQ-AI-03 — Durable job queue és újraindítás-tűrés.**
@@ -270,7 +283,7 @@ Az AI témát, címkéket és facet-típust javasol a dokumentumhoz.
 **REQ-AI-08 — Határidő- és feladat-kinyerés.**
 Az AI dátumokat és teendőket azonosít a dokumentumban, és **javaslatként**
 rögzíti őket.
-- A kinyert határidő javaslatként jelenik meg, emberi jóváhagyás nélkül nem válik aktív `Deadline`-ná (NG-07).
+- A kinyert határidő javaslatként jelenik meg, emberi megerősítés nélkül nem válik aktív `Deadline`-ná (NG-07).
 - A javaslat tartalmazza a forrás-dokumentum hivatkozását.
 
 **REQ-AI-09 — Facet-entitás kinyerés (Warranty / Medical / Financial).**
@@ -304,6 +317,14 @@ A felhasználói elfogadás/elutasítás visszamérhető módon rögzül
 ([ADR-0013](../decisions/ADR-0013-ai-feedback-tanulas.md)).
 - A javaslat elfogadása/elutasítása `ai_feedback` rekordot hoz létre a facet és az `Origin` megjelölésével.
 - Az admin felületen a visszajelzési arány lekérdezhető.
+
+**REQ-AI-14 — Vision-modell fallback gyenge OCR-eredményre.** *(új, v1.0)*
+Ha a Tesseract OCR konfidenciája a konfigurált küszöb alatt marad, a rendszer
+opcionálisan egy lokális vision-modellel (`qwen3-vl:30b`) próbálja újra a
+szövegkinyerést ([ADR-0019](../decisions/ADR-0019-vision-modell-valasztas-c4.md)).
+- A fallback **opt-in**: az `Ai:Vision:Enabled` kapcsoló alapértéke `false`; kikapcsolva a pipeline viselkedése változatlan (REQ-AI-04).
+- A fallback is lokális provideren fut, a LocalOnly kapu alatt (REQ-AI-01); a kép soha nem hagyja el a gépet.
+- A vision-úton kinyert szöveg `ExtractionMethod`-ja megkülönböztethető, és a kinyerés sikertelensége nem rontja el a már meglévő OCR-eredményt.
 
 ### 3.6 Keresés és kérdés-válasz (SRCH)
 
@@ -343,19 +364,30 @@ A felhasználói elfogadás/elutasítás visszamérhető módon rögzül
 - A UI megőrzi és megjeleníti a korábbi kereséseket; az előzmény egy gombbal törölhető, és a törlő gomb csak akkor látszik, ha van előzmény.
 - `Enter` keresést indít, `Shift+Enter` nem.
 
+**REQ-SRCH-10 — Agent-mód: read-only „kutató asszisztens” eszközkészlet.** *(új, v1.0)*
+`Mode = Agent` esetén az LLM több lépésben, eszközhívásokkal kutathat a saját
+adatbázisban (backlog C1); **írási eszköz nincs a készletben**.
+- Az eszközkészlet kizárólag olvasó műveleteket tartalmaz; írási/módosító tool nem regisztrálható (ha mégis kellene, az a REQ-CMD-01 megerősítés-köteles útján mehet).
+- **MINDEN eszközhívás a hívó felhasználó RBAC-jával fut:** `Child` hívónál csak a hozzá kötött, nem-privát rekordok, `Adult`-nál más felhasználó privát rekordja nem érhető el — az eszközökön át sem (REQ-RBAC-02, REQ-RBAC-03).
+- A válasz forrás-hivatkozást ad (REQ-SRCH-05 szabálya szerint), és az `ai` rate-limit partíción fut.
+
 ### 3.7 Természetes nyelvű parancsok (CMD)
+
+> **Hatókör (2026-12-28):** a REQ-CMD-01…03 **MVP-hatókörben marad**; a funkció
+> nem ütközik az NG-07-tel, mert az AI csak javaslatot termel, és a végrehajtás
+> explicit felhasználói megerősítéshez kötött (ADR-0011).
 
 **REQ-CMD-01 — Tool-calling javaslat-generálás.**
 `Mode = Command` esetén az LLM eszközhívást **javasol**, nem hajt végre
 ([ADR-0011](../decisions/ADR-0011-tool-calling-vegrehajtasi-modell.md)).
-- A válasz javaslat-kártya formájában jelenik meg a végrehajtandó művelet és paraméterei megjelölésével, egy aláírt, lejáró tokennel.
+- A válasz javaslat-kártya formájában jelenik meg a végrehajtandó művelet és paraméterei megjelölésével, egy aláírt, lejáró (HMAC) tokennel.
 - Nem-parancs jellegű szöveg Parancs módban nem hoz létre javaslat-kártyát.
 - A funkció a `FEATURE_NL_COMMANDS` kapcsolóval kikapcsolható; kikapcsolva a végpont 501-et ad.
 
 **REQ-CMD-02 — Jóváhagyás és elutasítás.**
 - `POST /api/v1/tool-calls/confirm` a tokennel azonosított műveletet pontosan egyszer hajtja végre; dupla kattintás nem eredményez kettős végrehajtást (idempotencia).
 - `POST /api/v1/tool-calls/reject` nem hajt végre semmit, és a kártya eltűnik.
-- Lejárt vagy hamisított tokenre értelmes hibaüzenet jelenik meg, a UI nem omlik össze.
+- Lejárt, hamisított vagy más felhasználóra kiállított tokenre értelmes hibaüzenet jelenik meg, a UI nem omlik össze.
 
 **REQ-CMD-03 — Láncolt javaslatok kötegelt jóváhagyása.**
 - `POST /api/v1/tool-calls/confirm-batch` több javaslatot hagy jóvá egyben, részleges hiba esetén tételes eredményt adva vissza.
@@ -374,17 +406,21 @@ A felhasználói elfogadás/elutasítás visszamérhető módon rögzül
 
 **REQ-TASK-03 — AI-javaslatok jóváhagyási flow.**
 Minden AI eredetű javaslat (feladat, határidő, címke, téma, facet) emberi
-jóváhagyásra vár.
+megerősítésre vár.
 - `GET /api/v1/suggestions` listázza a függő javaslatokat; üres állapotban tájékoztató üzenet jelenik meg.
 - Egyedi javaslat elfogadása aktív rekordot hoz létre `Origin = UserApproved` jelöléssel; elutasítás nem hoz létre semmit.
 - `POST /api/v1/suggestions/batch` több javaslat egyben történő elfogadására/elutasítására alkalmas.
 
 ### 3.9 Emlékeztetők és értesítések (REM)
 
-**REQ-REM-01 — Emlékeztető CRUD és XOR-validáció.**
-Egy emlékeztető pontosan egy horgonyhoz (feladat VAGY határidő) tartozik, és
-egy csatornára szól ([ADR-0009](../decisions/ADR-0009-reminder-generalas-es-csatorna.md)).
-- Több horgony vagy nulla horgony megadása 400 ProblemDetails.
+**REQ-REM-01 — Emlékeztető CRUD és horgony-szabály.**
+Egy emlékeztetőnek **legfeljebb egy** horgonya lehet (feladat VAGY határidő);
+a **horgony nélküli, önálló (standalone) emlékeztető megengedett**
+([ADR-0011](../decisions/ADR-0011-tool-calling-vegrehajtasi-modell.md) D5,
+migráció `20260712000001_RelaxReminderAnchorConstraint`). Egy emlékeztető egy
+csatornára szól ([ADR-0009](../decisions/ADR-0009-reminder-generalas-es-csatorna.md)).
+- Két horgony (feladat ÉS határidő) egyidejű megadása 400 ProblemDetails.
+- Nulla horgony érvényes bemenet: az emlékeztető önállóan jön létre és tüzel.
 - Határidő jóváhagyásakor automatikusan generálódnak a konfigurált emlékeztetők (pl. 7 és 1 nappal előtte).
 
 **REQ-REM-02 — Esedékes emlékeztetők kiküldése és catch-up.**
@@ -413,6 +449,13 @@ A `DueReminderDispatcher` a nem 24/7 üzem miatt a lemaradt ablakot is kezeli
 - Ismeretlen `type` érték nem töri el az oldalt (alapértelmezett ikon jelenik meg).
 - Az `actionUrl`-re kattintva a UI a megfelelő oldalra navigál.
 - A feed retention-folyamat régi bejegyzéseket takarít.
+
+**REQ-REM-07 — Ismétlődő emlékeztető (iCalendar RRULE).** *(új, v1.0)*
+Az emlékeztető ismétlődése szabványos iCalendar RRULE kifejezéssel adható meg
+(`Reminder.RruleExpression`, kiértékelő: `IcalRecurrenceEvaluator`).
+- Érvényes RRULE (pl. `FREQ=MONTHLY;BYMONTHDAY=1`) elfogadásra kerül; érvénytelen kifejezés 400 ProblemDetails, emlékeztető nem jön létre.
+- A **következő előfordulás a kiküldés (dispatch) után** számítódik ki, nem előre generált sorozatként — így az offline időszak nem termel duplikátumokat (REQ-REM-02 catch-up szabályával együtt).
+- Az ismétlődés leállítható/törölhető anélkül, hogy a korábbi előfordulások naplója elveszne.
 
 ### 3.10 Jegyzetek (NOTE)
 
@@ -465,7 +508,15 @@ A beérkező e-mail korai fontossági osztályozást kap a teljes feldolgozás e
 - A `ClassifyEmail` job a `Classify` jobtól elhatárolt felelősségű, és konkurens futásra biztonságos.
 - A fontosnak ítélt e-mail kiemelten jelenik meg (értesítés/digest), a hírlevél-jellegű nem.
 
-### 3.13 Napi összefoglaló (DIGEST)
+**REQ-GMAIL-05 — E-mail-eredetű zaj automatikus soft-delete-je.** *(új, v1.0)*
+Az az **e-mail-eredetű** dokumentum, amely az osztályozás során egyetlen ismert
+témához sem illeszkedik, automatikusan „zaj” (soft-delete) státuszba kerül, hogy
+ne terhelje a felületet (`ClassifyJobRunner`).
+- A művelet **kizárólag soft delete**: a rekord és a fájl megmarad, és visszaállítható (a törlés visszafordítható).
+- A művelet audit-bejegyzést kap (REQ-ADMIN-01), így utólag megállapítható, mit és mikor minősített zajnak a rendszer.
+- A szabály csak `SourceType = Email` eredetű dokumentumra vonatkozik; kézi feltöltést soha nem érint.
+
+### 3.13 Napi összefoglaló és proaktív insight-ok (DIGEST / INSIGHT)
 
 Forrás: `docs/contracts/daily-digest-contract.md`, [ADR-0020](../decisions/ADR-0020-daily-digest-backgroundservice.md).
 
@@ -491,10 +542,18 @@ az elmúlt 24 óra új dokumentumait foglalja össze.
 - Ha nincs aznapi teendő, a rendszer **nem** küld értesítést, **nem** küld e-mailt, és **nem** ír idempotencia-markert.
 - Egy felhasználó egy napra legfeljebb egy digestet kap (`IdempotencyKey` alapú dedup).
 
+**REQ-INSIGHT-01 — Heti proaktív összefoglaló (insight-ok).** *(új, v1.0)*
+A rendszer hetente egyszer proaktív észrevételeket állít össze a családi
+adatokból (pl. halmozódó lejáratok, elmaradt feladatok, visszatérő minták) —
+`WeeklyInsightsJob`, backlog C3.
+- Az insight **csak tájékoztat**, nem hoz létre és nem módosít rekordot: minden belőle fakadó művelet a REQ-TASK-03 / REQ-CMD-01 megerősítési útján mehet (NG-07).
+- A tartalom felhasználónként RBAC-szűrt (a REQ-DIGEST-03 szabályaival azonosan), és tiszteletben tartja a csendes órákat (REQ-AUTH-07).
+- A funkció konfigurációval teljesen kikapcsolható; kikapcsolva nem fut és nem küld értesítést.
+
 ### 3.14 Admin, beállítások, audit (ADMIN)
 
 **REQ-ADMIN-01 — Audit log írása.**
-- Minden biztonság-releváns esemény (login, sikertelen login, allowlist-elutasítás, szerepkör-változás, törlés, privát rekord hozzáférési kísérlet) audit-bejegyzést kap.
+- Minden biztonság-releváns esemény (login, sikertelen login, allowlist-elutasítás, szerepkör-változás, törlés — beleértve a REQ-GMAIL-05 zaj-törlést —, privát rekord hozzáférési kísérlet) audit-bejegyzést kap.
 - Titkos adat (token, jelszó, dokumentum-tartalom) **nem** kerül az audit logba (security-privacy §5.3).
 
 **REQ-ADMIN-02 — Audit log böngészés és export.**
@@ -545,7 +604,7 @@ A szállítási cél a Docker Compose ([ADR-0010](../decisions/ADR-0010-compose-
 - A frontend/API belső CA-val kiállított tanúsítvánnyal, HTTPS-en érhető el a LAN-on (ADR-0003 szerint csak LAN).
 
 **REQ-OPS-05 — Telepítési és üzemeltetési dokumentáció.**
-- A `docs/DELIVERY.md` tartalmazza az előfeltételeket, az indítást, a kötelező env-változókat, a frissítés és a mentés menetét.
+- A `docs/DELIVERY.md` tartalmazza az előfeltételeket, az indítást, a kötelező env-változókat, a frissítés és a mentés menetét, valamint a host-szintű lemeztitkosítás előfeltételét (NFR-PRIV-06).
 - Az első indítás (bootstrap admin létrehozásáig) a dokumentáció alapján reprodukálható.
 
 ---
@@ -558,9 +617,14 @@ A szállítási cél a Docker Compose ([ADR-0010](../decisions/ADR-0010-compose-
 |---|---|---|
 | NFR-PRIV-01 | Az alapértelmezett és az MVP-ben egyetlen engedélyezett AI-mód a `LocalOnly`; külső AI-szolgáltató hívása kódszinten tiltott. | `AiPrivacyOptions.PrivacyMode` default `LocalOnly`; provider-factory nem példányosít nem-lokális providert. |
 | NFR-PRIV-02 | Semmilyen titok (Google client secret, SMTP jelszó, Gmail refresh token, DB jelszó) nem kerül a repóba; kizárólag env-változó. | Repó-átvizsgálás; `.env` git-ignorálva. |
-| NFR-PRIV-03 | A dokumentum-tartalom, a promptok és az embeddingek nem hagyják el a háztartást. | Hálózati kimenő hívás csak Google auth és Gmail API felé (REQ-AUTH-01, REQ-GMAIL-01). |
+| NFR-PRIV-03 | A dokumentum-tartalom, a promptok, a képek és az embeddingek nem hagyják el a háztartást. | Hálózati kimenő hívás csak Google auth és Gmail API felé (REQ-AUTH-01, REQ-GMAIL-01); a vision-fallback is lokális (REQ-AI-14). |
 | NFR-PRIV-04 | Audit log és alkalmazás-log nem tartalmaz dokumentum-tartalmat, tokent vagy jelszót. | security-privacy §5.3 szerinti tiltólista. |
 | NFR-PRIV-05 | A felhasználó bármikor törölhet dokumentumot; a törlés a származtatott adatokra (chunk, embedding, összefoglaló) is kiterjed. | REQ-DOC-05. |
+| NFR-PRIV-06 | **At-rest titkosítás: a lemeztitkosítás host-szintű telepítési előfeltétel (LUKS / BitLocker); az alkalmazás maga nem titkosít at-rest.** *(új, v1.0)* | security-privacy §6.2; a `docs/DELIVERY.md`-ben dokumentált előfeltétel (REQ-OPS-05). |
+
+> A jóváhagyási levél ezt a tételt `NFR-PRIV-05` néven hivatkozta; mivel a -05
+> azonosító már foglalt volt (dokumentum-törlés), a tétel `NFR-PRIV-06`-ként
+> került be, hogy a meglévő hivatkozások ne törjenek el.
 
 ### 4.2 Biztonság (NFR-SEC)
 
@@ -568,12 +632,12 @@ A szállítási cél a Docker Compose ([ADR-0010](../decisions/ADR-0010-compose-
 |---|---|---|
 | NFR-SEC-01 | Minden API-hiba RFC 9457 ProblemDetails formátumban tér vissza (`type`, `title`, `status`, `detail`, `traceId`). | Egységes exception-handling middleware; 4xx/5xx válaszok ellenőrzése. |
 | NFR-SEC-02 | A kifelé adott hibaüzenet nem tartalmaz stack trace-t, SQL-t vagy belső útvonalat Production-ben. | Hibakezelő konfiguráció környezetfüggő részletessége. |
-| NFR-SEC-03 | Rate limiting a login- és az AI-végpontokon (`ai` partíció a Q&A/parancs hívásokra), 429 + ProblemDetails válasszal. | security-privacy §3.4, §9.7; `RequireRateLimiting("ai")`. |
-| NFR-SEC-04 | A `test-login` Production-ben feltétel nélkül 404; egyébként CSAK Development környezetben, explicit `Auth:TestLogin:Enabled` opt-innel és legalább 32 karakteres, `X-Test-Login-Secret` fejlécben küldött titokkal él; allowlist kötelező, Admin nem kérhető, meglévő nem-bootstrap Admin fiók 403. | ADR-0018 (Elfogadva, 2026-12-28 kiegészítés), REQ-AUTH-05. |
+| NFR-SEC-03 | Rate limiting a login- és az AI-végpontokon (`ai` partíció a Q&A/parancs/agent hívásokra), 429 + ProblemDetails válasszal. | security-privacy §3.4, §9.7; `RequireRateLimiting("ai")`. |
+| NFR-SEC-04 | A `test-login` Production-ben feltétel nélkül 404; nem-Production esetén opt-in + 32+ karakteres secret + allowlist, és nincs közvetlen Admin-kérés. | ADR-0018, REQ-AUTH-05. |
 | NFR-SEC-05 | Session cookie HttpOnly + Secure + SameSite; CSRF-védelem az állapotváltó kéréseken. | security-privacy §3.2, §9.3. |
 | NFR-SEC-06 | Fájlfeltöltésnél MIME/magic byte validáció, méretlimit és path traversal elleni védelem. | security-privacy §7.2–7.4; REQ-DOC-01, REQ-DOC-04. |
 | NFR-SEC-07 | Minden adathozzáférés paraméterezett lekérdezéssel (EF Core) történik; nincs string-konkatenált SQL. | security-privacy §9.1. |
-| NFR-SEC-08 | A tool-call token aláírt és lejáró; nem újrajátszható. | REQ-CMD-02. |
+| NFR-SEC-08 | A tool-call token aláírt (HMAC) és lejáró; nem újrajátszható és nem használható más felhasználóra. | REQ-CMD-02. |
 
 ### 4.3 Teljesítmény és kapacitás (NFR-PERF)
 
@@ -584,13 +648,14 @@ A szállítási cél a Docker Compose ([ADR-0010](../decisions/ADR-0010-compose-
 | NFR-PERF-03 | Egy átlagos (≤10 oldal) dokumentum teljes AI-pipeline-ja elfogadható időn belül lefut, és közben a UI használható marad. | Aszinkron job, nem blokkoló upload-válasz. |
 | NFR-PERF-04 | Az Ollama-hívások konkurenciája korlátozott, hogy egyetlen otthoni GPU/CPU ne telítődjön. | Konfigurált párhuzamossági limit a workerben. |
 | NFR-PERF-05 | A rendszer 2–6 felhasználóra és nagyságrendileg 10 000 dokumentumra méretezett. | Index-terv a `docs/database-schema.md` szerint. |
+| NFR-PERF-06 | **Telepítési profil-feltétel: a vision-fallback modellje (`qwen3-vl:30b`, ADR-0019) kb. 19 GB-ot igényel, ezért a REQ-AI-14 csak „erős gép” profilon kapcsolható be; gyenge profilon `Ai:Vision:Enabled=false` marad.** *(új, v1.0)* | `docs/DELIVERY.md` hardverprofil-szakasz; alapértelmezés `false`. |
 
 ### 4.4 Megbízhatóság és üzemeltetés (NFR-OPS)
 
 | # | Követelmény | Ellenőrzés |
 |---|---|---|
 | NFR-OPS-01 | A gép nem 24/7 üzemel; minden hosszú futású munka durable queue-n fut és túléli az újraindítást. | REQ-AI-03. |
-| NFR-OPS-02 | Egyetlen aktív emlékeztető sem veszhet el: catch-up az első indulás után. | REQ-REM-02, REQ-DASH-02. |
+| NFR-OPS-02 | Egyetlen aktív emlékeztető sem veszhet el: catch-up az első indulás után. | REQ-REM-02, REQ-REM-07, REQ-DASH-02. |
 | NFR-OPS-03 | A szállítási forma Docker Compose; Kubernetes/Helm nem kötelező (ADR-0010 termék-kivétel). | REQ-OPS-01, NG-16. |
 | NFR-OPS-04 | Strukturált logolás trace-azonosítóval, amely a ProblemDetails `traceId`-jéhez köthető. | mvp-backlog A5. |
 | NFR-OPS-05 | Az adatbázis-séma migrációkkal verziózott (EF Core); kézi séma-módosítás tiltott. | mvp-backlog A2. |
@@ -613,7 +678,7 @@ A szállítási cél a Docker Compose ([ADR-0010](../decisions/ADR-0010-compose-
 
 **Jelölések:** `FE` = `frontend/e2e/...`, `FT` = `full_tests/specs/...`.
 Az endpoint-oszlop a `src/FamilyOs.Api/Endpoints/` alatti modult, illetve
-workers-szolgáltatást nevezi meg.
+workers-/application-szolgáltatást nevezi meg.
 
 | REQ-id | Megvalósító modul / végpont | E2E spec |
 |---|---|---|
@@ -653,6 +718,7 @@ workers-szolgáltatást nevezi meg.
 | REQ-AI-11 | `Workers/Services/PipelineOrchestrator.cs` | `FT 01-document-upload-pipeline.spec.ts`, `FT 07-document-reprocess.spec.ts` |
 | REQ-AI-12 | eval-harness (ADR-0014) | NINCS E2E |
 | REQ-AI-13 | `ai_feedback` séma (ADR-0013), `SuggestionsModule.cs`, `ToolCallsModule.cs` | NINCS E2E |
+| REQ-AI-14 | `Infrastructure.Ai/Extraction/OllamaVisionExtractor.cs` (`Ai:Vision:Enabled`) | NINCS E2E |
 | REQ-SRCH-01 | `SearchModule.cs` — `POST /search` (`Mode = Filter`) | `FE search/search-flow.spec.ts` (részleges) |
 | REQ-SRCH-02 | `SearchModule.cs` (`Mode = Text`) | `FT 02-document-search.spec.ts` (UC02-3) |
 | REQ-SRCH-03 | `SearchModule.cs` (`Mode = Semantic`) | `FT 02-document-search.spec.ts` (UC02-4) |
@@ -662,18 +728,20 @@ workers-szolgáltatást nevezi meg.
 | REQ-SRCH-07 | `SearchModule.cs` — `ConversationTurn[]`, clarify | NINCS E2E |
 | REQ-SRCH-08 | `Infrastructure.Ai/Tasks/OllamaQuestionAnswererStreaming.cs` | NINCS E2E |
 | REQ-SRCH-09 | `frontend` search feature (előzmény-kezelés) | `FE search/search-flow.spec.ts`, `FT 02-document-search.spec.ts` |
+| REQ-SRCH-10 | `Application/Search/Handlers/AgentSearchHandler.cs` (`Mode = Agent`) | NINCS E2E |
 | REQ-CMD-01 | `SearchModule.cs` (`Mode = Command`), `ToolCallsModule.cs` | `FE tool-calling/tool-calling-flow.spec.ts` |
 | REQ-CMD-02 | `ToolCallsModule.cs` — `/confirm`, `/reject` | `FE tool-calling/tool-calling-flow.spec.ts` (QA-E8-01/02/04/05) |
 | REQ-CMD-03 | `ToolCallsModule.cs` — `/confirm-batch` | NINCS E2E |
 | REQ-TASK-01 | `TasksModule.cs` — CRUD + `start/complete/cancel` | `FE tasks/tasks-flow.spec.ts`, `FT 03-tasks.spec.ts` |
 | REQ-TASK-02 | `DeadlinesModule.cs` — CRUD + `resolve/dismiss` | `FE deadlines/deadlines-flow.spec.ts`, `FT 04-deadlines.spec.ts` |
 | REQ-TASK-03 | `SuggestionsModule.cs`, `TasksModule.cs` `/approve`, `DeadlinesModule.cs` `/approve` | `FE suggestions/suggestions-flow.spec.ts`, `FT 06-suggestions.spec.ts` |
-| REQ-REM-01 | `RemindersModule.cs` — `POST /reminders` (XOR-validáció) | NINCS E2E |
+| REQ-REM-01 | `RemindersModule.cs` — `POST /reminders`, `CreateReminderCommandValidator` | NINCS E2E |
 | REQ-REM-02 | `Workers/Services/DueReminderDispatcher.cs` | NINCS E2E |
 | REQ-REM-03 | `RemindersModule.cs` — `/acknowledge`, `/snooze`, `/skip`, `/delegate` | `FE reminders/reminders-flow.spec.ts` (részleges: ack/snooze/skip; a `delegate` nincs tesztelve) |
 | REQ-REM-04 | `Workers/Services/EscalationScheduler.cs` | NINCS E2E |
 | REQ-REM-05 | `Infrastructure/Notifications/*` (email csatorna) | NINCS E2E |
 | REQ-REM-06 | `NotificationsModule.cs`, `Workers/Services/NotificationFeedRetentionJob.cs` | `FE notifications/notifications-flow.spec.ts` |
+| REQ-REM-07 | `Infrastructure/Recurrence/IcalRecurrenceEvaluator.cs`, `Workers/Services/DueReminderDispatcher.cs` | NINCS E2E |
 | REQ-NOTE-01 | `NotesModule.cs` — CRUD + `/rendered` | `FT 05-notes.spec.ts`, `FE notes/notes-security.spec.ts` |
 | REQ-NOTE-02 | `NotesModule.cs` + `Workers/Services/EmbedJobRunner.cs` | `FT 05-notes.spec.ts` (UC08-5) |
 | REQ-NOTE-03 | `NotesModule.cs` — `/{id}/tags`, `/{id}/topics` | NINCS E2E |
@@ -684,11 +752,13 @@ workers-szolgáltatást nevezi meg.
 | REQ-GMAIL-02 | `SourcesModule.cs`, `Workers/Services/EmailIngestionPoller.cs` | NINCS E2E |
 | REQ-GMAIL-03 | `SourcesModule.cs` — `POST /{id}/sync`; `EmailIngestionPoller.cs` | NINCS E2E |
 | REQ-GMAIL-04 | `Workers/Services/ClassifyEmailJobRunner.cs` | NINCS E2E |
+| REQ-GMAIL-05 | `Workers/Services/ClassifyJobRunner.cs` (zaj → soft delete) | NINCS E2E |
 | REQ-DIGEST-01 | `Workers/Services/DailyDigestJob.cs`, `DailyDigestOptions.cs` | NINCS E2E |
 | REQ-DIGEST-02 | `Workers/Services/DailyDigestContent.cs`; `NotificationsModule.cs` | `FE notifications/notifications-flow.spec.ts` (QA-N-02) |
 | REQ-DIGEST-03 | `Workers/Services/DailyDigestRbac.cs` | NINCS E2E |
 | REQ-DIGEST-04 | `Infrastructure/Notifications/QuietHours.cs`, `DailyDigestEligibility.cs` | NINCS E2E |
 | REQ-DIGEST-05 | `Workers/Services/DailyDigestEligibility.cs` (idempotencia, üres digest) | NINCS E2E |
+| REQ-INSIGHT-01 | `Workers/Services/WeeklyInsightsJob.cs` | NINCS E2E |
 | REQ-ADMIN-01 | audit-írás az alkalmazás-rétegben | `FT 08-admin-ai-jobs.spec.ts` (részleges: UC11-2/3, csak olvasás) |
 | REQ-ADMIN-02 | `AuditModule.cs` — `/`, `/security-events`, `/export` | `FT 08-admin-ai-jobs.spec.ts` (részleges: az `/export` nincs tesztelve) |
 | REQ-ADMIN-03 | `AiJobsAdminModule.cs` | `FT 08-admin-ai-jobs.spec.ts` (részleges: a retry/cancel nincs tesztelve) |
@@ -705,20 +775,22 @@ workers-szolgáltatást nevezi meg.
 
 ### 5.1 E2E-lefedetlen követelmények összefoglalása
 
-**Teljesen lefedetlen: 45 REQ a 85-ből (53%).**
+**Teljesen lefedetlen: 50 REQ a 90-ből (56%).** A v1.0-ban felvett öt új
+követelmény (REQ-AI-14, REQ-SRCH-10, REQ-REM-07, REQ-GMAIL-05, REQ-INSIGHT-01)
+mindegyike E2E nélküli — a korábbi 45-ről ezért nőtt 50-re a szám.
 
 | Terület | Db | REQ-id-k |
 |---|---|---|
 | Hitelesítés | 4 | REQ-AUTH-02, REQ-AUTH-03, REQ-AUTH-05, REQ-AUTH-06 |
 | Család / felhasználó | 2 | REQ-FAM-02, REQ-FAM-03 |
 | Dokumentum | 4 | REQ-DOC-04, REQ-DOC-06, REQ-DOC-07, REQ-DOC-08 |
-| AI-pipeline | 6 | REQ-AI-01, REQ-AI-02, REQ-AI-05, REQ-AI-09, REQ-AI-12, REQ-AI-13 |
-| Keresés | 4 | REQ-SRCH-04, REQ-SRCH-06, REQ-SRCH-07, REQ-SRCH-08 |
+| AI-pipeline | 7 | REQ-AI-01, REQ-AI-02, REQ-AI-05, REQ-AI-09, REQ-AI-12, REQ-AI-13, **REQ-AI-14** |
+| Keresés | 5 | REQ-SRCH-04, REQ-SRCH-06, REQ-SRCH-07, REQ-SRCH-08, **REQ-SRCH-10** |
 | Parancsok | 1 | REQ-CMD-03 |
-| Emlékeztetők | 4 | REQ-REM-01, REQ-REM-02, REQ-REM-04, REQ-REM-05 |
+| Emlékeztetők | 5 | REQ-REM-01, REQ-REM-02, REQ-REM-04, REQ-REM-05, **REQ-REM-07** |
 | Jegyzet / címke / téma | 4 | REQ-NOTE-03, REQ-TAG-01, REQ-TAG-02, REQ-TAG-03 |
-| Gmail | 4 | REQ-GMAIL-01, REQ-GMAIL-02, REQ-GMAIL-03, REQ-GMAIL-04 |
-| Napi digest | 4 | REQ-DIGEST-01, REQ-DIGEST-03, REQ-DIGEST-04, REQ-DIGEST-05 |
+| Gmail | 5 | REQ-GMAIL-01, REQ-GMAIL-02, REQ-GMAIL-03, REQ-GMAIL-04, **REQ-GMAIL-05** |
+| Digest / proaktív insight | 5 | REQ-DIGEST-01, REQ-DIGEST-03, REQ-DIGEST-04, REQ-DIGEST-05, **REQ-INSIGHT-01** |
 | Admin | 2 | REQ-ADMIN-04, REQ-ADMIN-06 |
 | Dashboard | 1 | REQ-DASH-02 |
 | Üzemeltetés | 5 | REQ-OPS-01, REQ-OPS-02, REQ-OPS-03, REQ-OPS-04, REQ-OPS-05 |
@@ -734,28 +806,47 @@ REQ-ADMIN-01/02/03 (csak olvasás; export és retry/cancel nincs tesztelve).
 **Kockázat szerint rangsorolt E2E-adósság (javasolt sorrend):**
 
 1. **REQ-AUTH-02 / REQ-AUTH-05** — biztonsági kapu teszt nélkül (allowlist-kikerülés, test-login Production-ben). Legmagasabb kockázat.
-2. **REQ-RBAC-02/03 kiterjesztése** — a privát/Child szűrés csak dokumentumra és jegyzetre tesztelt; feladatra, határidőre, emlékeztetőre és keresésre nem.
-3. **REQ-REM-02** — a catch-up a termékvízió egyik sikermetrikája („egyetlen emlékeztető sem vész el”), mégis teszteletlen.
-4. **REQ-DIGEST-03/05** — RBAC-szivárgás és dupla digest kockázata.
-5. **REQ-GMAIL-01…04** — teljes integrációs terület E2E nélkül (a `source.config_json` típushiba korábban éles 500-at okozott).
+2. **REQ-RBAC-02/03 kiterjesztése + REQ-SRCH-10** — a privát/Child szűrés csak dokumentumra és jegyzetre tesztelt; az Agent-mód eszközhívásain át történő szivárgás egyáltalán nincs lefedve.
+3. **REQ-REM-02 / REQ-REM-07** — a catch-up a termékvízió sikermetrikája („egyetlen emlékeztető sem vész el”), az RRULE-továbbszámítás pedig duplikátum-kockázatot hordoz.
+4. **REQ-DIGEST-03/05 + REQ-INSIGHT-01** — RBAC-szivárgás és dupla kiküldés kockázata a proaktív csatornákon.
+5. **REQ-GMAIL-01…05** — teljes integrációs terület E2E nélkül (a `source.config_json` típushiba korábban éles 500-at okozott); a REQ-GMAIL-05 visszafordíthatósága is teszteletlen.
 6. **REQ-OPS-03** — a mentés/visszaállítás nincs automatizáltan verifikálva.
 
 ---
 
-## 6. Nyitott kérdések a jóváhagyónak
+## 6. Lezárt kérdések és követendő pontok
 
-| # | Kérdés | Miért kell döntés |
+### 6.1 Döntések a korábbi nyitott kérdésekre (OQ)
+
+| # | Kérdés | Döntés |
 |---|---|---|
-| OQ-01 | Elfogadható-e, hogy ez a spec **visszafejtett** (a kód és a tervdokumentumok után készült), és a jóváhagyással visszamenőleg is kötelező érvényűvé válik? | Ez határozza meg, hogy a jövőbeli eltérés „bug” vagy „scope-változás”. |
-| OQ-02 | Az MVP hatóköre a `docs/mvp-backlog.md` Epic A–M, vagy a `docs/backlog.md`-ben utólag hozzáadott funkciók (tool-calling, napi digest, heti insight-ok, vision-bemenet, AI-feedback) is az MVP részei? | Ezek már implementáltak, de a product-vision nem-cél listája részben ellentmond (NG-07 vs. tool-calling javaslatok). |
-| OQ-03 | Az [ADR-0018](../decisions/ADR-0018-test-login.md) 2026-12-28-án Elfogadva státuszba került a megerősített kapukkal (Development-only, opt-in, secret). Megfelel-e a jóváhagyónak, hogy a végpont Development környezetben egyáltalán létezik? | Biztonsági döntés; a maradék kockázat a Development-környezet titokkezelése. |
-| OQ-04 | A `test-login` végpont hosszabb távon megmaradjon-e, vagy Playwright OAuth-mockra kell cserélni? | Az ADR-0018 ezt nyitva hagyta; a végpont létezése állandó támadási felület. |
-| OQ-05 | Milyen prioritással kell behozni a 45 lefedetlen REQ E2E-tesztjeit? Elfogadható-e az 5.1 szerinti 1–6 sorrend, vagy csak a biztonsági (1–2) tételek kötelezőek az MVP-zárásig? | A minőségi kapu („Playwright E2E zöld a fő user-flow-kra”) jelenleg nem definiálja, mi a „fő user-flow”. |
-| OQ-06 | A Q&A pontossági sikermetrika (10-ből 8 helyes, forrással) kötelező átvételi kapu-e, vagy csak irányadó? | Az eval-harness (ADR-0014) létezik, de nincs kapu-státusza. |
-| OQ-07 | A Gmail-integráció (REQ-GMAIL-01…04) MVP-követelmény vagy post-MVP? A product-vision UC-08 „későbbi MVP-fázis”-ként írja le, miközben a kód már implementálta. | Ez dönti el, hogy a hiányzó E2E blokkolja-e a szállítást. |
-| OQ-08 | A `qwen3-coder:30b` vagy a `llama3.2:3b` az **alapértelmezés** a leszállított Compose-stackben? | ADR-0006 v2 hardverfüggő alapértelmezést ír le; a telepítési útmutatónak egy konkrét értéket kell adnia. |
-| OQ-09 | Az `IsPrivate` dokumentum mögötti származtatott adatok (chunk, embedding, összefoglaló) láthatósága: kizárt-e a Q&A/szemantikus keresésből más felhasználónál? | A keresési RBAC-adósság a `docs/backlog.md`-ben nyitott tételként szerepel. |
-| OQ-10 | Megőrzési (retention) politika: meddig maradjanak az audit log, a notification feed és az AI-job rekordok? | Jelenleg csak a notification feed takarítása van implementálva. |
+| OQ-01 | Elfogadható-e, hogy ez a spec visszafejtett, és a jóváhagyással visszamenőleg is kötelező érvényűvé válik? | → **Döntés (2026-12-28):** elfogadva; a spec v1.0 a hivatkozási alap, a gyártás innentől ezt követi, a backlog ehhez igazodik. |
+| OQ-02 | MVP-hatókör: a backlog utólagos funkciói (tool-calling, digest, vision, insights, Agent-mód) MVP-részek-e? | → **Döntés (2026-12-28): lezárva — mind az MVP részei.** REQ-CMD-01…03, REQ-DIGEST-*, REQ-AI-14, REQ-INSIGHT-01 és REQ-SRCH-10 hatókörben; az NG-07 szövege pontosítva (javaslat + megerősítés). |
+| OQ-03 | Az ADR-0018 a spec visszafejtésekor még DRAFT volt, pedig biztonsági kaput ír le. | → **Döntés (2026-12-28):** a kapu tartalmilag elfogadva (REQ-AUTH-05, NFR-SEC-04); az ADR-0018 ugyanezen a napon `Elfogadva` státuszba került a megerősített kapukkal (Development-only, opt-in, titok). |
+| OQ-04 | A `test-login` megmaradjon, vagy Playwright OAuth-mockra kell cserélni? | → **Döntés (2026-12-28):** marad, a REQ-AUTH-05 / NFR-SEC-04 kapuival (Production 404 + opt-in + secret + allowlist); a mock-ra cserélés post-MVP opció. |
+| OQ-05 | Milyen prioritással kell behozni a lefedetlen REQ-ek E2E-tesztjeit? | → **Döntés (2026-12-28):** az 5.1 szerinti 1–6 sorrend elfogadva; az 1–2. pont (biztonsági kapuk és RBAC-szivárgás) kötelező, a többi ütemezett adósság. |
+| OQ-06 | A Q&A pontossági metrika kötelező átvételi kapu-e? | → **Döntés (2026-12-28):** a mérés kötelező és dokumentált (REQ-AI-12), de nem bukó kapu; a küszöb-alapú blokkolás post-MVP kérdés. |
+| OQ-07 | A Gmail-integráció MVP-követelmény vagy post-MVP? | → **Döntés (2026-12-28):** MVP-követelmény (REQ-GMAIL-01…05); a hiányzó E2E ütemezett adósság, nem szállítás-blokkoló. |
+| OQ-08 | Melyik modell a Compose-stack alapértelmezése? | → **Döntés (2026-12-28):** a jelenlegi megvalósítás (`docker-compose.yml`: `qwen3-coder:30b`) az elfogadott érték; gyengébb profilon `llama3.2:3b` (REQ-AI-02). |
+| OQ-09 | A privát rekord származtatott adatai (chunk, embedding, összefoglaló) kizártak-e a Q&A/szemantikus keresésből? | → **Döntés (2026-12-28):** igen, kizártak — a REQ-RBAC-02 és REQ-SRCH-10 szerinti szűrés a származtatott adatokra is kiterjed; a keresési RBAC-adósság javítása az 5.1 2. prioritása. |
+| OQ-10 | Megőrzési (retention) politika az audit logra, a feedre és az AI-job rekordokra? | → **Döntés (2026-12-28): lezárva** — MVP-ben az audit log és az AI-job rekordok megőrzése korlátlan, az értesítési feed a REQ-REM-06 szerinti takarítással; felülvizsgálat post-MVP. |
+
+### 6.2 Elfogadott, de követendő pontok
+
+Az alábbi tételek a jóváhagyás részei, de utánkövetést igényelnek; nem
+blokkolják a szállítást.
+
+1. **REQ-GMAIL-05 UI-visszajelzés.** A „zaj” státuszba került e-mail-dokumentumok
+   felületi jelzése és egyszerű visszaállítása **későbbi fejlesztés**; v1.0-ban
+   elegendő a soft delete visszafordíthatósága és az audit-nyom.
+2. **ADR-0018 státusz-emelés — KÉSZ.** Az ADR 2026-12-28-án `Elfogadva` státuszba
+   került a megerősített kapukkal (OQ-03); további teendő nincs.
+3. **REQ-AI-12 küszöb-kapu.** Az eval-mérés küszöb-alapú blokkolóvá tétele
+   post-MVP döntés (OQ-06).
+4. **Keresési RBAC-adósság.** A `docs/backlog.md` RBAC-adósság tétele az OQ-09
+   döntése alapján zárandó le, E2E-vel együtt (5.1 2. prioritás).
+5. **Retention felülvizsgálat.** Az audit log és AI-job rekordok korlátlan
+   megőrzése post-MVP újraértékelendő (OQ-10).
 
 ---
 
@@ -763,8 +854,20 @@ REQ-ADMIN-01/02/03 (csak olvasás; export és retry/cancel nincs tesztelve).
 
 | Szerep | Név | Dátum | Státusz |
 |---|---|---|---|
-| Termékgazda / megrendelő | — | — | **Jóváhagyásra vár** |
+| Termékgazda / megrendelő | kmarko.net@gmail.com | 2026-12-28 | **ELFOGADVA (v1.0)** |
 
-A jóváhagyásig ez a dokumentum **DRAFT**. A státusz átírása (`DRAFT` →
-`Elfogadva`) kizárólag emberi döntés alapján történhet; agent nem módosíthatja
-(CLAUDE.md: „Emberi kapuk: a spec és a kockázatos változások”).
+**Mi alapján:** a jóváhagyó a `docs/requirements/spec-valtozasnaplo.md`
+„Jóváhagyást igénylő pontok” szakaszának **mind a 8 pontját elfogadta**
+(tool-calling hatóköre #32–33; heti insight-ok #48; vision-fallback #9;
+Agent-mód #31; REQ-REM-01 horgony-szabály javítása #36; RRULE-emlékeztető #34;
+e-mail-zaj soft-delete #44; at-rest titkosítás és megőrzési politika #21/#49).
+A döntés szövege: *„elfogadok mindent, implementálható”* (2026-12-28).
+
+A 8 pont következményei ebben a verzióban vannak átvezetve: NG-07 pontosítása,
+öt új követelmény (REQ-AI-14, REQ-SRCH-10, REQ-REM-07, REQ-GMAIL-05,
+REQ-INSIGHT-01), a REQ-REM-01 horgony-szabályának javítása, két új NFR
+(NFR-PRIV-06, NFR-PERF-06), valamint mind a 10 OQ lezárása (§6.1).
+
+**A státusz további módosítása** (`ELFOGADVA` → bármi más), illetve a
+hatókör-bővítés kizárólag emberi döntés alapján történhet; agent nem
+módosíthatja (CLAUDE.md: „Emberi kapuk: a spec és a kockázatos változások”).
