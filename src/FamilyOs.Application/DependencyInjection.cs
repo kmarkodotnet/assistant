@@ -26,6 +26,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.Configure<AuthOptions>(configuration.GetSection("Auth"));
+        services.Configure<TestLoginOptions>(configuration.GetSection(TestLoginOptions.Section));
         services.Configure<AppOptions>(configuration.GetSection("App"));
         services.Configure<LoginThrottleOptions>(configuration.GetSection("RateLimiting:Login"));
         services.Configure<QueryPlannerOptions>(configuration.GetSection(QueryPlannerOptions.Section));

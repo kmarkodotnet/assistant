@@ -21,6 +21,13 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
         .WithImage("pgvector/pgvector:pg16")
         .Build();
 
+    /// <summary>
+    /// Test-only secret for the dev-only /api/v1/auth/test-login endpoint (ADR-0018 hardening).
+    /// Must be >=32 chars to satisfy AuthModule's configured-secret length gate. Tests that need
+    /// a mismatching value use any other string instead.
+    /// </summary>
+    public const string TestLoginSecret = "integration-tests-test-login-secret-32chars-min";
+
     public HttpClient Client { get; private set; } = null!;
     private WebApplicationFactory<Program> _factory = null!;
 
@@ -45,6 +52,16 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
                 builder.UseSetting("Auth:BootstrapAdmin", "admin@test.com");
                 builder.UseSetting("Auth:AllowedEmails:0", "admin@test.com");
                 builder.UseSetting("Auth:AllowedEmails:1", "nonadmin@test.local");
+                // Allowlisted but otherwise unused by any other test — reserved for
+                // TestLoginHardeningTests.TestLogin_ExistingNonBootstrapAdmin_Returns403, which
+                // seeds its own UserAccount directly and must not collide with "nonadmin@test.local"
+                // (used by other Auth tests via FakeGoogleTokenValidator's real-login flow).
+                builder.UseSetting("Auth:AllowedEmails:2", "rogueadmin@test.local");
+                // Dev-only test-login endpoint hardening (ADR-0018): enabled with a valid
+                // >=32-char secret by default so most tests exercise the "happy" gate; tests
+                // that specifically probe the gate itself override Enabled/Secret/environment.
+                builder.UseSetting("Auth:TestLogin:Enabled", "true");
+                builder.UseSetting("Auth:TestLogin:Secret", TestLoginSecret);
                 // Off by default: many tests share this one fixture/user within the same
                 // fixed 1-minute window, so a real limit would make the suite flaky. Tests
                 // that specifically exercise rate limiting use CreateClientWithRateLimiting.
@@ -86,6 +103,40 @@ public sealed class FamilyOsTestFixture : IAsyncLifetime
     public HttpClient CreateClientWithEnvironment(string environment)
     {
         var factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+        });
+    }
+
+    /// <summary>
+    /// Creates an independent client (same Postgres container) with Auth:TestLogin:Enabled
+    /// forced to false — used to verify the test-login endpoint 404s when the feature is
+    /// configured off, even though the environment/secret gates would otherwise pass.
+    /// </summary>
+    public HttpClient CreateClientWithTestLoginDisabled()
+    {
+        var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Auth:TestLogin:Enabled", "false"));
+
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+        });
+    }
+
+    /// <summary>
+    /// Creates an independent client (same Postgres container) with Auth:TestLogin:Secret
+    /// overridden — used to verify the ">= 32 characters" configured-secret gate: a short or
+    /// empty secret must make the endpoint 404 even when the caller sends that same value.
+    /// </summary>
+    public HttpClient CreateClientWithTestLoginSecret(string secret)
+    {
+        var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Auth:TestLogin:Secret", secret));
+
         return factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,

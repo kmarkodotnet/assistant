@@ -23,16 +23,30 @@ async function loginAndSave(
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
 
+  const testLoginSecret = process.env['TEST_LOGIN_SECRET'];
+  if (!testLoginSecret) {
+    throw new Error(
+      'TEST_LOGIN_SECRET env var is not set. The test-login endpoint (ADR-0018) requires it ' +
+      '(>=32 chars) to match the Auth__TestLogin__Secret configured on the API — set it in your ' +
+      'shell/.env before running full_tests/.'
+    );
+  }
+
   const response = await page.request.post(`${BASE_URL}/api/v1/auth/test-login`, {
     data: { email, role, displayName },
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Test-Login-Secret': testLoginSecret,
+    },
   });
 
   if (!response.ok()) {
     const body = await response.text();
     throw new Error(
       `test-login failed for ${email} (${response.status()}): ${body}\n` +
-      'Make sure the stack is running and ASPNETCORE_ENVIRONMENT != Production.'
+      'Make sure the stack is running with ASPNETCORE_ENVIRONMENT=Development, ' +
+      'TEST_LOGIN_ENABLED=true, and TEST_LOGIN_SECRET set to the same value the API has ' +
+      'configured as Auth__TestLogin__Secret.'
     );
   }
 

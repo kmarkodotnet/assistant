@@ -29,12 +29,16 @@ services:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       ConnectionStrings__MigrationConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}"
       # Default Production for safety. The dev-only /api/v1/auth/test-login endpoint 404s
-      # unconditionally in Production (no config can re-enable it — see ADR-0018); to run
-      # full_tests/ e2e locally, set ASPNETCORE_ENVIRONMENT=Development in your .env first.
+      # unconditionally in Production (no config can re-enable it — see ADR-0018) and ALSO
+      # requires ASPNETCORE_ENVIRONMENT=Development + TEST_LOGIN_ENABLED=true + a >=32-char
+      # TEST_LOGIN_SECRET sent back as the X-Test-Login-Secret header (ADR-0018); to run
+      # full_tests/ e2e locally, set all three in your .env first.
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       FAMILYOS_DATA_DIR: /data
       Auth__BootstrapAdmin: ${BOOTSTRAP_ADMIN_EMAIL:-}
       Auth__AllowedEmails: ${ALLOWED_EMAILS:-}
+      Auth__TestLogin__Enabled: ${TEST_LOGIN_ENABLED:-false}
+      Auth__TestLogin__Secret: ${TEST_LOGIN_SECRET:-}
       Auth__GoogleClientId: ${GOOGLE_CLIENT_ID:-}
       App__TimeZone: ${APP_TIME_ZONE:-Europe/Budapest}
       Gmail__ClientId: ${GMAIL_CLIENT_ID:-}

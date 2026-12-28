@@ -2,6 +2,7 @@ using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Abstractions.Persistence;
 using FamilyOs.Application.Auth.Commands;
 using FamilyOs.Application.Auth.Dtos;
+using FamilyOs.Application.Auth.Options;
 using FamilyOs.Application.Auth.Queries;
 using FamilyOs.Application.Common.Errors;
 using FamilyOs.Application.Users.Commands;
@@ -11,7 +12,10 @@ using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace FamilyOs.Api.Endpoints;
 
@@ -71,18 +75,35 @@ public static class AuthModule
             return Results.NoContent();
         }).RequireAuthorization("RequireAuthenticated");
 
-        // DEV-ONLY: test-login endpoint for E2E tests. See ADR-0018.
-        // Unconditionally 404 in Production — no config can re-enable it there.
+        // DEV-ONLY: test-login endpoint for E2E tests. See ADR-0018 (2026-12-28 kiegészítés).
+        // Unconditionally 404 in Production, and 404 unless ALL of: the host environment is
+        // Development (not just "!IsProduction" — e.g. Staging must also 404),
+        // Auth:TestLogin:Enabled == true, a >=32-char Auth:TestLogin:Secret is configured, and
+        // the caller sent a matching X-Test-Login-Secret header. This closes the CRITICAL gap
+        // where knowing the bootstrap admin's email alone was enough to impersonate an existing
+        // Admin account in any shared non-Production environment.
         group.MapPost("/test-login", async (
             TestLoginRequest req,
             IWebHostEnvironment env,
             IConfiguration configuration,
+            IOptions<TestLoginOptions> testLoginOptions,
             IAllowlistService allowlistService,
             IFamilyOsDbContext db,
             HttpContext ctx,
             CancellationToken ct) =>
         {
-            if (env.IsProduction())
+            var options = testLoginOptions.Value;
+            var configuredSecret = options.Secret ?? string.Empty;
+            var providedSecret = ctx.Request.Headers["X-Test-Login-Secret"].ToString();
+
+            var gateOpen = env.IsDevelopment()
+                && options.Enabled
+                && configuredSecret.Length >= 32
+                && SecretMatches(configuredSecret, providedSecret);
+
+            // Never reveal whether the endpoint "exists but is misconfigured" vs. "doesn't
+            // exist" — both paths return the same 404.
+            if (!gateOpen)
                 return Results.NotFound();
 
             if (string.IsNullOrWhiteSpace(req.Email))
@@ -113,6 +134,10 @@ public static class AuthModule
                 ? email
                 : req.DisplayName.Trim();
 
+            var bootstrapAdmin = configuration["Auth:BootstrapAdmin"];
+            var isBootstrapEmail = !string.IsNullOrWhiteSpace(bootstrapAdmin)
+                && string.Equals(bootstrapAdmin.Trim(), email, StringComparison.OrdinalIgnoreCase);
+
             // Find or create the user account
             var existingAccount = await db.UserAccounts
                 .Include(u => u.FamilyMember)
@@ -121,16 +146,23 @@ public static class AuthModule
             UserAccount account;
             if (existingAccount is not null)
             {
+                // An existing Admin account may only be impersonated through test-login if its
+                // email is the configured bootstrap admin — otherwise this would let anyone who
+                // knows an admin's email address log in as them (the CRITICAL finding this
+                // endpoint hardening fixes). Every other existing Admin account: 403.
+                if (existingAccount.Role == UserRole.Admin && !isBootstrapEmail)
+                {
+                    throw new ForbiddenException(
+                        "Meglévő admin fiókkal csak a konfigurált bootstrap admin e-mail címmel lehet bejelentkezni a test-login végponton.");
+                }
+
                 existingAccount.RecordLogin();
                 await db.SaveChangesAsync(ct);
                 account = existingAccount;
             }
             else
             {
-                var bootstrapAdmin = configuration["Auth:BootstrapAdmin"];
-                var isBootstrap = !string.IsNullOrWhiteSpace(bootstrapAdmin)
-                    && string.Equals(bootstrapAdmin.Trim(), email, StringComparison.OrdinalIgnoreCase);
-                var effectiveRole = isBootstrap ? UserRole.Admin : role;
+                var effectiveRole = isBootstrapEmail ? UserRole.Admin : role;
 
                 var familyMember = FamilyMember.Create(
                     displayName: displayName,
@@ -180,6 +212,24 @@ public static class AuthModule
                     QuietHoursStart: account.QuietHoursStart,
                     QuietHoursEnd: account.QuietHoursEnd)));
         }).AllowAnonymous();
+    }
+
+    /// <summary>
+    /// Constant-time comparison of the configured test-login secret against the caller-supplied
+    /// header value, so a timing side-channel can't be used to brute-force the secret
+    /// character-by-character. Returns false (without leaking length information beyond what a
+    /// length mismatch already implies) when either value is empty or the lengths differ.
+    /// </summary>
+    private static bool SecretMatches(string configuredSecret, string? providedSecret)
+    {
+        if (string.IsNullOrEmpty(configuredSecret) || string.IsNullOrEmpty(providedSecret))
+            return false;
+
+        var configuredBytes = Encoding.UTF8.GetBytes(configuredSecret);
+        var providedBytes = Encoding.UTF8.GetBytes(providedSecret);
+
+        return configuredBytes.Length == providedBytes.Length
+            && CryptographicOperations.FixedTimeEquals(configuredBytes, providedBytes);
     }
 }
 

@@ -1,6 +1,6 @@
 # ADR-0018 — `test-login` végpont: cél, elérhetőség, korlátok
 
-> Státusz: DRAFT
+> Státusz: Elfogadva
 
 - Dátum: 2026-07-13
 - Döntéshozó: backend-dev agent (code-review remediation, T3 kártya)
@@ -58,6 +58,43 @@ feltétel-nélküli 404 ezt a beállítást használhatatlanná tenné e2e-hez. 
   a munkamenetben): az e2e-t futtató környezetben `BOOTSTRAP_ADMIN_EMAIL` legyen
   `e2e-admin@test.local`, és `ALLOWED_EMAILS` tartalmazza mind
   `e2e-admin@test.local`-t, mind `e2e-adult@test.local`-t.
+
+### 2026-12-28 kiegészítés — CRITICAL review-finding javítása
+
+A code review (Codex) CRITICAL findingja: a fenti szabályok mellett is elég volt
+ismerni egy **meglévő** admin fiók e-mail címét ahhoz, hogy a test-login
+végponton keresztül bejelentkezzen vele bárki, nem-Production környezetben —
+az "Admin role nem kérhető közvetlenül" szabály csak az ÚJ fiók létrehozásakor
+érvényesült, meglévő fiókra nem volt role-ellenőrzés. Ezt a következő
+kiegészítő kapuk zárják:
+
+- **A végpont csak akkor él egyáltalán**, ha MIND teljesül:
+  - `IWebHostEnvironment.IsDevelopment()` igaz (nem csak `!IsProduction()` —
+    pl. egy Staging környezet is 404-et kap, hiába nem Production);
+  - `Auth:TestLogin:Enabled` konfiguráció `true` (env: `Auth__TestLogin__Enabled`,
+    `.env`: `TEST_LOGIN_ENABLED`, alapértelmezett `false`);
+  - `Auth:TestLogin:Secret` konfigurálva van és legalább 32 karakter
+    (env: `Auth__TestLogin__Secret`, `.env`: `TEST_LOGIN_SECRET`);
+  - a kérés `X-Test-Login-Secret` fejléce konstans idejű összehasonlítással
+    (`CryptographicOperations.FixedTimeEquals`) egyezik a konfigurált secret-tel.
+  - Bármelyik feltétel hiányzik → **404**, ugyanaz a válasz, mint a nem létező
+    végpontra — nem áruljuk el, hogy a végpont létezik, csak rosszul van
+    konfigurálva.
+- **Meglévő fiók, amelynek tárolt role-ja Admin**: bejelentkezés a test-login
+  végponton csak akkor sikerül, ha a kért e-mail megegyezik a konfigurált
+  `Auth:BootstrapAdmin` értékkel. Minden más meglévő Admin fiókra **403**
+  (`ForbiddenException`), mielőtt bármilyen munkamenet/cookie létrejönne. Ez
+  ugyanaz a hiba-szemantika, mint az allowlist-gate-nél.
+- Az allowlist-gate és "Admin role közvetlenül nem kérhető (új fióknál)"
+  szabály változatlanul érvényes, ezekre épül rá a fenti két új kapu.
+- `docker-compose.yml` api service: két új sor,
+  `Auth__TestLogin__Enabled: ${TEST_LOGIN_ENABLED:-false}` és
+  `Auth__TestLogin__Secret: ${TEST_LOGIN_SECRET:-}` — alapértelmezésben a
+  végpont marad letiltva még Development-ben is, amíg valaki explicit nem
+  kapcsolja be egy saját, elég hosszú secret-tel.
+- `full_tests/global-setup.ts` a `TEST_LOGIN_SECRET` környezeti változóból
+  küldi az `X-Test-Login-Secret` fejlécet; hiányzó érték esetén érthető hibával
+  áll le induláskor, nem küld titkosítatlan/üres fejlécet.
 
 ## Alternatívák
 
