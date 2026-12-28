@@ -8,6 +8,7 @@ using FamilyOs.Application.Documents.GetDocumentDetail;
 using FamilyOs.Application.Documents.GetDocumentText;
 using FamilyOs.Application.Documents.ListDocuments;
 using FamilyOs.Application.Documents.PatchDocument;
+using FamilyOs.Application.Documents.RemoveDocumentTag;
 using FamilyOs.Application.Documents.RemoveDocumentTopic;
 using FamilyOs.Application.Documents.ReprocessDocument;
 using FamilyOs.Application.Documents.UpdateDocumentText;
@@ -136,8 +137,13 @@ public static class DocumentsModule
             return Results.Ok();
         }).RequireAuthorization("RequireAdult");
 
-        // DELETE /api/v1/documents/{id}/tags/{tagId} — still out of scope (T-CBE-17)
-        group.MapDelete("/{id:guid}/tags/{tagId:guid}", () => Results.StatusCode(501)).RequireAuthorization("RequireAdult");
+        // DELETE /api/v1/documents/{id}/tags/{tagId} (BUG-9, docs/qa/bugs-2026-12-28.md —
+        // replaces the former T-CBE-17 501 stub; symmetric with the topics DELETE below)
+        group.MapDelete("/{id:guid}/tags/{tagId:guid}", async (Guid id, Guid tagId, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new RemoveDocumentTagCommand(id, tagId), ct);
+            return Results.NoContent();
+        }).RequireAuthorization("RequireAdult");
 
         // POST /api/v1/documents/{id}/topics
         group.MapPost("/{id:guid}/topics", async (Guid id, AddDocumentTopicRequest req, ISender sender, CancellationToken ct) =>

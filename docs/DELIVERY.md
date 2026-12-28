@@ -602,14 +602,29 @@ Várható válasz (healthy):
 }
 ```
 
-### 9c. Hangfire háttérfeladatok megfigyelése (nincs dashboard)
+### 9c. Hangfire dashboard (REQ-ADMIN-06)
 
-Az API **nem** regisztrál és nem mapel Hangfire dashboardot (ellenőrizhető:
-`grep -i hangfire src/FamilyOs.Api/Program.cs` üres eredményt ad), ezért
-`https://family-os.lan/hangfire` 404-et ad — ez egy korábbi dokumentációs hiba volt, amit
-ez a szakasz javít.
+> **2026-12-28 frissítés (BUG-11, docs/qa/bugs-2026-12-28.md):** a dashboard újra
+> létezik és be van kötve az API-ba. A korábbi állapot (nincs mapelve, `/hangfire`
+> az Angular SPA-fallbackon keresztül hamis 200-at adott) javítva.
 
-A háttérfeladatok (email indexelés, dokumentum OCR/AI-pipeline, reminderek) így figyelhetők:
+Admin-bejelentkezéssel elérhető a `https://family-os.lan/hangfire` címen. A backend
+(`FamilyOs.Api/Program.cs` → `app.UseFamilyOsHangfireDashboard()`,
+`src/FamilyOs.Infrastructure/Hangfire/HangfireSetup.cs`) egy, az `UseHangfireDashboard`
+elé illesztett middleware-rel gátolja a hozzáférést: csak hitelesített, `Admin`
+szerepkörű cookie-s principal kap 200-at — minden más eset (anonim, vagy
+hitelesített, de nem Admin) **404**-et kap, szándékosan nem 401/403-at, hogy a route
+léte se szivárogjon ki. A nginx `/hangfire` location (`docker/nginx/family-os.conf`)
+az `/api/` mintájára proxyzik az `api:8080`-ra; a tényleges jogosultság-ellenőrzés a
+backenden történik, nem nginx-szinten.
+
+Az API ugyanazt a PostgreSQL-alapú `JobStorage`-ot használja, mint a Workers
+(`AddFamilyOsHangfire`), de **nem** indít Hangfire szervert (`AddHangfireServer`) —
+csak a dashboard megjelenítéséhez olvassa a job/queue állapotot; a tényleges
+feldolgozás továbbra is kizárólag a `workers` konténerben fut.
+
+A háttérfeladatok (email indexelés, dokumentum OCR/AI-pipeline, reminderek) emellett
+továbbra is figyelhetők a korábbi módokon:
 
 **1. Workers konténer logjai:**
 ```bash
@@ -626,10 +641,6 @@ docker compose exec postgres psql -U family_migrator -d family_os -c \
 docker compose exec postgres psql -U family_migrator -d family_os -c \
   "SELECT jobid, name, reason, createdat FROM hangfire.state WHERE jobid = '<job-id>' ORDER BY createdat;"
 ```
-
-Ha a Hangfire dashboard mégis szükséges lenne később, azt a
-`FamilyOs.Infrastructure.Hangfire.HangfireSetup.UseFamilyOsHangfireDashboard`-ot kellene
-bekötni az API `Program.cs`-ében (jelenleg nincs meghívva) — ez külön fejlesztési feladat.
 
 ### 9d. Docker resource monitoring
 
@@ -797,7 +808,7 @@ docker compose logs workers | tail -20
 
 Ha a workers service folyamatosan magas CPU-n van:
 ```bash
-# Függő Hangfire jobok (nincs dashboard — lásd 9c. szakasz):
+# Függő Hangfire jobok (vagy Admin-ként: https://family-os.lan/hangfire — lásd 9c. szakasz):
 docker compose exec postgres psql -U family_migrator -d family_os -c \
   "SELECT id, statename, createdat FROM hangfire.job WHERE statename IN ('Enqueued','Processing') ORDER BY createdat;"
 ```

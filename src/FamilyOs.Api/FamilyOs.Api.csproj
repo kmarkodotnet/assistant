@@ -13,6 +13,9 @@
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Serilog.Sinks.Console" />
     <PackageReference Include="Serilog.Sinks.File" />
+    <!-- BUG-11 (docs/qa/bugs-2026-12-28.md, REQ-ADMIN-06) — dashboard storage + UI only, no
+         AddHangfireServer() worker here (that stays in FamilyOs.Workers). -->
+    <PackageReference Include="Hangfire.AspNetCore" />
   </ItemGroup>
 
 </Project>

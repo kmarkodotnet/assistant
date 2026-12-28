@@ -21,14 +21,31 @@ public sealed class PatchUserAccountCommandHandler(
             .FirstOrDefaultAsync(u => u.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException("UserAccount", request.Id);
 
-        var roleChanged = false;
+        UserRole? newRole = null;
         if (request.Role is not null)
         {
-            if (!Enum.TryParse<UserRole>(request.Role, out var newRole))
+            if (!Enum.TryParse<UserRole>(request.Role, out var parsedRole))
                 throw new DomainBusinessRuleException($"Az '{request.Role}' szerepkör nem érvényes.");
-            roleChanged = account.Role != newRole;
-            account.ChangeRole(newRole);
+            newRole = parsedRole;
         }
+
+        var willDemote = newRole is not null && newRole != UserRole.Admin;
+        var willDeactivate = request.IsActive is false;
+
+        if (account.Role == UserRole.Admin && account.DeletedUtc is null && account.IsActive
+            && (willDemote || willDeactivate))
+        {
+            var otherActiveAdmins = await db.UserAccounts.CountAsync(
+                u => u.Id != account.Id && u.Role == UserRole.Admin && u.IsActive && u.DeletedUtc == null,
+                cancellationToken);
+            if (otherActiveAdmins == 0)
+                throw new ConflictException(
+                    "Az utolsó aktív Admin szerepköre nem fokozható le, és a fiók nem deaktiválható.");
+        }
+
+        var roleChanged = newRole is not null && account.Role != newRole;
+        if (newRole is not null)
+            account.ChangeRole(newRole.Value);
 
         if (request.IsActive.HasValue)
             account.SetActive(request.IsActive.Value);

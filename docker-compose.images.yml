@@ -43,3 +43,6 @@ services:
 
   web:
     image: ${IMAGE_PREFIX:-ghcr.io/kmarkodotnet/}family-os-web:${IMAGE_TAG:-latest}
+
+  backup:
+    image: ${IMAGE_PREFIX:-ghcr.io/kmarkodotnet/}family-os-backup:${IMAGE_TAG:-latest}

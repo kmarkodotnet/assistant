@@ -50,7 +50,7 @@ test.describe('REQ-OPS-03 — Backup és restore', () => {
     let output = '';
     let failed = false;
     try {
-      output = execSync('docker compose run --rm --entrypoint sh backup /etc/periodic/daily/backup', {
+      output = execSync('docker compose run --rm -e BACKUP_AGE_PUBKEY= --entrypoint sh backup /etc/periodic/daily/backup', {
         cwd: REPO_ROOT,
         encoding: 'utf-8',
         env: { ...process.env, MSYS_NO_PATHCONV: '1' },

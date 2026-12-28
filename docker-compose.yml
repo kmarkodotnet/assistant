@@ -148,8 +148,16 @@ services:
     restart: unless-stopped
 
   backup:
-    image: alpine:3.19
-    entrypoint: ["/bin/sh", "-c", "crond -f -d 8"]
+    # Saját image (docker/backup.Dockerfile): pg_dump/pg_restore 16 + age. A korábbi csupasz
+    # alpine-ban nem volt pg_dump, és az entrypoint-ba égetett crond miatt a
+    # `docker compose run --rm backup /etc/periodic/daily/backup` (make backup) örökre
+    # a crond-ot futtatta a script helyett (BUG-13). entrypoint/command szétválasztva.
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    image: family-os-backup:local
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["crond -f -d 8"]
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: family_os

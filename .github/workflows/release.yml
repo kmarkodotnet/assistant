@@ -44,6 +44,8 @@ jobs:
             dockerfile: docker/workers.Dockerfile
           - image: family-os-web
             dockerfile: docker/web.Dockerfile
+          - image: family-os-backup
+            dockerfile: docker/backup.Dockerfile
     steps:
       - uses: actions/checkout@v4
 

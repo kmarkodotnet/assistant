@@ -31,4 +31,21 @@ public sealed class AuthFlowTests(FamilyOsTestFixture fixture)
         var resp = await fixture.Client.GetAsync("/api/v1/auth/me");
         resp.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task Login_WithInvalidIdToken_Returns401ProblemDetails_NotCookie()
+    {
+        // BUG-6: a formally/cryptographically invalid Google id_token must be rejected as
+        // 401 ProblemDetails (REQ-AUTH-01), not 500 "Belső hiba".
+        var resp = await fixture.Client.PostAsJsonAsync(
+            "/api/v1/auth/login/google",
+            new { idToken = "nyilvanvaloan-ervenytelen-nem-jwt-token" });
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        resp.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        resp.Headers.Should().NotContainKey("Set-Cookie");
+
+        var body = await resp.Content.ReadAsStringAsync();
+        body.Should().Contain("\"status\":401");
+    }
 }

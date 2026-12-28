@@ -8,6 +8,7 @@ using FamilyOs.Application.Abstractions.Notifications;
 using FamilyOs.Application.Search.Qa;
 using FamilyOs.Infrastructure;
 using FamilyOs.Infrastructure.Ai.DependencyInjection;
+using FamilyOs.Infrastructure.Hangfire;
 using FamilyOs.Infrastructure.Health;
 using FamilyOs.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -131,6 +132,11 @@ builder.Services.ConfigureHttpJsonOptions(opts =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// BUG-11 (docs/qa/bugs-2026-12-28.md, REQ-ADMIN-06) — Hangfire dashboard storage only; the API
+// does not run an AddHangfireServer() worker (that stays in FamilyOs.Workers), it only needs to
+// read job/queue state from the SAME PostgreSQL-backed JobStorage for the dashboard UI.
+builder.Services.AddFamilyOsHangfire(connStr);
+
 var app = builder.Build();
 
 // Run migrations and sync DB role passwords before accepting traffic
@@ -154,6 +160,10 @@ app.UseRateLimiter();
 app.UseAuthorization();
 // Must run after auth: the cache key is scoped to the authenticated user (sub claim).
 app.UseMiddleware<IdempotencyMiddleware>();
+
+// BUG-11 (docs/qa/bugs-2026-12-28.md, REQ-ADMIN-06) — must run after UseAuthentication so
+// context.User is populated; the dashboard itself gates on it (see HangfireSetup).
+app.UseFamilyOsHangfireDashboard();
 
 // Health endpoints
 app.MapHealthChecks("/healthz/live", new HealthCheckOptions

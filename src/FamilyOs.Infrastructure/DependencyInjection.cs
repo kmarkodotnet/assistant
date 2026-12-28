@@ -2,6 +2,7 @@ using FamilyOs.Application.Abstractions.Auth;
 using FamilyOs.Application.Abstractions.Common;
 using FamilyOs.Application.Abstractions.Notifications;
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Abstractions.Recurrence;
 using FamilyOs.Application.Abstractions.Security;
 using FamilyOs.Application.Abstractions.Storage;
 using FamilyOs.Application.Common.Abstractions;
@@ -21,6 +22,7 @@ using FamilyOs.Infrastructure.Persistence;
 using FamilyOs.Infrastructure.Persistence.Repositories;
 using FamilyOs.Infrastructure.Persistence.Search;
 using FamilyOs.Infrastructure.Persistence.Seed;
+using FamilyOs.Infrastructure.Recurrence;
 using FamilyOs.Infrastructure.Security;
 using FamilyOs.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -43,6 +45,11 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserAccessor, CurrentUserService>();
+
+        // BUG-8 (docs/qa/bugs-2026-12-28.md) — RRULE syntax validation at reminder creation
+        // (CreateReminderCommandValidator), using the same Ical.Net parser as the
+        // DueReminderDispatcher's IcalRecurrenceEvaluator. Stateless — singleton is fine.
+        services.AddSingleton<IRecurrenceRuleValidator, RecurrenceRuleValidator>();
 
         var connectionString =
             configuration.GetConnectionString("DefaultConnection") is { Length: > 0 } cs

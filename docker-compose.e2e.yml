@@ -18,6 +18,11 @@
 # (szándékosan NEM docker-compose.override.yml a neve, hogy a sima `docker compose up` ne töltse be.)
 
 services:
+  # E2E: titkositas nelkuli mentes, hogy a REQ-OPS-03 teszt ne fuggjon egy valodi age-kulcstol
+  backup:
+    environment:
+      BACKUP_AGE_PUBKEY: ""
+
   api:
     environment:
       Auth__AllowedEmails__0: e2e-admin@test.local

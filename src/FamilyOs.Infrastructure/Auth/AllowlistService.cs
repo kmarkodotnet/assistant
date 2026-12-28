@@ -9,19 +9,31 @@ public sealed class AllowlistService : IAllowlistService
 
     public AllowlistService(IConfiguration configuration)
     {
-        var emails = configuration.GetSection("Auth:AllowedEmails").Get<string[]>()
-                     ?? Array.Empty<string>();
+        var section = configuration.GetSection("Auth:AllowedEmails");
+
+        // Indexed child keys (Auth:AllowedEmails:0, :1, ...) bind correctly via Get<string[]>().
+        var indexed = section.Get<string[]>() ?? Array.Empty<string>();
+
+        // A single scalar value (e.g. docker-compose's `Auth__AllowedEmails: a,b,c`) does NOT
+        // bind as an array — ConfigurationBinder only builds arrays from indexed child keys.
+        // Fall back to splitting the raw scalar on comma/semicolon so the documented
+        // .env.example format (comma-separated list in one env var) also works.
+        var raw = section.Value;
+        var fromScalar = string.IsNullOrWhiteSpace(raw)
+            ? Array.Empty<string>()
+            : raw.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
         var bootstrap = configuration["Auth:BootstrapAdmin"];
 
         _allowedEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var email in emails)
+        foreach (var email in indexed.Concat(fromScalar))
         {
-            _allowedEmails.Add(email.Trim());
+            _allowedEmails.Add(email.Trim().ToLowerInvariant());
         }
         if (!string.IsNullOrWhiteSpace(bootstrap))
-            _allowedEmails.Add(bootstrap.Trim());
+            _allowedEmails.Add(bootstrap.Trim().ToLowerInvariant());
     }
 
     public bool IsEmailAllowed(string email)
-        => !string.IsNullOrWhiteSpace(email) && _allowedEmails.Contains(email.Trim());
+        => !string.IsNullOrWhiteSpace(email) && _allowedEmails.Contains(email.Trim().ToLowerInvariant());
 }

@@ -47,7 +47,7 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
 
         return mode switch
         {
-            SearchMode.Filter => await _filterHandler.SearchAsync(req, userId, cancellationToken),
+            SearchMode.Filter => await _filterHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
             SearchMode.Text => await _ftsHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
             SearchMode.Semantic => await _semanticHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
             SearchMode.Qa => await (req.Stream

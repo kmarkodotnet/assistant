@@ -1,3 +1,4 @@
+using FamilyOs.Application.Abstractions.Common;
 using FamilyOs.Application.Abstractions.Persistence;
 using FamilyOs.Application.Deadlines.Dtos;
 using FamilyOs.Domain.Enums;
@@ -8,21 +9,37 @@ namespace FamilyOs.Application.Dashboard;
 
 public sealed class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery, DashboardDto>
 {
-    private readonly IFamilyOsDbContext _db;
+    // REQ-DASH-02: a "lecsúszott" összesítő csak a 14 napnál régebben lejárt, nyugtázatlan
+    // határidőket tartalmazza — lásd docs/qa/bugs-2026-12-28.md BUG-12.
+    private const int OverdueThresholdDays = 14;
 
-    public GetDashboardQueryHandler(IFamilyOsDbContext db) => _db = db;
+    private readonly IFamilyOsDbContext _db;
+    private readonly ICurrentUserAccessor _currentUser;
+
+    public GetDashboardQueryHandler(IFamilyOsDbContext db, ICurrentUserAccessor currentUser)
+    {
+        _db = db;
+        _currentUser = currentUser;
+    }
 
     public async Task<DashboardDto> Handle(GetDashboardQuery request, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var in7Days = now.AddDays(7);
+        var overdueThreshold = now.AddDays(-OverdueThresholdDays);
+        var isChild = _currentUser.Role == nameof(UserRole.Child);
+        var childFamilyMemberId = _currentUser.FamilyMemberId;
 
         // EF Core DbContext is not thread-safe — queries must run sequentially
-        var upcoming = await _db.Deadlines
+        var upcomingBase = _db.Deadlines
             .AsNoTracking()
             .Where(d => d.DueDateUtc >= now && d.DueDateUtc <= in7Days
-                && d.Status == DeadlineStatus.Upcoming
-                && (!d.IsPrivate || d.CreatedByUserAccountId == request.UserId))
+                && d.Status == DeadlineStatus.Upcoming);
+
+        // RBAC (REQ-RBAC-03): Child csak a hozzá kötött, nem-privát határidőt látja az összesítőben.
+        var upcoming = await (isChild
+                ? upcomingBase.Where(d => !d.IsPrivate && d.RelatedFamilyMemberId == childFamilyMemberId)
+                : upcomingBase.Where(d => !d.IsPrivate || d.CreatedByUserAccountId == request.UserId))
             .OrderBy(d => d.DueDateUtc)
             .Take(10)
             .Select(d => new DeadlineListItemDto
@@ -38,11 +55,14 @@ public sealed class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery
             })
             .ToListAsync(cancellationToken);
 
-        var overdue = await _db.Deadlines
+        var overdueBase = _db.Deadlines
             .AsNoTracking()
-            .Where(d => d.DueDateUtc < now
-                && (d.Status == DeadlineStatus.Due || d.Status == DeadlineStatus.Passed)
-                && (!d.IsPrivate || d.CreatedByUserAccountId == request.UserId))
+            .Where(d => d.DueDateUtc < overdueThreshold
+                && (d.Status == DeadlineStatus.Due || d.Status == DeadlineStatus.Passed));
+
+        var overdue = await (isChild
+                ? overdueBase.Where(d => !d.IsPrivate && d.RelatedFamilyMemberId == childFamilyMemberId)
+                : overdueBase.Where(d => !d.IsPrivate || d.CreatedByUserAccountId == request.UserId))
             .OrderBy(d => d.DueDateUtc)
             .Take(10)
             .Select(d => new DeadlineListItemDto
@@ -88,7 +108,7 @@ public sealed class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery
             })
             .ToListAsync(cancellationToken);
 
-        var suggestions = await CountSuggestionsAsync(request.UserId, cancellationToken);
+        var suggestions = await CountSuggestionsAsync(request.UserId, isChild, childFamilyMemberId, cancellationToken);
 
         return new DashboardDto
         {
@@ -100,15 +120,25 @@ public sealed class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery
         };
     }
 
-    private async Task<DashboardSuggestionsCountDto> CountSuggestionsAsync(Guid userId, CancellationToken ct)
+    private async Task<DashboardSuggestionsCountDto> CountSuggestionsAsync(
+        Guid userId, bool isChild, Guid? childFamilyMemberId, CancellationToken ct)
     {
-        var tasks = await _db.Tasks.CountAsync(t =>
-            t.Status == Domain.Enums.TaskStatus.Suggested
-            && (!t.IsPrivate || t.CreatedByUserAccountId == userId), ct);
+        // RBAC (REQ-RBAC-03): Child csak a hozzá kötött, nem-privát javaslatokat számolja bele.
+        var tasks = isChild
+            ? await _db.Tasks.CountAsync(t =>
+                t.Status == Domain.Enums.TaskStatus.Suggested
+                && !t.IsPrivate && t.AssignedToFamilyMemberId == childFamilyMemberId, ct)
+            : await _db.Tasks.CountAsync(t =>
+                t.Status == Domain.Enums.TaskStatus.Suggested
+                && (!t.IsPrivate || t.CreatedByUserAccountId == userId), ct);
 
-        var deadlines = await _db.Deadlines.CountAsync(d =>
-            d.Origin == Origin.AiSuggested
-            && (!d.IsPrivate || d.CreatedByUserAccountId == userId), ct);
+        var deadlines = isChild
+            ? await _db.Deadlines.CountAsync(d =>
+                d.Origin == Origin.AiSuggested
+                && !d.IsPrivate && d.RelatedFamilyMemberId == childFamilyMemberId, ct)
+            : await _db.Deadlines.CountAsync(d =>
+                d.Origin == Origin.AiSuggested
+                && (!d.IsPrivate || d.CreatedByUserAccountId == userId), ct);
 
         var tags = await _db.DocumentTags.CountAsync(dt =>
             !dt.IsApproved && dt.Origin == Origin.AiSuggested, ct);

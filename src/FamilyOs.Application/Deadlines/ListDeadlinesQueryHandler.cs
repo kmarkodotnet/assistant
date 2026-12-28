@@ -1,5 +1,7 @@
+using FamilyOs.Application.Abstractions.Common;
 using FamilyOs.Application.Abstractions.Persistence;
 using FamilyOs.Application.Deadlines.Dtos;
+using FamilyOs.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,19 +11,25 @@ public sealed class ListDeadlinesQueryHandler
     : IRequestHandler<ListDeadlinesQuery, IReadOnlyList<DeadlineListItemDto>>
 {
     private readonly IFamilyOsDbContext _db;
+    private readonly ICurrentUserAccessor _currentUser;
 
-    public ListDeadlinesQueryHandler(IFamilyOsDbContext db)
+    public ListDeadlinesQueryHandler(IFamilyOsDbContext db, ICurrentUserAccessor currentUser)
     {
         _db = db;
+        _currentUser = currentUser;
     }
 
     public async Task<IReadOnlyList<DeadlineListItemDto>> Handle(
         ListDeadlinesQuery request,
         CancellationToken cancellationToken)
     {
-        var query = _db.Deadlines
-            .AsNoTracking()
-            .Where(d => !d.IsPrivate || d.CreatedByUserAccountId == request.UserId);
+        var baseQuery = _db.Deadlines.AsNoTracking();
+
+        // RBAC (REQ-RBAC-03): Child csak a hozzá kötött, nem-privát határidőket láthatja —
+        // lásd ListDocumentsQueryHandler/FamilyOsAuthorizationService.CanReadDeadline ugyanezt a mintát.
+        var query = _currentUser.Role == nameof(UserRole.Child)
+            ? baseQuery.Where(d => !d.IsPrivate && d.RelatedFamilyMemberId == _currentUser.FamilyMemberId)
+            : baseQuery.Where(d => !d.IsPrivate || d.CreatedByUserAccountId == request.UserId);
 
         if (request.From.HasValue)
             query = query.Where(d => d.DueDateUtc >= request.From.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));

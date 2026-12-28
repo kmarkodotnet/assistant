@@ -231,13 +231,14 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend deps (full_tests a frontend @playwright/test-jét használja)
-        run: cd frontend && npm ci --legacy-peer-deps
+          cache-dependency-path: full_tests/package-lock.json
+      # A full_tests/ saját @playwright/test csomagot használ (full_tests/package.json): a frontend
+      # példányával keverve "two different versions of @playwright/test" hibát ad.
+      - name: Install full_tests deps
+        run: cd full_tests && npm ci
 
       - name: Install Playwright browsers
-        run: cd frontend && npx playwright install --with-deps chromium
+        run: cd full_tests && npx playwright install --with-deps chromium
 
       # @ai tag kizárva: a 01-document-upload-pipeline és 07-document-reprocess specek
       # valódi Ollama-modellt igényelnek (ExtractText → DetectLanguage → Summarize → Embed
@@ -249,7 +250,7 @@ jobs:
         env:
           CI: "true"
           TEST_LOGIN_SECRET: ${{ env.TEST_LOGIN_SECRET }}
-        run: npx --prefix frontend playwright test --config full_tests/playwright.config.ts --grep-invert @ai
+        run: cd full_tests && npx playwright test --grep-invert @ai
 
       - name: Upload full-stack Playwright report
         if: failure()

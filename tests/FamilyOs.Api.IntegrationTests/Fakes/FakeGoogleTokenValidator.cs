@@ -38,6 +38,9 @@ public sealed class FakeGoogleTokenValidator : IGoogleTokenValidator
                 Name: "Non Admin"));
         }
 
-        throw new ForbiddenException("Érvénytelen azonosítási token.");
+        // BUG-6: any other token simulates a Google-side validation failure (malformed,
+        // bad signature, expired, ...) — the real GoogleTokenValidator converts the SDK's
+        // InvalidJwtException into this same UnauthorizedException (401), never a 403/500.
+        throw new UnauthorizedException("Az azonosítási token érvénytelen vagy lejárt.");
     }
 }
