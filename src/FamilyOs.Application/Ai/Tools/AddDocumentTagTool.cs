@@ -18,7 +18,7 @@ public sealed class AddDocumentTagTool(
 
     public string Description => "Egy meglévő címkét hozzáad egy dokumentumhoz.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -29,7 +29,7 @@ public sealed class AddDocumentTagTool(
             "tagName":     { "type": "string", "minLength": 1, "maxLength": 60 }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ToolResolution> ResolveAsync(JsonElement rawArguments, ToolExecutionContext ctx, CancellationToken ct)
     {

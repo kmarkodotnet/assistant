@@ -42,7 +42,7 @@ public sealed class SearchDocumentsToolTests
     {
         var tool = new SearchDocumentsTool(BuildHybridHandler());
 
-        var result = await tool.ExecuteAsync(JsonDocument.Parse("{}").RootElement, Ctx, default);
+        var result = await tool.ExecuteAsync(JsonElement.Parse("{}"), Ctx, default);
 
         result.Ok.Should().BeFalse();
         result.Error.Should().Contain("query");
@@ -53,7 +53,7 @@ public sealed class SearchDocumentsToolTests
     {
         var tool = new SearchDocumentsTool(BuildHybridHandler());
 
-        var result = await tool.ExecuteAsync(JsonDocument.Parse("""{"query":""}""").RootElement, Ctx, default);
+        var result = await tool.ExecuteAsync(JsonElement.Parse("""{"query":""}"""), Ctx, default);
 
         result.Ok.Should().BeTrue(); // empty string is a valid (if useless) query — the schema's minLength:1 is the model's contract, not this tool's own guard
     }

@@ -18,7 +18,7 @@ public sealed class AggregateFinancialTool(AggregateSearchHandler aggregateHandl
     public string Description =>
         "Összegzi a rögzített pénzügyi tételeket (számlák, kiadások) egy dátumtartományban, opcionálisan egy témára/szolgáltatóra szűrve.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -30,7 +30,7 @@ public sealed class AggregateFinancialTool(AggregateSearchHandler aggregateHandl
             "to":   { "type": ["string", "null"], "format": "date" }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ReadOnlyToolResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext ctx, CancellationToken ct)
     {

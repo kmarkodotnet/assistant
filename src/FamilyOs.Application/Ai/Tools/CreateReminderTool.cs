@@ -26,7 +26,7 @@ public sealed class CreateReminderTool(
     public string Description =>
         "Emlékeztetőt hoz létre egy feladat, határidő vagy termékgarancia lejárata előtt N nappal.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -56,7 +56,7 @@ public sealed class CreateReminderTool(
             }
           ]
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ToolResolution> ResolveAsync(JsonElement rawArguments, ToolExecutionContext ctx, CancellationToken ct)
     {

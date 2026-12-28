@@ -33,7 +33,7 @@ public sealed class AssignDocumentToolTests
     }
 
     private static JsonElement RawArgs(string documentRef, string familyMemberRef) =>
-        JsonDocument.Parse($$"""{"documentRef":"{{documentRef}}","familyMemberRef":"{{familyMemberRef}}"}""").RootElement;
+        JsonElement.Parse($$"""{"documentRef":"{{documentRef}}","familyMemberRef":"{{familyMemberRef}}"}""");
 
     [Fact]
     public async Task ResolveAsync_HappyPath_ResolvesDocumentAndFamilyMember()
@@ -99,8 +99,8 @@ public sealed class AssignDocumentToolTests
         var documentId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
         var sender = Substitute.For<ISender>();
-        var resolved = JsonDocument.Parse(
-            $$"""{"documentId":"{{documentId}}","relatedFamilyMemberId":"{{memberId}}"}""").RootElement;
+        var resolved = JsonElement.Parse(
+            $$"""{"documentId":"{{documentId}}","relatedFamilyMemberId":"{{memberId}}"}""");
 
         var tool = new AssignDocumentTool(sender, Substitute.For<IFamilyOsDbContext>(), Substitute.For<IFamilyOsAuthorizationService>());
 

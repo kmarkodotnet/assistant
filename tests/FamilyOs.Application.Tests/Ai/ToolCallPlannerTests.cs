@@ -26,10 +26,10 @@ public sealed class ToolCallPlannerTests
         var tool = Substitute.For<ITool>();
         tool.Name.Returns(name);
         tool.Description.Returns("teszt tool");
-        tool.JsonSchema.Returns(JsonDocument.Parse("""
+        tool.JsonSchema.Returns(JsonElement.Parse("""
             {"type":"object","additionalProperties":false,"required":["anchorRef"],
              "properties":{"anchorRef":{"type":"string","minLength":1,"maxLength":50}}}
-            """).RootElement);
+            """));
         tool.ResolveAsync(Arg.Any<JsonElement>(), Arg.Any<ToolExecutionContext>(), Arg.Any<CancellationToken>())
             .Returns(resolution);
         return tool;
@@ -51,7 +51,7 @@ public sealed class ToolCallPlannerTests
     public async Task PlanAsync_ActionNone_FallsBackToQa()
     {
         var provider = new SequencedAiProvider("""{"action":"none","reason":"kérdés, nem utasítás"}""");
-        var tool = FakeTool(new ToolResolution(true, JsonDocument.Parse("{}").RootElement, "s", [], [], null));
+        var tool = FakeTool(new ToolResolution(true, JsonElement.Parse("{}"), "s", [], [], null));
         var planner = BuildPlanner(provider, tool, out _);
 
         var result = await planner.PlanAsync("Mikor jár le a biztosításom?", Ctx, default);
@@ -67,7 +67,7 @@ public sealed class ToolCallPlannerTests
             {"action":"tool_call","tool":"create_reminder","arguments":{"anchorRef":"mosógép"},"userConfirmationText":"x"}
             """);
         var resolution = new ToolResolution(
-            true, JsonDocument.Parse("""{"anchorRef":"mosógép"}""").RootElement,
+            true, JsonElement.Parse("""{"anchorRef":"mosógép"}"""),
             "Emlékeztetőt hozok létre.", [new ToolParamDisplay("Termék", "mosógép")], [], null);
         var tool = FakeTool(resolution);
         var planner = BuildPlanner(provider, tool, out _);
@@ -88,7 +88,7 @@ public sealed class ToolCallPlannerTests
             "ez nem JSON, csak sima szöveg",
             """{"action":"tool_call","tool":"create_reminder","arguments":{"anchorRef":"mosógép"},"userConfirmationText":"x"}""");
         var resolution = new ToolResolution(
-            true, JsonDocument.Parse("""{"anchorRef":"mosógép"}""").RootElement, "s", [], [], null);
+            true, JsonElement.Parse("""{"anchorRef":"mosógép"}"""), "s", [], [], null);
         var tool = FakeTool(resolution);
         var planner = BuildPlanner(provider, tool, out _);
 
@@ -102,7 +102,7 @@ public sealed class ToolCallPlannerTests
     public async Task PlanAsync_BadJsonBothTimes_ParseFailed_AndLogsAiCallFailure()
     {
         var provider = new SequencedAiProvider("teljesen érthetetlen kimenet", "még mindig érthetetlen");
-        var tool = FakeTool(new ToolResolution(true, JsonDocument.Parse("{}").RootElement, "s", [], [], null));
+        var tool = FakeTool(new ToolResolution(true, JsonElement.Parse("{}"), "s", [], [], null));
         var planner = BuildPlanner(provider, tool, out var auditLogger);
 
         var result = await planner.PlanAsync("valami furcsa üzenet", Ctx, default);
@@ -219,7 +219,7 @@ public sealed class ToolCallPlannerTests
             {"action":"tool_call","tool":"create_reminder","arguments":{"anchorRef":"Kis Kata"},"userConfirmationText":"x"}
             """);
         var resolution = new ToolResolution(
-            true, JsonDocument.Parse("""{"anchorRef":"Kis Kata"}""").RootElement, "s", [], [], null);
+            true, JsonElement.Parse("""{"anchorRef":"Kis Kata"}"""), "s", [], [], null);
         var tool = FakeTool(resolution);
         var planner = BuildPlanner(capturingProvider, tool, out _);
         var conversation = new[] { new ConversationTurn("emlékeztess Katára", "Több családtag is illeszkedik: Kis Kata vagy Nagy Kata?", []) };
@@ -244,10 +244,10 @@ public sealed class ToolCallPlannerTests
             ]}
             """);
         var deadlineTool = FakeTool("create_deadline",
-            new ToolResolution(true, JsonDocument.Parse("""{"anchorRef":"fogorvos"}""").RootElement,
+            new ToolResolution(true, JsonElement.Parse("""{"anchorRef":"fogorvos"}"""),
                 "Határidőt hozok létre: fogorvos.", [], [], null));
         var reminderTool = FakeTool("create_reminder",
-            new ToolResolution(true, JsonDocument.Parse("""{"anchorRef":"fogorvos"}""").RootElement,
+            new ToolResolution(true, JsonElement.Parse("""{"anchorRef":"fogorvos"}"""),
                 "Emlékeztetőt hozok létre a fogorvoshoz.", [], [], null));
         var planner = BuildPlanner(provider, [deadlineTool, reminderTool], out _);
 
@@ -273,7 +273,7 @@ public sealed class ToolCallPlannerTests
             ]}
             """);
         var deadlineTool = FakeTool("create_deadline",
-            new ToolResolution(true, JsonDocument.Parse("""{"anchorRef":"fogorvos"}""").RootElement, "s", [], [], null));
+            new ToolResolution(true, JsonElement.Parse("""{"anchorRef":"fogorvos"}"""), "s", [], [], null));
         var reminderTool = FakeTool("create_reminder",
             ToolResolution.Failure("Nem található feladatot ezzel a névvel: \"ismeretlen\"."));
         var planner = BuildPlanner(provider, [deadlineTool, reminderTool], out _);
@@ -299,7 +299,7 @@ public sealed class ToolCallPlannerTests
             """;
         var provider = new SequencedAiProvider(fourItemBatch, fourItemBatch);
         var deadlineTool = FakeTool("create_deadline",
-            new ToolResolution(true, JsonDocument.Parse("{}").RootElement, "s", [], [], null));
+            new ToolResolution(true, JsonElement.Parse("{}"), "s", [], [], null));
         var planner = BuildPlanner(provider, [deadlineTool], out _);
 
         var result = await planner.PlanAsync("négy különálló határidőt vegyél fel", Ctx, default);

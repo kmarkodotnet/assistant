@@ -23,7 +23,7 @@ public sealed class ListDeadlinesTool(
 
     public string Description => "Felsorolja a határidőket egy dátumtartományban, opcionálisan egy családtagra szűrve.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -34,7 +34,7 @@ public sealed class ListDeadlinesTool(
             "familyMemberRef": { "type": ["string", "null"], "maxLength": 100 }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ReadOnlyToolResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext ctx, CancellationToken ct)
     {

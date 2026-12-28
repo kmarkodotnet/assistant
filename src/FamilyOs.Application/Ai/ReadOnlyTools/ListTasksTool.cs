@@ -22,7 +22,7 @@ public sealed class ListTasksTool(
 
     public string Description => "Felsorolja a feladatokat állapot és/vagy egy családtag szerint szűrve.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -32,7 +32,7 @@ public sealed class ListTasksTool(
             "familyMemberRef": { "type": ["string", "null"], "maxLength": 100 }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ReadOnlyToolResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext ctx, CancellationToken ct)
     {

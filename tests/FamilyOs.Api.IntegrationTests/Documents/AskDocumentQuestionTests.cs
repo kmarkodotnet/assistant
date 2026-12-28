@@ -23,7 +23,8 @@ public sealed class AskDocumentQuestionTests(FamilyOsTestFixture fixture)
 
     private static async Task<Guid> UploadAsync(HttpClient client, string sessionCookie, bool isPrivate)
     {
-        using var ms = new MemoryStream([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, (byte)Random.Shared.Next(48, 57)]);
+        // Egyedi tartalom: a SHA256-alapú dedupe miatt nem ütközhet más tesztek "%PDF-1.x" fejlécű fájljaival (korábban véletlen byte, 1/9 eséllyel 409).
+        using var ms = new MemoryStream([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, .. Guid.NewGuid().ToByteArray()]);
         using var form = new MultipartFormDataContent();
         form.Add(new StreamContent(ms), "file", $"ask-test-{Guid.NewGuid():N}.pdf");
         form.Add(new StringContent(isPrivate.ToString()), "isPrivate");

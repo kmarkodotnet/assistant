@@ -18,7 +18,7 @@ public sealed class AssignDocumentTool(
 
     public string Description => "Egy dokumentumot egy családtaghoz rendel.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -29,7 +29,7 @@ public sealed class AssignDocumentTool(
             "familyMemberRef": { "type": "string", "minLength": 1, "maxLength": 100 }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ToolResolution> ResolveAsync(JsonElement rawArguments, ToolExecutionContext ctx, CancellationToken ct)
     {

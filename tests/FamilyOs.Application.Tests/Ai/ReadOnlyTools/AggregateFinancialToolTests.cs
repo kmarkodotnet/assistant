@@ -34,7 +34,7 @@ public sealed class AggregateFinancialToolTests
 
         var tool = new AggregateFinancialTool(new AggregateSearchHandler(db, new FakeClock()));
 
-        var result = await tool.ExecuteAsync(JsonDocument.Parse("{}").RootElement, Ctx, default);
+        var result = await tool.ExecuteAsync(JsonElement.Parse("{}"), Ctx, default);
 
         result.Ok.Should().BeTrue();
         result.SourceIds.Should().BeEmpty();

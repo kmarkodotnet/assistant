@@ -20,7 +20,7 @@ public sealed class AddDocumentTagToolTests
         Document.Create(title, "file.pdf", "application/pdf", 100, "/tmp/x", "sha", SourceType.Upload, Origin.Manual, Guid.NewGuid());
 
     private static JsonElement RawArgs(string documentRef, string tagName) =>
-        JsonDocument.Parse($$"""{"documentRef":"{{documentRef}}","tagName":"{{tagName}}"}""").RootElement;
+        JsonElement.Parse($$"""{"documentRef":"{{documentRef}}","tagName":"{{tagName}}"}""");
 
     private static IFamilyOsDbContext BuildDb(List<Document> documents, List<Tag> tags)
     {
@@ -114,7 +114,7 @@ public sealed class AddDocumentTagToolTests
         var documentId = Guid.NewGuid();
         var tagId = Guid.NewGuid();
         var sender = Substitute.For<ISender>();
-        var resolved = JsonDocument.Parse($$"""{"documentId":"{{documentId}}","tagId":"{{tagId}}"}""").RootElement;
+        var resolved = JsonElement.Parse($$"""{"documentId":"{{documentId}}","tagId":"{{tagId}}"}""");
 
         var tool = new AddDocumentTagTool(sender, Substitute.For<IFamilyOsDbContext>(), Substitute.For<IFamilyOsAuthorizationService>());
 

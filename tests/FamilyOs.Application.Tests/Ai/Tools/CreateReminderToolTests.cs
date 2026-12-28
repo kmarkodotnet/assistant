@@ -44,16 +44,14 @@ public sealed class CreateReminderToolTests
     }
 
     private static JsonElement RawArgs(string anchorType, string anchorRef, int offsetDays) =>
-        JsonDocument.Parse(
-            $$"""{"anchorType":"{{anchorType}}","anchorRef":"{{anchorRef}}","offsetDays":{{offsetDays}}}""")
-            .RootElement;
+        JsonElement.Parse(
+            $$"""{"anchorType":"{{anchorType}}","anchorRef":"{{anchorRef}}","offsetDays":{{offsetDays}}}""");
 
     private static JsonElement StandaloneRawArgs(string dueDate, string? dueTime = null) =>
-        JsonDocument.Parse(
+        JsonElement.Parse(
             dueTime is null
                 ? $$"""{"anchorType":"none","dueDate":"{{dueDate}}"}"""
-                : $$"""{"anchorType":"none","dueDate":"{{dueDate}}","dueTime":"{{dueTime}}"}""")
-            .RootElement;
+                : $$"""{"anchorType":"none","dueDate":"{{dueDate}}","dueTime":"{{dueTime}}"}""");
 
     [Fact]
     public async Task ResolveAsync_WarrantyAnchor_HappyPath_ComputesTriggerBeforeExpiry()
@@ -248,7 +246,7 @@ public sealed class CreateReminderToolTests
 
         var tool = new CreateReminderTool(sender, Substitute.For<IFamilyOsDbContext>(), Substitute.For<IFamilyOsAuthorizationService>());
 
-        var resolved = JsonDocument.Parse($$"""
+        var resolved = JsonElement.Parse($$"""
             {
               "anchorType": "none",
               "triggerUtc": "2026-07-13T07:00:00Z",
@@ -257,7 +255,7 @@ public sealed class CreateReminderToolTests
               "targetUserAccountId": "{{UserId}}",
               "createdByUserId": "{{UserId}}"
             }
-            """).RootElement;
+            """);
 
         var result = await tool.ExecuteAsync(resolved, Ctx, default);
 
@@ -284,7 +282,7 @@ public sealed class CreateReminderToolTests
 
         var tool = new CreateReminderTool(sender, db, auth);
 
-        var resolved = JsonDocument.Parse($$"""
+        var resolved = JsonElement.Parse($$"""
             {
               "anchorType": "task",
               "taskId": "{{taskId}}",
@@ -294,7 +292,7 @@ public sealed class CreateReminderToolTests
               "targetUserAccountId": "{{UserId}}",
               "createdByUserId": "{{UserId}}"
             }
-            """).RootElement;
+            """);
 
         var result = await tool.ExecuteAsync(resolved, Ctx, default);
 
@@ -319,7 +317,7 @@ public sealed class CreateReminderToolTests
 
         var tool = new CreateReminderTool(Substitute.For<ISender>(), db, auth);
 
-        var resolved = JsonDocument.Parse($$"""
+        var resolved = JsonElement.Parse($$"""
             {
               "anchorType": "task",
               "taskId": "{{taskId}}",
@@ -329,7 +327,7 @@ public sealed class CreateReminderToolTests
               "targetUserAccountId": "{{UserId}}",
               "createdByUserId": "{{UserId}}"
             }
-            """).RootElement;
+            """);
 
         var act = async () => await tool.ExecuteAsync(resolved, Ctx, default);
 
@@ -349,7 +347,7 @@ public sealed class CreateReminderToolTests
 
         var tool = new CreateReminderTool(sender, Substitute.For<IFamilyOsDbContext>(), Substitute.For<IFamilyOsAuthorizationService>());
 
-        var resolved = JsonDocument.Parse($$"""
+        var resolved = JsonElement.Parse($$"""
             {
               "anchorType": "warranty",
               "sourceDocumentId": "{{Guid.NewGuid()}}",
@@ -362,7 +360,7 @@ public sealed class CreateReminderToolTests
               "targetUserAccountId": "{{UserId}}",
               "createdByUserId": "{{UserId}}"
             }
-            """).RootElement;
+            """);
 
         var result = await tool.ExecuteAsync(resolved, Ctx, default);
 

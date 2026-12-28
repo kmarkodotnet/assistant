@@ -366,7 +366,7 @@ public sealed class OllamaHttpClientTests
         var httpClient = new HttpClient(handler);
         var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 10 });
         var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
-        var schema = JsonDocument.Parse("""{"type":"object","properties":{"query":{"type":"string"}}}""").RootElement;
+        var schema = JsonElement.Parse("""{"type":"object","properties":{"query":{"type":"string"}}}""");
         var tools = new List<OllamaToolDefinition> { new("search_documents", "keres a dokumentumok között", schema) };
         var messages = new List<OllamaChatMessage> { new("system", "sys"), new("user", "kérdés") };
 
@@ -388,7 +388,7 @@ public sealed class OllamaHttpClientTests
         var httpClient = new HttpClient(handler);
         var options = Options.Create(new OllamaOptions { BaseUrl = "http://ollama:11434", TimeoutSeconds = 10 });
         var client = new OllamaHttpClient(httpClient, options, new OllamaConcurrencyGate(options));
-        var schema = JsonDocument.Parse("{}").RootElement;
+        var schema = JsonElement.Parse("{}");
         var tools = new List<OllamaToolDefinition> { new("search_documents", "d", schema) };
         var messages = new List<OllamaChatMessage> { new("user", "kérdés") };
 

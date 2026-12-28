@@ -14,7 +14,7 @@ namespace FamilyOs.Application.Tests.ToolCalls;
 public sealed class ConfirmToolCallCommandHandlerTests
 {
     private static readonly Guid UserId = Guid.NewGuid();
-    private static readonly JsonElement Args = JsonDocument.Parse("{}").RootElement;
+    private static readonly JsonElement Args = JsonElement.Parse("{}");
 
     private static ICurrentUserAccessor CurrentUser(string? role = "Adult")
     {

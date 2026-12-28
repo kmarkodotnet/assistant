@@ -10,7 +10,7 @@ public sealed class ToolCallTokenServiceTests
     private static ToolCallTokenService BuildService(int ttlSeconds = 600, string key = "test-signing-key-0123456789") =>
         new(new ToolCallTokenOptions { FeatureEnabled = true, SigningKey = key, TtlSeconds = ttlSeconds });
 
-    private static JsonElement SampleArgs() => JsonDocument.Parse("""{"documentId":"11111111-1111-1111-1111-111111111111"}""").RootElement;
+    private static JsonElement SampleArgs() => JsonElement.Parse("""{"documentId":"11111111-1111-1111-1111-111111111111"}""");
 
     [Fact]
     public void CreateThenValidate_SameUser_RoundTripsSuccessfully()

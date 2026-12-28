@@ -19,7 +19,7 @@ public sealed class GetDocumentSummaryTool(
 
     public string Description => "Egy adott dokumentum AI által generált összefoglalóját adja vissza.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -30,7 +30,7 @@ public sealed class GetDocumentSummaryTool(
                             "description": "A search_documents által visszaadott entityId, ha entityType=document." }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ReadOnlyToolResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext ctx, CancellationToken ct)
     {

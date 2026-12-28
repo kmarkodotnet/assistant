@@ -17,7 +17,7 @@ public sealed class SearchDocumentsTool(HybridSearchHandler hybridHandler) : IRe
     public string Description =>
         "Dokumentumok, feladatok, határidők és feljegyzések közötti keresés kulcsszó és/vagy jelentés alapján.";
 
-    public JsonElement JsonSchema { get; } = JsonDocument.Parse("""
+    public JsonElement JsonSchema { get; } = JsonElement.Parse("""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -28,7 +28,7 @@ public sealed class SearchDocumentsTool(HybridSearchHandler hybridHandler) : IRe
                        "description": "A keresett kifejezés vagy kérdés." }
           }
         }
-        """).RootElement.Clone();
+        """).Clone();
 
     public async Task<ReadOnlyToolResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext ctx, CancellationToken ct)
     {

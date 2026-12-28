@@ -40,7 +40,7 @@ public sealed class GetDocumentSummaryToolTests
         var tool = new GetDocumentSummaryTool(db, auth);
 
         var result = await tool.ExecuteAsync(
-            JsonDocument.Parse($$"""{"documentId":"{{doc.Id}}"}""").RootElement, Ctx, default);
+            JsonElement.Parse($$"""{"documentId":"{{doc.Id}}"}"""), Ctx, default);
 
         result.Ok.Should().BeTrue();
         result.ResultJson.Should().Contain("CASCO");
@@ -57,7 +57,7 @@ public sealed class GetDocumentSummaryToolTests
         var tool = new GetDocumentSummaryTool(db, auth);
 
         var result = await tool.ExecuteAsync(
-            JsonDocument.Parse($$"""{"documentId":"{{doc.Id}}"}""").RootElement, Ctx, default);
+            JsonElement.Parse($$"""{"documentId":"{{doc.Id}}"}"""), Ctx, default);
 
         result.Ok.Should().BeFalse();
         result.Error.Should().NotBeNull();
@@ -71,7 +71,7 @@ public sealed class GetDocumentSummaryToolTests
         var tool = new GetDocumentSummaryTool(db, auth);
 
         var result = await tool.ExecuteAsync(
-            JsonDocument.Parse($$"""{"documentId":"{{Guid.NewGuid()}}"}""").RootElement, Ctx, default);
+            JsonElement.Parse($$"""{"documentId":"{{Guid.NewGuid()}}"}"""), Ctx, default);
 
         result.Ok.Should().BeFalse();
     }
@@ -86,7 +86,7 @@ public sealed class GetDocumentSummaryToolTests
         var tool = new GetDocumentSummaryTool(db, auth);
 
         var result = await tool.ExecuteAsync(
-            JsonDocument.Parse($$"""{"documentId":"{{doc.Id}}"}""").RootElement, Ctx, default);
+            JsonElement.Parse($$"""{"documentId":"{{doc.Id}}"}"""), Ctx, default);
 
         result.Ok.Should().BeTrue();
         result.ResultJson.Should().Contain("note");

@@ -66,7 +66,7 @@ public sealed class OllamaReadOnlyAgentTests
         var tool = Substitute.For<IReadOnlyTool>();
         tool.Name.Returns(name);
         tool.Description.Returns("teszt tool");
-        tool.JsonSchema.Returns(JsonDocument.Parse("{}").RootElement);
+        tool.JsonSchema.Returns(JsonElement.Parse("{}"));
         tool.ExecuteAsync(Arg.Any<JsonElement>(), Arg.Any<ToolExecutionContext>(), Arg.Any<CancellationToken>())
             .Returns(result);
         return tool;
@@ -162,7 +162,7 @@ public sealed class OllamaReadOnlyAgentTests
         var throwingTool = Substitute.For<IReadOnlyTool>();
         throwingTool.Name.Returns("search_documents");
         throwingTool.Description.Returns("teszt tool");
-        throwingTool.JsonSchema.Returns(JsonDocument.Parse("{}").RootElement);
+        throwingTool.JsonSchema.Returns(JsonElement.Parse("{}"));
         throwingTool.ExecuteAsync(Arg.Any<JsonElement>(), Arg.Any<ToolExecutionContext>(), Arg.Any<CancellationToken>())
             .Returns<Task<ReadOnlyToolResult>>(_ => throw new InvalidOperationException("DB down"));
 

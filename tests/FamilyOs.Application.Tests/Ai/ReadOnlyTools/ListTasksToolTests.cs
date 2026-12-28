@@ -15,7 +15,7 @@ public sealed class ListTasksToolTests
     private static readonly ToolExecutionContext Ctx =
         new(Guid.NewGuid(), Guid.NewGuid(), "Child", DateTime.UtcNow, "Europe/Budapest");
 
-    private static JsonElement Args(string json = "{}") => JsonDocument.Parse(json).RootElement;
+    private static JsonElement Args(string json = "{}") => JsonElement.Parse(json);
 
     [Fact]
     public async Task ExecuteAsync_FiltersOutTasksTheCallerCannotRead()
