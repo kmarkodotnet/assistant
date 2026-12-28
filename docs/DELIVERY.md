@@ -278,7 +278,7 @@ Ez azonnal lefuttatja a backup scriptet. A kimenet megmutatja a fájl elérési 
 
 **1. lépés — Hash ellenőrzés:**
 ```bash
-make restore /data/backups/db/family-os-20241215_020001.dump
+make restore FILE=/data/backups/db/family-os-20241215_020001.dump
 ```
 
 A script automatikusan ellenőrzi a hash-t a manifest fájl alapján. Ha a hash nem egyezik, a restore leáll.
@@ -542,7 +542,7 @@ docker volume rm family-os_pgdata
 
 # Friss start + restore:
 docker compose up -d postgres
-make restore /data/backups/db/<legfrissebb-clean-backup>.dump
+make restore FILE=/data/backups/db/<legfrissebb-clean-backup>.dump
 docker compose up -d
 ```
 
@@ -592,14 +592,34 @@ Várható válasz (healthy):
 }
 ```
 
-### 9c. Hangfire dashboard
+### 9c. Hangfire háttérfeladatok megfigyelése (nincs dashboard)
 
-A háttérfeladatok monitorozásához: `https://family-os.lan/hangfire`
+Az API **nem** regisztrál és nem mapel Hangfire dashboardot (ellenőrizhető:
+`grep -i hangfire src/FamilyOs.Api/Program.cs` üres eredményt ad), ezért
+`https://family-os.lan/hangfire` 404-et ad — ez egy korábbi dokumentációs hiba volt, amit
+ez a szakasz javít.
 
-Admin bejelentkezés szükséges. A dashboard mutatja:
-- Feldolgozás alatt álló jobokat
-- Sikeres/sikertelen futásokat
-- Ütemezett feladatokat (email indexelés, dokumentum OCR)
+A háttérfeladatok (email indexelés, dokumentum OCR/AI-pipeline, reminderek) így figyelhetők:
+
+**1. Workers konténer logjai:**
+```bash
+docker compose logs -f workers --tail 200
+```
+
+**2. Közvetlen Postgres lekérdezés a `hangfire` séma tábláiból:**
+```bash
+# Aktuálisan futó/várakozó jobok:
+docker compose exec postgres psql -U family_migrator -d family_os -c \
+  "SELECT id, statename, createdat FROM hangfire.job ORDER BY createdat DESC LIMIT 20;"
+
+# Egy adott job state-története (sikeres/sikertelen futások):
+docker compose exec postgres psql -U family_migrator -d family_os -c \
+  "SELECT jobid, name, reason, createdat FROM hangfire.state WHERE jobid = '<job-id>' ORDER BY createdat;"
+```
+
+Ha a Hangfire dashboard mégis szükséges lenne később, azt a
+`FamilyOs.Infrastructure.Hangfire.HangfireSetup.UseFamilyOsHangfireDashboard`-ot kellene
+bekötni az API `Program.cs`-ében (jelenleg nincs meghívva) — ez külön fejlesztési feladat.
 
 ### 9d. Docker resource monitoring
 
@@ -622,6 +642,14 @@ docker compose exec postgres psql -U family_migrator -d family_os \
 docker compose exec postgres psql -U family_migrator -d family_os \
   -c "SELECT schemaname, tablename, pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) FROM pg_tables ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC LIMIT 10;"
 ```
+
+### 9f. Kubernetes (Helm) telepítés
+
+A fenti `docker compose`-alapú telepítés mellett a termék Kubernetes/Helm-ből is
+telepíthető (`deploy/chart/family-os/`): API/Workers/Web Deployment, opcionális Postgres
+StatefulSet vagy külső DB, HPA, PodDisruptionBudget, opcionális Ingress, `helm lint`/
+`helm template` kapu CI-ben. Részletes lépések (secret létrehozása, perzisztencia/RWX
+figyelmeztetés, `make deploy` / `make helm-lint`): **[docs/deploy-kubernetes.md](./deploy-kubernetes.md)**.
 
 ---
 
@@ -759,9 +787,9 @@ docker compose logs workers | tail -20
 
 Ha a workers service folyamatosan magas CPU-n van:
 ```bash
-# Függő Hangfire jobbok:
-# → Nyisd meg a Hangfire dashboardot: https://family-os.lan/hangfire
-# → Ellenőrizd az "Enqueued" és "Processing" jobokat
+# Függő Hangfire jobok (nincs dashboard — lásd 9c. szakasz):
+docker compose exec postgres psql -U family_migrator -d family_os -c \
+  "SELECT id, statename, createdat FROM hangfire.job WHERE statename IN ('Enqueued','Processing') ORDER BY createdat;"
 ```
 
 ---

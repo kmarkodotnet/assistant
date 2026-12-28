@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "family-os.fullname" . }}-workers
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "workers") | nindent 4 }}
+spec:
+  replicas: {{ .Values.workers.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "workers") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "workers") | nindent 8 }}
+      {{- with .Values.workers.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "family-os.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: {{ .Values.workers.securityContext.runAsNonRoot }}
+        runAsUser: {{ .Values.workers.securityContext.runAsUser }}
+        runAsGroup: {{ .Values.workers.securityContext.runAsGroup }}
+        fsGroup: {{ .Values.workers.securityContext.runAsGroup }}
+      containers:
+        - name: workers
+          image: {{ include "family-os.image" (dict "root" . "component" .Values.workers) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "family-os.fullname" . }}-config
+          env:
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: APP_DB_PASSWORD
+            - name: ConnectionStrings__DefaultConnection
+              value: "Host={{ include "family-os.postgresHost" . }};Port={{ include "family-os.postgresPort" . }};Database={{ .Values.postgres.database }};Username={{ .Values.postgres.appUser }};Password=$(APP_DB_PASSWORD)"
+          volumeMounts:
+            - name: documents
+              mountPath: /data/documents
+            - name: dp-keys
+              mountPath: /var/lib/family-os/dp-keys
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "pgrep -f {{ .Values.workers.probes.processMatch }} > /dev/null"
+            initialDelaySeconds: {{ .Values.workers.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.workers.probes.periodSeconds }}
+            failureThreshold: {{ .Values.workers.probes.failureThreshold }}
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "pgrep -f {{ .Values.workers.probes.processMatch }} > /dev/null"
+            initialDelaySeconds: {{ .Values.workers.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.workers.probes.periodSeconds }}
+            failureThreshold: {{ .Values.workers.probes.failureThreshold }}
+          resources:
+            {{- toYaml .Values.workers.resources | nindent 12 }}
+      volumes:
+        - name: documents
+        {{- if .Values.persistence.documents.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "family-os.fullname" . }}-documents
+        {{- else }}
+          emptyDir: {}
+        {{- end }}
+        - name: dp-keys
+        {{- if .Values.persistence.dpKeys.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "family-os.fullname" . }}-dp-keys
+        {{- else }}
+          emptyDir: {}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.workers.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.workers.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.workers.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

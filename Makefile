@@ -1,5 +1,6 @@
 .PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
-	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down
+	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
+	helm-lint deploy
 
 up:
 	docker compose up -d
@@ -52,10 +53,13 @@ init-tls:
 backup:
 	@docker compose run --rm backup /etc/periodic/daily/backup
 
-# Restore
+# Restore — kötelező FILE= paraméter, pl.: make restore FILE=/data/backups/db/x.dump
 restore:
-	@echo "Restore: docker compose run --rm backup /restore.sh <file>"
-	@docker compose run --rm -v $(PWD)/scripts/restore.sh:/restore.sh:ro backup /restore.sh $(filter-out $@,$(MAKECMDGOALS))
+	@if [ -z "$(FILE)" ]; then \
+		echo "Hiba: add meg a FILE valtozot, pl. make restore FILE=/data/backups/db/family-os-20241215_020001.dump"; \
+		exit 1; \
+	fi
+	@docker compose run --rm -v $(PWD)/scripts/restore.sh:/restore.sh:ro backup /restore.sh $(FILE)
 
 # Privacy assertion teszt (CI red gate)
 test-privacy:
@@ -75,6 +79,18 @@ eval:
 	EVAL_MODEL=$${EVAL_MODEL:-qwen3-coder:30b} \
 	EVAL_GIT_SHA=$$(git rev-parse --short HEAD) \
 	dotnet test tests/FamilyOs.Eval --filter "Category=Eval"
+
+# Helm chart lint + render — kapu (AGENTS.md "Minőségi kapuk": helm lint + helm template hibamentes)
+helm-lint:
+	helm lint deploy/chart/family-os
+	helm template family-os deploy/chart/family-os > /dev/null
+
+# Helm telepítés/upgrade. Előfeltétel: a family-os-secrets Secret létezik a namespace-ben
+# (lásd docs/deploy-kubernetes.md). Egyedi értékekhez: make deploy HELM_ARGS="-f my-values.yaml"
+deploy:
+	helm upgrade --install family-os deploy/chart/family-os \
+	  -n family-os --create-namespace \
+	  $(HELM_ARGS)
 
 # ZAP scan (needs running stack)
 zap-scan:

@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "family-os.fullname" . }}-web
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "web") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.web.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "web") | nindent 4 }}
+---
+{{- if .Values.web.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "family-os.fullname" . }}-web
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "web") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "family-os.fullname" . }}-web
+  minReplicas: {{ .Values.web.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.web.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.web.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
+---
+{{- if and .Values.web.podDisruptionBudget.enabled (or .Values.web.autoscaling.enabled (gt (int .Values.web.replicaCount) 1)) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "family-os.fullname" . }}-web
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "web") | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.web.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "web") | nindent 6 }}
+{{- end }}

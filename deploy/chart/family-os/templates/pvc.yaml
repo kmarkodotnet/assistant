@@ -1,0 +1,35 @@
+{{- if .Values.persistence.documents.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "family-os.fullname" . }}-documents
+  labels:
+    {{- include "family-os.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.persistence.documents.accessMode }}
+  {{- if .Values.persistence.documents.storageClassName }}
+  storageClassName: {{ .Values.persistence.documents.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.documents.size }}
+{{- end }}
+---
+{{- if .Values.persistence.dpKeys.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "family-os.fullname" . }}-dp-keys
+  labels:
+    {{- include "family-os.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.persistence.dpKeys.accessMode }}
+  {{- if .Values.persistence.dpKeys.storageClassName }}
+  storageClassName: {{ .Values.persistence.dpKeys.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.dpKeys.size }}
+{{- end }}

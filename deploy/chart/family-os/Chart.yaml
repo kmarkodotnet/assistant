@@ -1,0 +1,14 @@
+apiVersion: v2
+name: family-os
+description: Family OS — .NET API/Workers + Angular web + PostgreSQL (pgvector) Helm chart
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - family-os
+  - dotnet
+  - angular
+  - postgres
+home: https://github.com/
+maintainers:
+  - name: Family OS devops

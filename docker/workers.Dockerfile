@@ -22,10 +22,13 @@ RUN --mount=type=cache,id=nuget-workers,target=/root/.nuget/packages \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
+# procps: a Helm chart workers-podjának liveness/readiness exec-probe-ja pgrep-et hív
+# (deploy/chart/family-os/templates/workers-deployment.yaml); az aspnet alapimage nem tartalmazza.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-hun \
     tesseract-ocr-eng \
+    procps \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .

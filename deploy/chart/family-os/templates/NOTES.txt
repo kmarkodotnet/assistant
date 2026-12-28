@@ -1,0 +1,40 @@
+Family OS telepítve ({{ .Release.Name }} / namespace: {{ .Release.Namespace }}).
+
+1. Ellenőrizd a podok állapotát:
+   kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+2. Health-check (port-forward-dal, Ingress nélkül):
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "family-os.fullname" . }}-web {{ .Values.web.service.port }}:{{ .Values.web.service.port }}
+   curl http://localhost:{{ .Values.web.service.port }}/healthz/live
+   curl http://localhost:{{ .Values.web.service.port }}/healthz/ready
+
+{{- if .Values.ingress.enabled }}
+
+3. Az alkalmazás elérhető itt: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+
+3. Ingress nincs bekapcsolva (ingress.enabled=false). Az app csak cluster-en belülről / port-forward-dal érhető el.
+{{- end }}
+
+FONTOS — Secret:
+  A chart SOHA nem tartalmaz titkot. Győződj meg róla, hogy a(z) "{{ .Values.secrets.existingSecretName }}"
+  nevű Secret létezik a {{ .Release.Namespace }} namespace-ben, legalább a POSTGRES_PASSWORD és
+  APP_DB_PASSWORD kulcsokkal (lásd docs/deploy-kubernetes.md).
+
+{{- if gt (int .Values.api.replicaCount) 1 }}
+
+FIGYELEM — api.replicaCount={{ .Values.api.replicaCount }}:
+  A documents és dp-keys PVC-k accessMode={{ .Values.persistence.documents.accessMode }}. Ha a
+  StorageClass nem támogat ReadWriteMany-t, és minden API/Workers pod ugyanazt a PVC-t próbálja
+  csatolni különböző node-okon, a podok Pending/ContainerCreating állapotban ragadhatnak. Lásd
+  docs/deploy-kubernetes.md "Perzisztencia és skálázás" szakaszát.
+{{- end }}
+
+{{- if .Values.postgres.external }}
+
+Postgres: külső/managed adatbázisra mutat ({{ .Values.postgres.externalHost }}:{{ .Values.postgres.externalPort }}).
+{{- else }}
+
+Postgres: a chart beépített, egyszerű StatefulSet-je fut ({{ include "family-os.fullname" . }}-postgres).
+Ez demó/kisüzemi célra való — éles nagy-rendelkezésre-állású igényhez állítsd postgres.external=true-ra.
+{{- end }}

@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "family-os.fullname" . }}-api
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.api.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 4 }}
+---
+{{- if .Values.api.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "family-os.fullname" . }}-api
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "family-os.fullname" . }}-api
+  minReplicas: {{ .Values.api.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.api.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.api.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
+---
+{{- /* PDB csak akkor, ha ténylegesen >1 replika lehet: 1 replika + minAvailable 1 = 0 engedélyezett zavar, ami a node-drain-t örökre blokkolná. */ -}}
+{{- if and .Values.api.podDisruptionBudget.enabled (or .Values.api.autoscaling.enabled (gt (int .Values.api.replicaCount) 1)) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "family-os.fullname" . }}-api
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.api.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 6 }}
+{{- end }}
