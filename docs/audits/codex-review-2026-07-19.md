@@ -1,9 +1,6 @@
 # Codex code review — dokumentáció-megfelelés
 
-**Dátum:** 2026-07-19  
-**Ág:** `code-review-fix`  
-**Összehasonlítás:** `main...HEAD`  
-**Státusz:** **REJECT**
+**Dátum:** 2026-07-19 · **Ág:** `code-review-fix` · **Összehasonlítás:** `main...HEAD` · **Státusz:** **REJECT**
 
 ## Vezetői összefoglaló
 

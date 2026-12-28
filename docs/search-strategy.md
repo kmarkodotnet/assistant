@@ -430,7 +430,7 @@ entitásonként, közvetlenül nyers SQL-ként van beágyazva a
 
 ```sql
 -- document / task / deadline (mindhárom UNION-ág ugyanezt a mintát követi,
--- csak a Child-oszlop neve más: related_family_member_id / 
+-- csak a Child-oszlop neve más: related_family_member_id /
 -- assigned_to_family_member_id / related_family_member_id)
 WHERE (
   @userId IS NULL OR @role = 'Admin'

@@ -457,7 +457,7 @@ M8-b (hiányzó 4. emberi kapu: release-SHA-1).
 header kivitelezhetetlensége), D2 (beégetett CA vs per-család), M2-c (M2 rejtett
 függése M1/M3-ra), M3-c (mDNS-fallback teljessége), M5-a (nincs FE értesítés-
 fogyasztó/poll), M5-b (WorkManager csak LAN + exact-alarm), S1 (ütemterv rejtett
-függőségek), DoD-2 (release-login kritérium). 
+függőségek), DoD-2 (release-login kritérium).
 
 **KÖZEPES (8):** X6 (08↔09 koordináció), M0-c (CA-telepítés recept), M2-b
 (FLAG_SECURE/Maestro), M3-d (azonnali offline vs heartbeat), M4-a (idempotency-
