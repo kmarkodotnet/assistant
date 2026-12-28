@@ -242,3 +242,6 @@ baseline.json
 */dist/
 # Lokális compose-override (automatikusan betöltődne) — soha ne kerüljön repóba; az E2E-override neve docker-compose.e2e.yml
 docker-compose.override.yml
+
+# Playwright HTML riport (generalt) — a frontend/ gyokerebe is irhat
+frontend/playwright-report/

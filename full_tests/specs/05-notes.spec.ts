@@ -29,13 +29,26 @@ test.describe('UC08 — Notes CRUD & UI', () => {
   });
 
   test('UC08-2 feljegyzés létrehozása UI-on keresztül', async ({ page }) => {
+    let idsBefore = new Set<string>();
+
     await test.step('Feljegyzések oldal megnyitása', async () => {
       await page.goto('/notes');
     });
 
+    await test.step('Meglévő feljegyzés ID-k rögzítése (korábbi, esetleg nem törölt tesztadatok miatt)', async () => {
+      const resp = await page.request.get('/api/v1/notes');
+      if (resp.ok()) {
+        const body = await resp.json() as unknown;
+        const items: unknown[] = Array.isArray(body)
+          ? body
+          : (body as Record<string, unknown[]>)['items'] ?? [];
+        idsBefore = new Set(items.map((n) => (n as Record<string, unknown>)['id'] as string));
+      }
+    });
+
     await test.step('Létrehozó dialog megnyitása', async () => {
-      await page.getByText('+ Új feljegyzés').click();
-      await expect(page.getByText('Új feljegyzés').nth(1)).toBeVisible();
+      await page.getByTestId('notes-create-btn').click();
+      await expect(page.getByTestId('note-dialog-heading')).toHaveText('Új feljegyzés');
     });
 
     await test.step('Form kitöltése (cím és tartalom)', async () => {
@@ -47,10 +60,10 @@ test.describe('UC08 — Notes CRUD & UI', () => {
 
     await test.step('Feljegyzés mentése', async () => {
       await page.getByText('Mentés').click();
-      await expect(page.getByText('E2E Feljegyzés')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId('note-dialog-heading')).not.toBeVisible({ timeout: 5_000 });
     });
 
-    await test.step('Feljegyzés ID kinyerése API-n keresztül', async () => {
+    await test.step('Feljegyzés ID kinyerése API-n keresztül (diff a korábbi listához képest)', async () => {
       const resp = await page.request.get('/api/v1/notes');
       if (resp.ok()) {
         const body = await resp.json() as unknown;
@@ -58,13 +71,19 @@ test.describe('UC08 — Notes CRUD & UI', () => {
           ? body
           : (body as Record<string, unknown[]>)['items'] ?? [];
         const found = items.find(
-          (n) => (n as Record<string, unknown>)['title'] === 'E2E Feljegyzés'
+          (n) => !idsBefore.has((n as Record<string, unknown>)['id'] as string)
+            && (n as Record<string, unknown>)['title'] === 'E2E Feljegyzés'
         );
         if (found) {
           noteId = (found as Record<string, unknown>)['id'] as string;
         }
       }
       console.log(`[UC08-2] noteId = ${noteId}`);
+    });
+
+    await test.step('Feljegyzés megjelenik a listában', async () => {
+      expect(noteId, 'A létrehozott feljegyzést vissza kell adnia az API-nak').toBeTruthy();
+      await expect(page.locator(`[data-note-id="${noteId}"]`)).toContainText('E2E Feljegyzés', { timeout: 10_000 });
     });
   });
 
@@ -76,8 +95,8 @@ test.describe('UC08 — Notes CRUD & UI', () => {
     });
 
     await test.step('Feljegyzés detail nézetének megnyitása', async () => {
-      await page.getByText('E2E Feljegyzés').click();
-      await expect(page.getByText('Feljegyzés')).toBeVisible({ timeout: 10_000 });
+      await page.locator(`[data-note-id="${noteId}"]`).getByText('E2E Feljegyzés').click();
+      await expect(page.getByTestId('note-dialog-heading')).toHaveText('Feljegyzés', { timeout: 10_000 });
       await expect(page.getByText('Teszt feljegyzés szövege az embedding teszteléshez.')).toBeVisible({ timeout: 10_000 });
     });
 
@@ -95,10 +114,10 @@ test.describe('UC08 — Notes CRUD & UI', () => {
     });
 
     await test.step('Szerkesztő dialog megnyitása', async () => {
-      const noteRow = page.getByText('E2E Feljegyzés').locator('../..');
+      const noteRow = page.locator(`[data-note-id="${noteId}"]`);
       await expect(noteRow).toBeVisible({ timeout: 10_000 });
-      await noteRow.getByText('Szerk.').click();
-      await expect(page.getByText('Szerkesztés')).toBeVisible({ timeout: 10_000 });
+      await noteRow.getByTestId('note-edit-btn').click();
+      await expect(page.getByTestId('note-dialog-heading')).toHaveText('Szerkesztés', { timeout: 10_000 });
     });
 
     await test.step('Cím módosítása és mentése', async () => {
@@ -109,7 +128,7 @@ test.describe('UC08 — Notes CRUD & UI', () => {
     });
 
     await test.step('Módosított cím megjelenik a listában', async () => {
-      await expect(page.getByText('Módosított E2E Feljegyzés')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-note-id="${noteId}"]`)).toContainText('Módosított E2E Feljegyzés', { timeout: 10_000 });
     });
   });
 
@@ -153,18 +172,18 @@ test.describe('UC08 — Notes CRUD & UI', () => {
     });
 
     await test.step('Törlés megerősítése és feljegyzés törlése', async () => {
-      const noteRow = page.getByText('Módosított E2E Feljegyzés').locator('../..');
+      const noteRow = page.locator(`[data-note-id="${noteId}"]`);
       await expect(noteRow).toBeVisible({ timeout: 10_000 });
 
       page.on('dialog', async (dialog) => {
         await dialog.accept();
       });
 
-      await noteRow.getByText('Törl.').click();
+      await noteRow.getByTestId('note-delete-btn').click();
     });
 
     await test.step('Feljegyzés eltűnik a listából', async () => {
-      await expect(page.getByText('Módosított E2E Feljegyzés')).not.toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-note-id="${noteId}"]`)).not.toBeVisible({ timeout: 10_000 });
     });
 
     noteId = ''; // Cleanup már megtörtént

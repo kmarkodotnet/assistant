@@ -1,8 +1,8 @@
 /**
  * UC11 + UC12 — Admin: AI feladatok figyelése + Audit napló UI-on keresztül
  *
- * Az admin oldal (/admin/ai-jobs) egy paginated listát mutat az AI job-okról,
- * státusz- és típusszűrőkkel. Az audit napló (/admin/audit-log) szintén admin route.
+ * Az admin oldal (/admin/jobs) egy paginated listát mutat az AI job-okról,
+ * státusz- és típusszűrőkkel. Az audit napló (/admin/audit) szintén admin route.
  * Mindkét endpoint Admin szerepkört igényel.
  */
 import { test, expect } from '@playwright/test';
@@ -12,7 +12,7 @@ test.describe('UC11 + UC12 — Admin: AI jobs & audit log UI', () => {
 
   test('UC12-1 AI jobs oldal betölt @smoke', async ({ page }) => {
     await test.step('Admin AI jobs oldal megnyitása', async () => {
-      await page.goto('/admin/ai-jobs');
+      await page.goto('/admin/jobs');
       await expect(page).not.toHaveTitle(/500|error/i, { timeout: 15_000 });
       await expect(page.getByText(/500|internal server error/i)).not.toBeVisible();
     });
@@ -24,18 +24,18 @@ test.describe('UC11 + UC12 — Admin: AI jobs & audit log UI', () => {
 
   test('UC12-2 queue stats widget megjelenik', async ({ page }) => {
     await test.step('Admin AI jobs oldal megnyitása', async () => {
-      await page.goto('/admin/ai-jobs');
+      await page.goto('/admin/jobs');
     });
 
     await test.step('Queue stats komponens betölt', async () => {
-      await expect(page.locator('app-queue-stats')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('queue-stats')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(/500|internal server error/i)).not.toBeVisible();
     });
   });
 
   test('UC12-3 státusz szűrő működik — Completed szűrés', async ({ page }) => {
     await test.step('Admin AI jobs oldal megnyitása', async () => {
-      await page.goto('/admin/ai-jobs');
+      await page.goto('/admin/jobs');
       await expect(page.getByText('Automatikus frissítés: 30 mp')).toBeVisible({ timeout: 15_000 });
     });
 
@@ -55,7 +55,7 @@ test.describe('UC11 + UC12 — Admin: AI jobs & audit log UI', () => {
 
   test('UC12-4 feladat típus szűrő működik', async ({ page }) => {
     await test.step('Admin AI jobs oldal megnyitása', async () => {
-      await page.goto('/admin/ai-jobs');
+      await page.goto('/admin/jobs');
       await expect(page.getByText('Automatikus frissítés: 30 mp')).toBeVisible({ timeout: 15_000 });
     });
 
@@ -107,7 +107,7 @@ test.describe('UC11 + UC12 — Admin: AI jobs & audit log UI', () => {
 
   test('UC11-1 audit log oldal betölt', async ({ page }) => {
     await test.step('Admin audit log oldal megnyitása', async () => {
-      await page.goto('/admin/audit-log');
+      await page.goto('/admin/audit');
       await expect(page).not.toHaveTitle(/500|error/i, { timeout: 15_000 });
       await expect(page.getByText(/500|internal server error/i)).not.toBeVisible();
     });

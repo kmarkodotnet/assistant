@@ -35,11 +35,13 @@ test.describe('Feladatok (Tasks) @smoke', () => {
 
     await page.goto('/tasks');
 
-    // Four kanban column headings must be visible
-    await expect(page.getByText('Javasolt')).toBeVisible();
-    await expect(page.getByText('Nyitott')).toBeVisible();
-    await expect(page.getByText('Folyamatban')).toBeVisible();
-    await expect(page.getByText('Kész')).toBeVisible();
+    // Four kanban column headings must be visible (a <h2> egy darabszám-span-t
+    // is tartalmaz testvérelemként, ezért az accessible name "Javasolt 0" stb. —
+    // exact:true helyett substring-illesztés kell)
+    await expect(page.getByRole('heading', { name: 'Javasolt' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nyitott' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Folyamatban' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kész' })).toBeVisible();
   });
 
   // QA-T1-02: task-create-btn gombra kattintva megjelenik a dialog
@@ -51,7 +53,7 @@ test.describe('Feladatok (Tasks) @smoke', () => {
     await page.locator('[data-testid="task-create-btn"]').click();
 
     // Dialog title visible
-    await expect(page.getByText('Új feladat')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Új feladat', exact: true })).toBeVisible();
     // Title input inside dialog is visible
     await expect(page.locator('[data-testid="task-title-input"]')).toBeVisible();
   });
@@ -102,7 +104,7 @@ test.describe('Feladatok (Tasks) @smoke', () => {
     // Dialog must no longer be visible
     await expect(page.locator('[data-testid="task-title-input"]')).not.toBeVisible();
     // Page heading still visible — we remain on the tasks page
-    await expect(page.getByText('Feladatok')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Feladatok', level: 1 })).toBeVisible();
   });
 
   // QA-T1-05: Szűrők megjelennek

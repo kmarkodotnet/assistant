@@ -39,7 +39,7 @@ test.describe('Keresés (Search) @smoke', () => {
   test('QA-S1-01 keresés oldal betölt, üres állapot szöveg látható', async ({ page }) => {
     await page.goto('/search');
 
-    await expect(page.getByText('Kérdezz bármit a dokumentumaidról')).toBeVisible();
+    await expect(page.getByTestId('search-empty-state')).toBeVisible();
     await expect(page.locator('[data-testid="search-input"]')).toBeVisible();
     await expect(page.locator('[data-testid="search-submit"]')).toBeVisible();
   });
@@ -113,7 +113,7 @@ test.describe('Keresés (Search) @smoke', () => {
 
     // History cleared → button disappears, empty state returns
     await expect(page.locator('[data-testid="search-clear-history"]')).not.toBeVisible();
-    await expect(page.getByText('Kérdezz bármit a dokumentumaidról')).toBeVisible();
+    await expect(page.getByTestId('search-empty-state')).toBeVisible();
   });
 
   // QA-S1-05: Keresés végrehajtása és találat megjelenítése

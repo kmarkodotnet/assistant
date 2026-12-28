@@ -9,3 +9,4 @@
 {"ts":"2026-12-28T20:28:45Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"BUG-5/6/10 auth javitas","outcome":"success","rounds":1,"note":""}
 {"ts":"2026-12-28T20:32:21Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"BUG-7/12 RBAC+dashboard javitas","outcome":"success","rounds":1,"note":""}
 {"ts":"2026-12-28T20:33:01Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"BUG-8/9/11 reminders+tags+hangfire javitas","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T21:26:17Z","run":"run-2026-12-28-codex-remediation","agent":"qa-playwright","model":"sonnet","task":"Elavult UI-lokatorok javitasa (25+8 teszt), BUG-14","outcome":"success","rounds":2,"note":""}

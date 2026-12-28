@@ -8,7 +8,11 @@ namespace FamilyOs.Application.Audit;
 public sealed class GetSecurityEventsQueryHandler(IFamilyOsDbContext db)
     : IRequestHandler<GetSecurityEventsQuery, IReadOnlyList<AuditLogDto>>
 {
-    private static readonly AuditAction[] SecurityActions =
+    // BUG-14: tömbként deklarálva a C# 14 "first-class span" feloldás miatt a
+    // `SecurityActions.Contains(...)` a MemoryExtensions.Contains(ReadOnlySpan<T>, T)
+    // túlterhelésre kötődött, amit az EF Core nem tud SQL-re fordítani → minden hívás 500.
+    // IReadOnlyList-ként az Enumerable.Contains kötődik, amit az EF Core IN (...)-re fordít.
+    private static readonly IReadOnlyList<AuditAction> SecurityActions =
     [
         AuditAction.Login,
         AuditAction.LoginFailed,

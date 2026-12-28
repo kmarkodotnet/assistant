@@ -16,7 +16,7 @@ import { isAdmin, isAdult } from '../../core/auth/auth.store';
       <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold">Feljegyzések</h1>
         @if (isAdult()) {
-          <button (click)="openCreateDialog()"
+          <button (click)="openCreateDialog()" data-testid="notes-create-btn"
             class="px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700">
             + Új feljegyzés
           </button>
@@ -46,7 +46,7 @@ import { isAdmin, isAdult } from '../../core/auth/auth.store';
       } @else {
         <div class="space-y-2">
           @for (note of notes(); track note.id) {
-            <ui-card>
+            <ui-card data-testid="note-card" [attr.data-note-id]="note.id">
               <div class="flex items-start justify-between gap-4">
                 <div class="flex-1 min-w-0">
                   <button (click)="openDetail(note.id)"
@@ -62,9 +62,9 @@ import { isAdmin, isAdult } from '../../core/auth/auth.store';
                 </div>
                 @if (isAdult()) {
                   <div class="flex gap-1 shrink-0">
-                    <button (click)="openEditDialog(note.id)"
+                    <button (click)="openEditDialog(note.id)" data-testid="note-edit-btn"
                       class="text-xs text-[var(--color-text-muted)] hover:underline">Szerk.</button>
-                    <button (click)="deleteNote(note)"
+                    <button (click)="deleteNote(note)" data-testid="note-delete-btn"
                       class="text-xs text-danger-600 hover:underline">Törl.</button>
                   </div>
                 }
@@ -80,7 +80,7 @@ import { isAdmin, isAdult } from '../../core/auth/auth.store';
           <div class="bg-[var(--color-surface)] rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl"
                (click)="$event.stopPropagation()">
             <div class="p-5 border-b border-[var(--color-border)]">
-              <h2 class="text-lg font-semibold">
+              <h2 class="text-lg font-semibold" data-testid="note-dialog-heading">
                 {{ viewMode() ? 'Feljegyzés' : (editId() ? 'Szerkesztés' : 'Új feljegyzés') }}
               </h2>
             </div>

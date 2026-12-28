@@ -71,7 +71,7 @@ import type { SearchMode, SearchRequest, ToolCallBatchProposal } from './models/
           >
             @if (facade.history().length === 0 && !facade.loading()) {
               <!-- Empty state -->
-              <div class="flex flex-col items-center justify-center h-full text-center py-16">
+              <div class="flex flex-col items-center justify-center h-full text-center py-16" data-testid="search-empty-state">
                 <svg class="w-12 h-12 text-[var(--color-text-muted)] mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                   <path stroke-linecap="round" stroke-linejoin="round"
                     d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z" />

@@ -19,6 +19,8 @@ import type { TaskListItemDto } from '../models/task.dto';
       class="rounded-xl border p-3 bg-[var(--color-bg)] transition-shadow hover:shadow-md"
       [class.border-primary-400]="isAi()"
       [class.border-[var(--color-border)]]="!isAi()"
+      data-testid="task-card"
+      [attr.data-task-id]="task().id"
     >
       <!-- AI badge + Priority badge -->
       <div class="flex items-center gap-1.5 mb-2 flex-wrap">
@@ -31,7 +33,7 @@ import type { TaskListItemDto } from '../models/task.dto';
       </div>
 
       <!-- Title -->
-      <p class="text-sm font-medium leading-snug mb-1">{{ task().title }}</p>
+      <p class="text-sm font-medium leading-snug mb-1" data-testid="task-card-title">{{ task().title }}</p>
 
       <!-- Card summary / description -->
       @if (task().cardSummary) {
