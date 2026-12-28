@@ -88,7 +88,7 @@ Az API és a Workers két PVC-t osztanak meg:
   meglévő session-ök érvénytelenné válnának replikák között)
 
 Alapértelmezett `accessMode: ReadWriteOnce`. Amíg `api.replicaCount=1`, ez működik. Mihelyt
-**`api.replicaCount` > 1** (az alapértelmezett HPA ezt engedi), minden API/Workers podnak
+**`api.replicaCount` > 1** (pl. ha bekapcsolod az `api.autoscaling`-et — alapból ki van kapcsolva), minden API/Workers podnak
 ugyanazt a PVC-t kell egyszerre, írásra csatolnia — ehhez **ReadWriteMany**-t támogató
 StorageClass kell (pl. NFS, CephFS, Azure Files, AWS EFS). Ha a klaszterben nincs ilyen:
 
