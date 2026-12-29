@@ -16,6 +16,20 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Stabil debug-alairas (K2 Google Console SHA-1): ha a FAMILYOS_DEBUG_KEYSTORE env be van
+    // allitva (CI: GitHub secretbol visszaallitott kulcs), azt hasznaljuk; kulonben az AGP
+    // alapertelmezett ~/.android/debug.keystore-jat (helyi fejlesztes). Jelszo/alias szabvanyos.
+    signingConfigs {
+        debug {
+            def ks = System.getenv("FAMILYOS_DEBUG_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
