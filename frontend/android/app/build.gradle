@@ -38,13 +38,14 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
-    // JDK 17 pinnelt (08-android-port-terv-full.md §4) — a Kotlin-toolchainhoz is kell.
+    // JDK 21 (a Capacitor 7 capacitor.build.gradle is VERSION_21-et allit; a Kotlin jvmTarget-nek
+    // ezzel kell egyeznie, kulonben "Inconsistent JVM-target compatibility" hiba).
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
     }
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = "21"
     }
 }
 
