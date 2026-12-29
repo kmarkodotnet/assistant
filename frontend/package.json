@@ -29,6 +29,7 @@
     "@capacitor/core": "^7.6.11",
     "@capacitor/network": "^7.0.4",
     "@capacitor/preferences": "^7.0.4",
+    "@capacitor/status-bar": "^7.0.6",
     "@fontsource/inter": "^6.0.1",
     "@microsoft/signalr": "^8.0.17",
     "@ngx-translate/core": "^16.0.0",

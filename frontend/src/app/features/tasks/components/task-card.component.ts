@@ -59,13 +59,13 @@ import type { TaskListItemDto } from '../models/task.dto';
           @case ('Suggested') {
             <button
               data-testid="task-approve"
-              class="px-2 py-1 text-xs rounded-lg bg-success-600 text-white hover:bg-success-700 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg bg-success-600 text-white hover:bg-success-700 disabled:opacity-50"
               [disabled]="acting()"
               (click)="approve.emit(task().id)"
             >Jóváhagy</button>
             <button
               data-testid="task-reject"
-              class="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
               [disabled]="acting()"
               (click)="reject.emit(task().id)"
             >Elutasít</button>
@@ -73,13 +73,13 @@ import type { TaskListItemDto } from '../models/task.dto';
           @case ('Open') {
             <button
               data-testid="task-start"
-              class="px-2 py-1 text-xs rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
               [disabled]="acting()"
               (click)="started.emit(task().id)"
             >Indítás</button>
             <button
               data-testid="task-cancel"
-              class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="acting()"
               (click)="cancelled.emit(task().id)"
             >Visszavon</button>
@@ -87,13 +87,13 @@ import type { TaskListItemDto } from '../models/task.dto';
           @case ('InProgress') {
             <button
               data-testid="task-complete"
-              class="px-2 py-1 text-xs rounded-lg bg-success-600 text-white hover:bg-success-700 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg bg-success-600 text-white hover:bg-success-700 disabled:opacity-50"
               [disabled]="acting()"
               (click)="complete.emit(task().id)"
             >Kész</button>
             <button
               data-testid="task-cancel"
-              class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="acting()"
               (click)="cancelled.emit(task().id)"
             >Visszavon</button>
@@ -101,13 +101,13 @@ import type { TaskListItemDto } from '../models/task.dto';
         }
         <button
           data-testid="task-view"
-          class="px-2 py-1 text-xs rounded-lg bg-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] disabled:opacity-50 ml-auto"
+          class="tap-target px-2 py-1 text-xs rounded-lg bg-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] disabled:opacity-50 ml-auto"
           [disabled]="acting()"
           (click)="view.emit(task())"
         >👁 Megtekint</button>
         <button
           data-testid="task-edit"
-          class="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
+          class="tap-target px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
           [disabled]="acting()"
           (click)="edit.emit(task())"
         >Szerkeszt</button>

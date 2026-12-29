@@ -35,7 +35,7 @@ type BadgeVariant = 'default' | 'info' | 'warn' | 'danger' | 'success';
           </div>
         </div>
         <button data-testid="doc-card-delete" (click)="delete.emit(doc().id)"
-          class="text-danger-600 hover:text-danger-800 text-xs shrink-0">Törlés</button>
+          class="tap-target text-danger-600 hover:text-danger-800 text-xs shrink-0">Törlés</button>
       </div>
     </div>
   `,

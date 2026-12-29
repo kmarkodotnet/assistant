@@ -7,3 +7,23 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Android-port M6.4 (08-android-port-terv-full.md): erintesi cel-boviteshez anelkul, hogy a
+   vizualis meret none - a meglevo design-rendszer (padding/szin) VALTOZATLAN marad, csak a
+   lathatatlan ::after pszeudo-elem boviti a tenyleges talalati teruletet min. 48x48 CSS px-re.
+   A ::after a legkozelebbi position:relative osre (maga az elem) vetitett dobozmerethez kepest
+   szamol szazalekot, ezert a max(48px, 100%) soha nem csokkenti a mar eleve nagyobb elemeket. */
+@layer utilities {
+  .tap-target {
+    position: relative;
+  }
+  .tap-target::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(48px, 100%);
+    height: max(48px, 100%);
+    transform: translate(-50%, -50%);
+  }
+}

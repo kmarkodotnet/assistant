@@ -131,19 +131,19 @@ import { NotificationService } from '../../core/notifications/notification.servi
           @if (r.status === 'Fired' || r.status === 'Scheduled') {
             <button
               data-testid="reminder-acknowledge"
-              class="px-2 py-1 text-xs rounded-lg bg-success-600 text-white hover:bg-success-700 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg bg-success-600 text-white hover:bg-success-700 disabled:opacity-50"
               [disabled]="actingId() === r.id"
               (click)="acknowledge(r.id)"
             >Kész</button>
             <button
               data-testid="reminder-snooze"
-              class="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
               [disabled]="actingId() === r.id"
               (click)="openSnooze(r.id)"
             >Halaszt</button>
             <button
               data-testid="reminder-skip"
-              class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
+              class="tap-target px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="actingId() === r.id"
               (click)="skip(r.id)"
             >Mellőz</button>

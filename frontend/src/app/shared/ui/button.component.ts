@@ -26,7 +26,9 @@ export class ButtonComponent {
   disabled = input(false);
   testId = input<string | undefined>(undefined);
 
-  baseClass = 'inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
+  // M6.4 (08-android-port-terv-full.md, erintesi cel >=48dp): a tap-target utility (tailwind.css)
+  // lathatatlan ::after-rel boviti a talalati teruletet - a vizualis meret (px-4 py-2) valtozatlan.
+  baseClass = 'tap-target inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
 
   variantClass() {
     return VARIANT_CLASSES[this.variant()];

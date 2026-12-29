@@ -10,6 +10,7 @@ import { httpErrorInterceptor } from './core/api/http-error.interceptor';
 import { baseUrlInterceptor } from './core/api/base-url.interceptor';
 import { NativeSetupService } from './core/platform/native-setup.service';
 import { BackButtonService } from './core/platform/back-button.service';
+import { StatusBarService } from './core/platform/status-bar.service';
 
 export function createTranslateLoader(http: HttpClient) {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
@@ -56,6 +57,11 @@ export const appConfig: ApplicationConfig = {
     // blokkolja a bootstrapot), weben no-op.
     provideAppInitializer(() => {
       void inject(BackButtonService).init();
+    }),
+    // M6.2 (08-android-port-terv-full.md): a natív státuszsor színe a témához igazítva —
+    // fire-and-forget, weben no-op.
+    provideAppInitializer(() => {
+      void inject(StatusBarService).init();
     }),
   ],
 };
