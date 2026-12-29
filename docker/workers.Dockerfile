@@ -17,12 +17,12 @@ RUN case "$TARGETARCH" in \
       arm)   echo linux-arm > /tmp/dotnet_rid ;; \
       *) echo "Ismeretlen TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac
-RUN --mount=type=cache,id=nuget-workers,target=/root/.nuget/packages \
-    --mount=type=cache,id=dotnet-sdk-workers,target=/root/.dotnet \
+RUN --mount=type=cache,id=nuget-workers,sharing=locked,target=/root/.nuget/packages \
+    --mount=type=cache,id=dotnet-sdk-workers,sharing=locked,target=/root/.dotnet \
     dotnet restore src/FamilyOs.Workers/FamilyOs.Workers.csproj -r $(cat /tmp/dotnet_rid)
 COPY . .
-RUN --mount=type=cache,id=nuget-workers,target=/root/.nuget/packages \
-    --mount=type=cache,id=dotnet-sdk-workers,target=/root/.dotnet \
+RUN --mount=type=cache,id=nuget-workers,sharing=locked,target=/root/.nuget/packages \
+    --mount=type=cache,id=dotnet-sdk-workers,sharing=locked,target=/root/.dotnet \
     dotnet publish src/FamilyOs.Workers/FamilyOs.Workers.csproj \
       -c Release -o /app/publish --no-restore \
       -r $(cat /tmp/dotnet_rid) --no-self-contained \

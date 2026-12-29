@@ -123,4 +123,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: family-os-compose-bundle.zip
+          # rc/beta cimkek (pl. v1.0.0-rc.1) elokiadaskent jelennek meg
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
