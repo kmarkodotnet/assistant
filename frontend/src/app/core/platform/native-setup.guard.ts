@@ -4,9 +4,10 @@ import { NativeSetupService } from './native-setup.service';
 
 /**
  * M3.3 (08-android-port-terv-full.md) — natívon, ha még nincs beállított/felderített
- * family-os szerver base-URL, a felhasználót az első-indítás varázslóra (`/onboarding`)
- * irányítja, MIELŐTT a login/dashboard bármit hívna (a natív base-URL nélkül minden
- * API-hívás — a `GET /auth/config` is — a build-időben ismeretlen célra menne).
+ * family-os szerver base-URL, a felhasználót a "Szerver címe" beállító képernyőre
+ * (`/setup/server`) irányítja, MIELŐTT a login/dashboard bármit hívna (a natív base-URL
+ * nélkül minden API-hívás — a `GET /auth/config` is — a build-időben ismeretlen célra
+ * menne).
  *
  * Weben (és natívon, ha a base-URL már ismert — pl. előző appindításból perzisztálva,
  * lásd `NativeSetupService.applyPersistedBaseUrl()`) nulla hatású: azonnal `true`.
@@ -19,5 +20,5 @@ export const nativeSetupGuard: CanActivateFn = () => {
     return true;
   }
 
-  return router.createUrlTree(['/onboarding']);
+  return router.createUrlTree(['/setup/server']);
 };

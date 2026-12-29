@@ -1,19 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { PlatformService } from './platform.service';
 
 // NOTE: this project's vitest setup does not bootstrap TestBed (see notifications.page.spec.ts
-// / qa-stream.service.spec.ts). `@capacitor/core` is mocked wholesale here: `isNativePlatform`
-// backs PlatformService (like platform.service.spec.ts), and `registerPlugin` backs the
-// `NetworkDiscovery` plugin object imported (at module load) by `network-discovery.plugin.ts`
-// — its `discover`/`stopDiscovery` are captured as spies so tests can control mDNS outcomes.
+// / qa-stream.service.spec.ts). `@capacitor/core` and `@capacitor/preferences` are mocked
+// wholesale here: `isNativePlatform` backs PlatformService (like platform.service.spec.ts),
+// `registerPlugin` backs the `NetworkDiscovery` plugin object imported (at module load) by
+// `network-discovery.plugin.ts` — its `discover`/`stopDiscovery` are captured as spies so
+// tests can control mDNS outcomes; the in-memory `preferencesStore` Map backs `Preferences`.
 
-const { isNativePlatformMock, discoverMock, stopDiscoveryMock } = vi.hoisted(() => ({
+const { isNativePlatformMock, discoverMock, stopDiscoveryMock, preferencesGetMock, preferencesSetMock } = vi.hoisted(() => ({
   isNativePlatformMock: vi.fn<[], boolean>(),
   discoverMock: vi.fn(),
   stopDiscoveryMock: vi.fn(),
+  preferencesGetMock: vi.fn(),
+  preferencesSetMock: vi.fn(),
 }));
 
 vi.mock('@capacitor/core', () => ({
@@ -21,7 +24,11 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => ({ discover: discoverMock, stopDiscovery: stopDiscoveryMock }),
 }));
 
-// Imported AFTER the mock, per vitest hoisting rules.
+vi.mock('@capacitor/preferences', () => ({
+  Preferences: { get: preferencesGetMock, set: preferencesSetMock },
+}));
+
+// Imported AFTER the mocks, per vitest hoisting rules.
 import { NativeSetupService } from './native-setup.service';
 
 function createHttpStub(impl: () => ReturnType<HttpClient['get']>) {
@@ -37,22 +44,24 @@ function createService(httpImpl: () => ReturnType<HttpClient['get']> = () => of(
   return { service, platform };
 }
 
-describe('NativeSetupService — M3.3 fallback-lánc backend-je', () => {
-  const localStorageStore = new Map<string, string>();
+describe('NativeSetupService — "Szerver címe" képernyő backend-je', () => {
+  const preferencesStore = new Map<string, string>();
 
   beforeEach(() => {
     isNativePlatformMock.mockReset();
     discoverMock.mockReset();
     stopDiscoveryMock.mockReset();
-    localStorageStore.clear();
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((k) => localStorageStore.get(k) ?? null);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation((k, v) => {
-      localStorageStore.set(k, v);
+    preferencesStore.clear();
+    preferencesGetMock.mockReset().mockImplementation(async ({ key }: { key: string }) => ({
+      value: preferencesStore.get(key) ?? null,
+    }));
+    preferencesSetMock.mockReset().mockImplementation(async ({ key, value }: { key: string; value: string }) => {
+      preferencesStore.set(key, value);
     });
   });
 
   describe('isConfigured', () => {
-    it('weben mindig true (a varázsló irreleváns)', () => {
+    it('weben mindig true (a képernyő irreleváns)', () => {
       isNativePlatformMock.mockReturnValue(false);
       const { service } = createService();
       expect(service.isConfigured()).toBe(true);
@@ -106,7 +115,7 @@ describe('NativeSetupService — M3.3 fallback-lánc backend-je', () => {
     });
   });
 
-  describe('buildCandidateUrl', () => {
+  describe('buildCandidateUrl — URL-normalizálás', () => {
     it('sima IP-t https:// prefixszel egészít ki', () => {
       const { service } = createService();
       expect(service.buildCandidateUrl('192.168.1.50')).toBe('https://192.168.1.50');
@@ -122,51 +131,86 @@ describe('NativeSetupService — M3.3 fallback-lánc backend-je', () => {
       expect(service.buildCandidateUrl('192.168.1.50', 443)).toBe('https://192.168.1.50');
       expect(service.buildCandidateUrl('192.168.1.50', 8443)).toBe('https://192.168.1.50:8443');
     });
+
+    it('a beírt szöveg körüli whitespace-t levágja', () => {
+      const { service } = createService();
+      expect(service.buildCandidateUrl('  192.168.1.50  ')).toBe('https://192.168.1.50');
+    });
   });
 
-  describe('testConnection', () => {
-    it('sikeres heartbeat-hívásnál true-t ad, és abszolút URL-lel hívja a HttpClient-et', async () => {
-      const httpGet = vi.fn(() => of({ ok: true }));
+  describe('checkHealth — a "Kapcsolat ellenőrzése" gomb diagnosztikája', () => {
+    it('200 → ok, és a /healthz/ready-t abszolút URL-lel hívja', async () => {
+      const httpGet = vi.fn(() => of('Healthy'));
       isNativePlatformMock.mockReturnValue(true);
       const { service } = createService(httpGet);
-      const ok = await service.testConnection('https://192.168.1.50');
-      expect(ok).toBe(true);
-      expect(httpGet).toHaveBeenCalledWith('https://192.168.1.50/api/v1/system/heartbeat');
+      const result = await service.checkHealth('https://192.168.1.50');
+      expect(result).toEqual({ kind: 'ok' });
+      expect(httpGet).toHaveBeenCalledWith('https://192.168.1.50/healthz/ready', { responseType: 'text' });
     });
 
-    it('sikertelen hívásnál false-t ad, nem dob', async () => {
+    it('503 → not-ready (válaszol, de nem áll készen)', async () => {
       isNativePlatformMock.mockReturnValue(true);
-      const { service } = createService(() => throwError(() => new Error('down')));
-      const ok = await service.testConnection('https://192.168.1.50');
-      expect(ok).toBe(false);
+      const { service } = createService(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+      const result = await service.checkHealth('https://192.168.1.50');
+      expect(result).toEqual({ kind: 'not-ready' });
+    });
+
+    it('status 0 + cert-utalás a statusText-ben (→ HttpErrorResponse.message) → tls-error', async () => {
+      isNativePlatformMock.mockReturnValue(true);
+      const { service } = createService(() =>
+        throwError(() => new HttpErrorResponse({ status: 0, statusText: 'net::ERR_CERT_AUTHORITY_INVALID' }))
+      );
+      const result = await service.checkHealth('https://192.168.1.50');
+      expect(result).toEqual({ kind: 'tls-error' });
+    });
+
+    it('status 0, nincs cert-utalás → unreachable', async () => {
+      isNativePlatformMock.mockReturnValue(true);
+      const { service } = createService(() => throwError(() => new HttpErrorResponse({ status: 0 })));
+      const result = await service.checkHealth('https://192.168.1.50');
+      expect(result).toEqual({ kind: 'unreachable' });
+    });
+
+    it('egyéb HTTP-státusz (pl. 404 — más szerver válaszolt) → not-family-os', async () => {
+      isNativePlatformMock.mockReturnValue(true);
+      const { service } = createService(() => throwError(() => new HttpErrorResponse({ status: 404 })));
+      const result = await service.checkHealth('https://192.168.1.50');
+      expect(result).toEqual({ kind: 'not-family-os' });
+    });
+
+    it('nem HttpErrorResponse hiba → unreachable (biztonsági alapállapot)', async () => {
+      isNativePlatformMock.mockReturnValue(true);
+      const { service } = createService(() => throwError(() => new Error('ismeretlen')));
+      const result = await service.checkHealth('https://192.168.1.50');
+      expect(result).toEqual({ kind: 'unreachable' });
     });
   });
 
   describe('commit + applyPersistedBaseUrl', () => {
-    it('commit beállítja a PlatformService base-URL-jét és localStorage-ba menti', () => {
+    it('commit beállítja a PlatformService base-URL-jét és a Preferences-be menti', async () => {
       isNativePlatformMock.mockReturnValue(true);
       const { service, platform } = createService();
-      service.commit('https://192.168.1.50/');
+      await service.commit('https://192.168.1.50/');
       expect(platform.getApiBaseUrl()).toBe('https://192.168.1.50');
-      expect(localStorageStore.get('familyos.native.baseUrl')).toBe('https://192.168.1.50');
+      expect(preferencesStore.get('familyos.native.baseUrl')).toBe('https://192.168.1.50');
     });
 
-    it('applyPersistedBaseUrl a korábban commitolt URL-t visszaírja egy ÚJ PlatformService-példányba', () => {
+    it('applyPersistedBaseUrl a korábban commitolt URL-t visszaírja egy ÚJ PlatformService-példányba', async () => {
       isNativePlatformMock.mockReturnValue(true);
       const first = createService();
-      first.service.commit('https://192.168.1.50');
+      await first.service.commit('https://192.168.1.50');
 
       const second = createService();
       expect(second.platform.getApiBaseUrl()).toBe(''); // friss példány, még nincs beállítva
-      second.service.applyPersistedBaseUrl();
+      await second.service.applyPersistedBaseUrl();
       expect(second.platform.getApiBaseUrl()).toBe('https://192.168.1.50');
     });
 
-    it('weben applyPersistedBaseUrl no-op', () => {
+    it('weben applyPersistedBaseUrl no-op', async () => {
       isNativePlatformMock.mockReturnValue(false);
       const { service, platform } = createService();
-      localStorageStore.set('familyos.native.baseUrl', 'https://192.168.1.50');
-      service.applyPersistedBaseUrl();
+      preferencesStore.set('familyos.native.baseUrl', 'https://192.168.1.50');
+      await service.applyPersistedBaseUrl();
       expect(platform.getApiBaseUrl()).toBe('');
     });
   });

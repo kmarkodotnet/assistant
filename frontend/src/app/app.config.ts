@@ -9,6 +9,7 @@ import { withCredentialsInterceptor } from './core/api/with-credentials.intercep
 import { httpErrorInterceptor } from './core/api/http-error.interceptor';
 import { baseUrlInterceptor } from './core/api/base-url.interceptor';
 import { NativeSetupService } from './core/platform/native-setup.service';
+import { BackButtonService } from './core/platform/back-button.service';
 
 export function createTranslateLoader(http: HttpClient) {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
@@ -44,11 +45,17 @@ export const appConfig: ApplicationConfig = {
     ),
     // M3.3 (08-android-port-terv-full.md): a korábbi appindításból elmentett natív
     // base-URL-t a router/guardok ELŐTT visszaírjuk a PlatformService-be — így egy már
-    // egyszer felderített/beállított family-os szerver mellett a varázsló nem indul
-    // újra minden indításnál. Weben no-op (NativeSetupService.applyPersistedBaseUrl()
-    // rögtön visszatér, ha !isNative()).
+    // egyszer felderített/beállított family-os szerver mellett a "Szerver címe" képernyő
+    // nem indul újra minden indításnál. A Preferences-olvasás ASZINKRON (natívon
+    // SharedPreferences-hívás) — a `provideAppInitializer` visszatérési Promise-ját az
+    // Angular AWAIT-eli a `withEnabledBlockingInitialNavigation()` miatt, tehát az első
+    // route-olás/API-hívás csak EZUTÁN indul (M3 kártya 1. pont kötöttsége). Weben no-op
+    // (NativeSetupService.applyPersistedBaseUrl() rögtön visszatér, ha !isNative()).
+    provideAppInitializer(() => inject(NativeSetupService).applyPersistedBaseUrl()),
+    // M3/M6.1 előrehozva: a hardveres Vissza gomb bekötése — fire-and-forget (nem
+    // blokkolja a bootstrapot), weben no-op.
     provideAppInitializer(() => {
-      inject(NativeSetupService).applyPersistedBaseUrl();
+      void inject(BackButtonService).init();
     }),
   ],
 };

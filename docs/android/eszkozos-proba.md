@@ -45,18 +45,26 @@
 ## 3. A négy spike
 
 ### M0.1 — Névfeloldás + TLS az appból
-- Nyisd meg a Family OS appot → első indításkor **Szerver címe** képernyő (M3 kártya,
-  `feature/android-m3-network` — amíg nincs kész, az M0.1/M0.2 próba nem végezhető el) →
-  `https://192.168.1.50` → Mentés.
-- ✓ PASS: az app betölti a bejelentkező oldalt (Family OS logó, "Bejelentkezés a
-  Family OS-be"), nincs TLS-hibaüzenet.
-- ✗ FAIL: "Nem biztonságos kapcsolat" / üres fehér képernyő → CA vagy SAN probléma.
-  Max 2 kör hibakeresés, utána írd le a jegyzőkönyvbe, mit láttál.
+- Nyisd meg a Family OS appot → első indításkor **"Szerver címe"** képernyő (M3 kártya,
+  kész) → írd át az előtöltött `https://family-os.local` mezőt erre: `https://192.168.1.50`
+  → **"Kapcsolat ellenőrzése"** (✓ zöld pipa várt) → **"Mentés"**.
+  (Opcionális: a "Keresés a hálózaton" gomb mDNS-sel megpróbálja automatikusan kitölteni a
+  mezőt — ha az otthoni router AP-izolált/mesh, ez várhatóan nem talál semmit, ez NEM hiba,
+  add meg kézzel az IP-t.)
+- ✓ PASS: a "Kapcsolat ellenőrzése" zöld pipát ad, Mentés után az app betölti a
+  bejelentkező oldalt (Family OS logó, "Bejelentkezés a Family OS-be"), nincs
+  TLS-hibaüzenet.
+- ✗ FAIL: a "Kapcsolat ellenőrzése" hibát ad — a pontos üzenet (TLS-hiba / nem elérhető /
+  nem Family OS szerver) jelzi az irányt (CA hiányzik / rossz IP / SAN-probléma). "Nem
+  biztonságos kapcsolat" / üres fehér képernyő Mentés UTÁN → CA vagy SAN probléma.
+  Max 2 kör hibakeresés, utána írd le a jegyzőkönyvbe, mit láttál (a képernyőn mutatott
+  pontos hibaszöveget is).
 
 ### M0.2 — Capacitor hello-world (tartalom betölt)
 - Az előző képernyő egyben ez is: a webes felület natív burokban fut.
 - ✓ PASS: a bejelentkező oldal gombjai reagálnak, a telefon *Vissza* gombja nem
-  dobja ki az appot azonnal.
+  dobja ki az appot azonnal (M3 kártya: a gyökéren háttérbe küld —
+  `App.minimizeApp()` —, almenükben/oldalakon egy lépést visszalép).
 
 ### M0.3 — Natív Google-bejelentkezés teljes kör (K2 után)
 - Koppints a *Bejelentkezés Google-fiókkal* gombra → a rendszer fiókválasztója

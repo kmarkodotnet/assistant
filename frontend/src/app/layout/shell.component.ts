@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NavbarComponent } from './navbar.component';
 import { SidebarComponent } from './sidebar.component';
@@ -28,6 +28,13 @@ import { HeartbeatService } from '../core/realtime/heartbeat.service';
     }
   `,
 })
-export class ShellComponent {
+export class ShellComponent implements OnInit {
   heartbeat = inject(HeartbeatService);
+
+  // M3.5 (08-android-port-terv-full.md): a HeartbeatService csak itt indul (bejelentkezett,
+  // shell mögötti nézet) — a login/setup képernyőkön nincs mit pingelni. A shell az app
+  // teljes bejelentkezett élettartamára mountolva marad, tehát ez effektíve egyszer fut.
+  ngOnInit(): void {
+    this.heartbeat.start();
+  }
 }

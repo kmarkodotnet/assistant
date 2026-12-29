@@ -5,9 +5,10 @@
 > [08-android-port-terv-full.md](../fable_review_sonnet_implement/08-android-port-terv-full.md) ·
 > [08-M0-emberi-elokeszuletek.md](../fable_review_sonnet_implement/08-M0-emberi-elokeszuletek.md)
 
-Ez a dokumentum az **M1 mérföldkő** (projekt-alap + build-pipeline) állapotát
-írja le: mit lehet ma, SDK/eszköz nélkül, Node-ból elkészíteni, és mi igényel
-embert (fizikai eszköz, Google Cloud Console, keystore).
+Ez a dokumentum az **M1** (projekt-alap + build-pipeline) és az **M3**
+(hálózat: felderítés, TLS, offline) mérföldkövek állapotát írja le: mit lehet
+ma, SDK/eszköz nélkül, Node-ból elkészíteni, és mi igényel embert (fizikai
+eszköz, Google Cloud Console, keystore).
 
 ## 1. Mi készült el eddig (M1, kódszinten kész)
 
@@ -36,16 +37,69 @@ embert (fizikai eszköz, Google Cloud Console, keystore).
   tartalmazza a `family-os.local` ÉS `family-os.lan` neveket, `localhost`-ot,
   `127.0.0.1`-et, és opcionálisan (`LAN_IP` env) a szerver LAN-IP-jét.
 
-**Mi NEM készült el / nem M1-scope:** natív Google Sign-In (M2), hálózat-
-felderítés/"Szerver címe" beállító oldal (M3), kamera-feltöltés (M4),
-értesítések (M5) — ezek külön mérföldkő-kártyák, külön worktree-ben.
+**Mi NEM készült el / nem M1-scope:** natív Google Sign-In (M2),
+kamera-feltöltés (M4), értesítések (M5) — ezek külön mérföldkő-kártyák, külön
+worktree-ben. (A hálózat-felderítés/"Szerver címe" beállító oldal az M3
+kártyán elkészült, lásd lent.)
+
+## 1/b. M3 — Hálózat: felderítés, TLS, offline (kész)
+
+- **"Szerver címe" beállító képernyő** (`/setup/server`,
+  `frontend/src/app/features/onboarding/pages/first-run-wizard.page.ts`) —
+  natívon, ha nincs mentett szerver-URL, az app ide irányít
+  (`native-setup.guard.ts`), MIELŐTT bármilyen API-hívás (pl. `GET
+  /auth/config`) kimenne. Weben a route a `nativeOnlyGuard`-dal zárva van (a
+  gyökérre irányít) — a képernyő weben nem létezik/nem érhető el.
+  - URL-mező, előtöltve `https://family-os.local`.
+  - **"Keresés a hálózaton"** (opcionális): natív `NetworkDiscovery` plugin
+    (`NetworkDiscoveryPlugin.kt`, Android `NsdManager`-alapú, SAJÁT
+    implementáció — NEM a `@capacitor-community/zeroconf` csomag; indoklás:
+    teljes natív kontroll, nincs extra npm-függőség, Android 10+-on
+    (`minSdk 29`) biztosan működik) — siker esetén beírja a talált IP-t a
+    mezőbe. Timeout/nincs találat esetén tájékoztató üzenet, a kézi IP marad
+    a kötelező minimum.
+  - **"Kapcsolat ellenőrzése"**: `GET <url>/healthz/ready` (anonim, a backend
+    NEM módosult) — zöld pipa vagy PONTOS hibaok (`tls-error` / `unreachable`
+    / `not-family-os` / `not-ready`), lásd `native-setup.service.ts`
+    `checkHealth()`. **Korlát:** a `tls-error` ág heurisztikus (böngésző/
+    WebView biztonsági okból nem ad vissza részletes hibaszöveget TLS-
+    hibánál) — a gyakorlatban hiányzó CA esetén gyakran `unreachable`-ként
+    jelenik meg; az eszközös próba-útmutató ezért mindkét ágnál említi a
+    CA-telepítést mint lehetséges okot.
+  - **"Mentés"**: élesíti a `PlatformService.setNativeBaseUrl()`-t és
+    `@capacitor/preferences`-be perzisztálja (NEM `localStorage` — natívon a
+    SharedPreferences-re épül, túléli pl. a WebView-cache törlését). App-
+    indításkor a mentett URL-t egy `APP_INITIALIZER` (`app.config.ts`,
+    AWAIT-elve) tölti vissza, MIELŐTT a router/az első API-hívás elindulna.
+  - A Beállítások menüből (`Beállítások → Szerver`, csak natívon látszik)
+    bármikor újra megnyitható.
+  - Másodlagos, opcionális kényelmi út: QR-kód beolvasása (a webes
+    "Beállítások → Mobil" oldal generálja) — a dekódolt szöveg csak kitölti a
+    mezőt, utána ugyanúgy ellenőrizni/menteni kell.
+- **Offline-jelzés**: a meglévő `HeartbeatService`/`OfflineOverlayComponent`
+  újrahasznosítva (nem duplikálva) — a `@capacitor/network`
+  `networkStatusChange` eseménye AZONNAL jelez (nem vár a 3 sikertelen
+  60s-es pingre). **Javítás ebben a kártyában:** a `HeartbeatService.start()`
+  korábban sosehol nem lett meghívva (a polling/listener élettelen volt) —
+  most a `ShellComponent.ngOnInit()` indítja, így az offline-overlay
+  ténylegesen működik (webes és natív hatás is van, ADR-0003 szerinti
+  szöveggel).
+- **Hardveres Vissza gomb** (`back-button.service.ts`, `@capacitor/app`):
+  ha van router-history, visszalép (`window.history.back()`); a gyökéren
+  `App.minimizeApp()` — kilépés-megerősítés NÉLKÜL háttérbe. Kizárólag
+  natívon aktiválódik. (A terv eredetileg M6.1-re ütemezte, ide hozva.)
+- `docker/avahi/family-os.service` — minimális avahi/mDNS `_familyos._tcp`
+  compose-service a `family-os.local` névre (review-köteles, lásd a fájl
+  fejlécét).
 
 ## 2. Lokális build — SDK/eszköz NÉLKÜL (amit egy fejlesztő gép mindig tud)
 
 ```bash
 cd frontend
 npm ci --legacy-peer-deps
-npm test                 # vitest — PlatformService, base-url interceptor
+npm test                 # vitest — PlatformService, base-url interceptor, "Szerver címe"
+                          # képernyő (native-setup.service, native-setup/native-only guard,
+                          # first-run-wizard), back-button.service, heartbeat.service
 npm run build:prod
 npx cap sync android      # Android SDK nélkül is fut (csak fájlokat másol/generál)
 ```
@@ -93,10 +147,11 @@ telepíteni minden eszközre:
    `adb push ca.crt /sdcard/Download/`).
 3. Androidon: **Beállítások → Biztonság → Titkosítás és hitelesítő adatok →
    Tanúsítvány telepítése → CA-tanúsítvány** → válaszd ki a fájlt.
-4. A szerver-URL megadása (M3-ban készülő "Szerver címe" / első-indítás
-   varázsló feladata) — M1-ben ezt a `PlatformService.setNativeBaseUrl()`
-   API már támogatja, de a beállító UI még nincs bekötve; amíg az nincs kész,
-   a natív `getApiBaseUrl()` üresen tér vissza (nincs natív híváscél).
+4. A szerver-URL megadása: az app első indításkor automatikusan a **"Szerver
+   címe"** képernyőre visz (lásd 1/b. szakasz) — írd be a LAN-IP-t vagy a
+   `family-os.local` nevet, nyomd meg a **"Kapcsolat ellenőrzése"**-t (zöld
+   pipa = OK), majd a **"Mentés"**-t. Később a **Beállítások → Szerver**
+   menüpontból bármikor módosítható.
 
 ## 5. Emberi kapuk (K1–K4) — mire vár emberre
 

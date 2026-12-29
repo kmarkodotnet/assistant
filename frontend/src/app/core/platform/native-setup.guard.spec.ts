@@ -34,9 +34,9 @@ describe('nativeSetupGuard — M3.3', () => {
     expect(createUrlTreeSpy).not.toHaveBeenCalled();
   });
 
-  it('a /onboarding-ra irányító UrlTree-t ad, ha még nincs konfigurálva a base-URL', () => {
+  it('a /setup/server-re irányító UrlTree-t ad, ha még nincs konfigurálva a base-URL', () => {
     const { result, createUrlTreeSpy } = run(false);
     expect(result).toBe('URL_TREE');
-    expect(createUrlTreeSpy).toHaveBeenCalledWith(['/onboarding']);
+    expect(createUrlTreeSpy).toHaveBeenCalledWith(['/setup/server']);
   });
 });

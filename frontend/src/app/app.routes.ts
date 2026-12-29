@@ -2,13 +2,16 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
 import { nativeSetupGuard } from './core/platform/native-setup.guard';
+import { nativeOnlyGuard } from './core/platform/native-only.guard';
 
 export const APP_ROUTES: Routes = [
   {
     // M3.3: natívon, ha a szerver base-URL-je még nincs felderítve/beállítva, a
-    // varázsló ide viszi — a `qa-stream`/dashboard/login mind egy ismert LAN-cím
-    // nélkül próbálna hívni. Weben nulla hatású (a guard mindig true-t ad).
-    path: 'onboarding',
+    // "Szerver címe" beállító képernyő ide viszi — a `qa-stream`/dashboard/login mind egy
+    // ismert LAN-cím nélkül próbálna hívni. A `nativeOnlyGuard` weben (pl. közvetlen
+    // URL-beírásra) a gyökérre irányít — ez a képernyő weben nem létezik/nem érhető el.
+    path: 'setup/server',
+    canActivate: [nativeOnlyGuard],
     loadChildren: () => import('./features/onboarding/onboarding.routes'),
   },
   {

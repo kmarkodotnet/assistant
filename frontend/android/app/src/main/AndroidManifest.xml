@@ -39,6 +39,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- M3.5: @capacitor/network — azonnali offline-jelzéshez (networkStatusChange). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- M3.3: mDNS-felderítés (NsdManager) a family-os szerver megtalálásához. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />

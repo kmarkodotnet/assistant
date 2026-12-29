@@ -1,11 +1,12 @@
 import { Routes } from '@angular/router';
 
-/** M3.3 — natív első-indítás varázsló (mDNS → kézi IP → QR). Csak natívon aktiválódik
- * (a `nativeSetupGuard` weben mindig `true`-t ad, ide sosem navigál). */
+/** M3 — natív "Szerver címe" beállító képernyő (kézi URL + opcionális mDNS-keresés +
+ * kapcsolat-ellenőrzés + mentés). A szülő route (`/setup/server`, app.routes.ts) a
+ * `nativeOnlyGuard`-dal zárja ki a webet. */
 export default [
   {
     path: '',
     loadComponent: () => import('./pages/first-run-wizard.page').then((m) => m.FirstRunWizardPage),
-    title: 'Szerver keresése — Family OS',
+    title: 'Szerver címe — Family OS',
   },
 ] satisfies Routes;
