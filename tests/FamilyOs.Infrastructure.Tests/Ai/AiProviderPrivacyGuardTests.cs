@@ -10,6 +10,7 @@ using System.Text.Json;
 
 namespace FamilyOs.Infrastructure.Tests.Ai;
 
+[Trait("Category", "PrivacyAssertion")]
 public sealed class AiProviderPrivacyGuardTests
 {
     [Fact]
@@ -64,7 +65,7 @@ public sealed class AiProviderPrivacyGuardTests
             TimeoutSeconds = 10,
         });
 
-        var ollamaHttpClient = new OllamaHttpClient(httpClient, ollamaOptions);
+        var ollamaHttpClient = new OllamaHttpClient(httpClient, ollamaOptions, new OllamaConcurrencyGate(ollamaOptions));
         var provider = new OllamaAiProvider(ollamaHttpClient, ollamaOptions);
 
         var prompt = new AiPrompt("system", "user", "test-prompt", "v1");

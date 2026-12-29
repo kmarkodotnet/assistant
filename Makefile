@@ -1,11 +1,38 @@
-.PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan \
-	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down
+.PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
+	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
+	helm-lint deploy images images-local up-images
 
 up:
 	docker compose up -d
 
 down:
 	docker compose down
+
+# ---- Előre buildelt multi-arch image-ek (Windows/RPi/szerver, build nélkül futtatható
+#      stack) — lásd docs/deploy-docker-images.md. IMAGE_PREFIX/IMAGE_TAG a
+#      docker-compose.images.yml-lyel megegyező env-változók.
+IMAGE_PREFIX ?= ghcr.io/kmarkodotnet/
+IMAGE_TAG ?= latest
+IMAGE_PLATFORMS ?= linux/amd64,linux/arm64,linux/arm/v7
+
+# Multi-arch build + push egy registrybe (előtte `docker login` és
+# `make rpi-buildx-setup` szükséges — ugyanazt a buildx buildert használja).
+images:
+	docker buildx build --platform $(IMAGE_PLATFORMS) -f docker/api.Dockerfile -t $(IMAGE_PREFIX)family-os-api:$(IMAGE_TAG) --push .
+	docker buildx build --platform $(IMAGE_PLATFORMS) -f docker/workers.Dockerfile -t $(IMAGE_PREFIX)family-os-workers:$(IMAGE_TAG) --push .
+	docker buildx build --platform $(IMAGE_PLATFORMS) -f docker/web.Dockerfile -t $(IMAGE_PREFIX)family-os-web:$(IMAGE_TAG) --push .
+
+# Csak a gép natív platformjára, helyi image store-ba (gyors, teszteléshez) —
+# nincs --push, nincs szükség registry-fiókra.
+images-local:
+	docker buildx build -f docker/api.Dockerfile -t $(IMAGE_PREFIX)family-os-api:$(IMAGE_TAG) --load .
+	docker buildx build -f docker/workers.Dockerfile -t $(IMAGE_PREFIX)family-os-workers:$(IMAGE_TAG) --load .
+	docker buildx build -f docker/web.Dockerfile -t $(IMAGE_PREFIX)family-os-web:$(IMAGE_TAG) --load .
+
+# A stack indítása a publikált/helyi image-ekből, build NÉLKÜL.
+up-images:
+	docker compose -f docker-compose.yml -f docker-compose.images.yml pull
+	docker compose -f docker-compose.yml -f docker-compose.images.yml up -d --no-build
 
 build:
 	dotnet build FamilyOs.sln
@@ -26,22 +53,22 @@ migrate-up:
 	dotnet ef database update --project src/FamilyOs.Infrastructure --startup-project src/FamilyOs.Api
 
 fe-install:
-	cd frontend && pnpm install
+	cd frontend && npm ci --legacy-peer-deps
 
 fe-build:
-	cd frontend && pnpm build:prod
+	cd frontend && npm run build:prod
 
 fe-test:
-	cd frontend && pnpm test
+	cd frontend && npm test
 
 fe-lint:
-	cd frontend && pnpm lint
+	cd frontend && npm run lint
 
 fe-e2e:
-	cd frontend && pnpm e2e:smoke
+	cd frontend && npm run e2e:smoke
 
 fe-e2e-all:
-	cd frontend && pnpm e2e
+	cd frontend && npm run e2e
 
 # TLS inicializálás
 init-tls:
@@ -52,20 +79,44 @@ init-tls:
 backup:
 	@docker compose run --rm backup /etc/periodic/daily/backup
 
-# Restore
+# Restore — kötelező FILE= paraméter, pl.: make restore FILE=/data/backups/db/x.dump
 restore:
-	@echo "Restore: docker compose run --rm backup /restore.sh <file>"
-	@docker compose run --rm -v $(PWD)/scripts/restore.sh:/restore.sh:ro backup /restore.sh $(filter-out $@,$(MAKECMDGOALS))
+	@if [ -z "$(FILE)" ]; then \
+		echo "Hiba: add meg a FILE valtozot, pl. make restore FILE=/data/backups/db/family-os-20241215_020001.dump"; \
+		exit 1; \
+	fi
+	@docker compose run --rm -v $(PWD)/scripts/restore.sh:/restore.sh:ro backup /restore.sh $(FILE)
 
 # Privacy assertion teszt (CI red gate)
 test-privacy:
-	dotnet test tests/FamilyOs.Infrastructure.Ai.Tests/ --filter "Category=PrivacyAssertion" --no-build
+	dotnet test tests/FamilyOs.Infrastructure.Tests --filter "Category=PrivacyAssertion" --no-build
 
 # Full CI
 ci:
 	dotnet build FamilyOs.sln --no-incremental
 	dotnet test FamilyOs.sln
-	cd frontend && pnpm build --configuration production
+	cd frontend && npm run build:prod
+
+# AI-minőség eval-harness (F2, 06-ai-minoseg-vegrehajtasi-terv) — NEM része a make test/ci-nek
+# (Category=Eval trait), mert valós, helyi Ollama-t igényel. OLLAMA_BASE_URL és EVAL_MODEL
+# felülírható env-ből; a seed a reprodukálhatóság kedvéért fixen 42 (F1 kontraktja).
+eval:
+	OLLAMA_BASE_URL=$${OLLAMA_BASE_URL:-http://localhost:11434} \
+	EVAL_MODEL=$${EVAL_MODEL:-qwen3-coder:30b} \
+	EVAL_GIT_SHA=$$(git rev-parse --short HEAD) \
+	dotnet test tests/FamilyOs.Eval --filter "Category=Eval"
+
+# Helm chart lint + render — kapu (AGENTS.md "Minőségi kapuk": helm lint + helm template hibamentes)
+helm-lint:
+	helm lint deploy/chart/family-os
+	helm template family-os deploy/chart/family-os > /dev/null
+
+# Helm telepítés/upgrade. Előfeltétel: a family-os-secrets Secret létezik a namespace-ben
+# (lásd docs/deploy-kubernetes.md). Egyedi értékekhez: make deploy HELM_ARGS="-f my-values.yaml"
+deploy:
+	helm upgrade --install family-os deploy/chart/family-os \
+	  -n family-os --create-namespace \
+	  $(HELM_ARGS)
 
 # ZAP scan (needs running stack)
 zap-scan:
@@ -115,23 +166,32 @@ rpi-push:
 	docker buildx build --platform $(RPI_PLATFORM) -f docker/web.Dockerfile -t $(RPI_REGISTRY)family-os-web:$(RPI_TAG) --push .
 
 # A Pi-n futtatandó parancsok (dokumentáció, nem helyi végrehajtásra szánt).
-# 32-bit / split topológiánál (postgres+ollama egy másik gépen fut) az
+# Előre buildelt image-eket húz (docker-compose.images.yml — IMAGE_PREFIX/IMAGE_TAG,
+# pl. a RPI_REGISTRY-vel pusholt saját image-ekhez: IMAGE_PREFIX=$(RPI_REGISTRY)
+# IMAGE_TAG=$(RPI_TAG)) + a Pi-specifikus mem_limit/AI-tuning felülbírálást
+# (docker-compose.rpi.yml). Ollama SOHA nem fut ebben a compose-stackben — mindig
+# natívan, lásd docs/deploy-docker-images.md (B) szcenárió.
+#
+# A) osztott topológia (postgres egy másik, "erős" gépen fut) — ezért az
 # api/workers/web --no-deps-szel indul, hogy a compose NE próbálja meg a
-# (Pi-n nem létező) postgres/ollama service-t is helyben elindítani:
+# (Pi-n nem létező) postgres service-t is helyben elindítani:
 rpi-up:
-	docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --no-build --no-deps api workers web
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml pull api workers web
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml up -d --no-build --no-deps api workers web
 
-# 64-bit / minden-egy-gépen topológiánál (postgres+ollama IS a Pi-n fut):
+# B) minden-egy-gépen topológia (postgres IS a Pi-n fut; Ollama natívan a Pi OS-én):
 rpi-up-all:
-	docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --no-build
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml pull
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml up -d --no-build
 
 rpi-down:
-	docker compose -f docker-compose.yml -f docker-compose.rpi.yml down
+	docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.rpi.yml down
 
-# A Pi-től külön, "erős" gépen futtatandó (postgres + ollama), split
-# topológia esetén — lásd docs/deploy-raspberry-pi.md 5. szakasz:
+# A Pi-től külön, "erős" gépen futtatandó (postgres — az Ollama NEM ezzel
+# indul, natívan telepítve fut ezen a gépen, lásd a docker-compose.strong-pc.yml
+# fejlécét), split topológia esetén — lásd docs/deploy-raspberry-pi.md 5. szakasz:
 strong-pc-up:
-	docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres ollama
+	docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres
 
 strong-pc-down:
 	docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml down

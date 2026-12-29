@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: family_os
       POSTGRES_USER: family_migrator
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,26 +26,60 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
-      ConnectionStrings__MigrationConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:-changeme}"
-      ASPNETCORE_ENVIRONMENT: Production
+      # DB_HOST: üres = a compose-belső "postgres" service (egy-gépes default).
+      # Osztott/split topológiánál (pl. Raspberry Pi + másik gépen futó DB) állítsd
+      # a másik gép LAN IP-jére/hosztnevére — lásd docs/deploy-docker-images.md.
+      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
+      ConnectionStrings__MigrationConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_migrator;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}"
+      # Default Production for safety. The dev-only /api/v1/auth/test-login endpoint 404s
+      # unconditionally in Production (no config can re-enable it — see ADR-0018) and ALSO
+      # requires ASPNETCORE_ENVIRONMENT=Development + TEST_LOGIN_ENABLED=true + a >=32-char
+      # TEST_LOGIN_SECRET sent back as the X-Test-Login-Secret header (ADR-0018); to run
+      # full_tests/ e2e locally, set all three in your .env first.
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       FAMILYOS_DATA_DIR: /data
       Auth__BootstrapAdmin: ${BOOTSTRAP_ADMIN_EMAIL:-}
       Auth__AllowedEmails: ${ALLOWED_EMAILS:-}
+      Auth__TestLogin__Enabled: ${TEST_LOGIN_ENABLED:-false}
+      Auth__TestLogin__Secret: ${TEST_LOGIN_SECRET:-}
       Auth__GoogleClientId: ${GOOGLE_CLIENT_ID:-}
-      Auth__AllowTestLogin: ${ALLOW_TEST_LOGIN:-false}
+      App__TimeZone: ${APP_TIME_ZONE:-Europe/Budapest}
       Gmail__ClientId: ${GMAIL_CLIENT_ID:-}
       Gmail__ClientSecret: ${GMAIL_CLIENT_SECRET:-}
       Gmail__RedirectUri: ${GMAIL_REDIRECT_URI:-}
+      FEATURE_NL_COMMANDS: ${FEATURE_NL_COMMANDS:-false}
+      TOOLCALL_SIGNING_KEY: ${TOOLCALL_SIGNING_KEY:-}
+      TOOLCALL_PROPOSAL_TTL_SECONDS: ${TOOLCALL_PROPOSAL_TTL_SECONDS:-600}
+      RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
+      RateLimiting__Global__PermitLimit: ${RATE_LIMIT_GLOBAL_PER_MIN:-100}
+      RateLimiting__Ai__PermitLimit: ${RATE_LIMIT_AI_PER_MIN:-10}
+      RateLimiting__Login__MaxFailedAttempts: ${LOGIN_THROTTLE_MAX_ATTEMPTS:-5}
+      RateLimiting__Login__WindowMinutes: ${LOGIN_THROTTLE_WINDOW_MINUTES:-10}
+      RateLimiting__Login__LockoutMinutes: ${LOGIN_THROTTLE_LOCKOUT_MINUTES:-15}
       Ai__PrivacyMode: "LocalOnly"
-      Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
+      # OLLAMA_HOST: üres = host.docker.internal, azaz az Ollama a konténer HOST gépén fut
+      # natívan (nem ebben a compose-stackben) — ez a default, egy-gépes eset. Split-GPU
+      # topológiánál (API GPU nélküli gépen, Ollama egy MÁSIK, GPU-s gépen) állítsd az adott
+      # gép LAN IP-jére/hosztnevére — lásd docs/deploy-docker-images.md (B) szcenárió.
+      Ai__Ollama__BaseUrl: "http://${OLLAMA_HOST:-host.docker.internal}:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"
       Ai__Ollama__SupportedLanguages: "hu"
+      # Vision-fallback fotózott dokumentumokhoz (07-llm-melyebb-integracio C4, ADR-0019) — a
+      # Tesseract OCR-t KIEGÉSZÍTI, nem helyettesíti; csak alacsony OCR-konfidenciánál hívódik.
+      # Kikapcsolható gyenge gépen: AI_VISION_ENABLED=false (a docker-compose.rpi.yml már ezt teszi).
+      Ai__Vision__Enabled: ${AI_VISION_ENABLED:-true}
+      Ai__Vision__Model: ${AI_VISION_MODEL:-qwen3-vl:30b}
       Storage__BasePath: /data/documents
     volumes:
       - documents:/data/documents
       - logs:/var/log/family-os
       - dp_keys:/var/lib/family-os/dp-keys
+    # host.docker.internal csak Docker Desktopon (Windows/macOS) feloldott név alapból;
+    # Linux Docker Engine-en (Raspberry Pi OS, Linux szerver) ez a sor kell hozzá, hogy a
+    # fenti OLLAMA_HOST default is működjön ott is (Docker 20.10+, "host-gateway" speciális
+    # érték). Ártalmatlan Docker Desktopon is, ott redundáns, de nem okoz hibát.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,16 +100,21 @@ services:
       context: .
       dockerfile: docker/workers.Dockerfile
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
+      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD beallitasa kotelezo a .env-ben}"
       FAMILYOS_DATA_DIR: /data
       Ai__PrivacyMode: "LocalOnly"
-      Ai__Ollama__BaseUrl: "http://host.docker.internal:11434"
+      Ai__Ollama__BaseUrl: "http://${OLLAMA_HOST:-host.docker.internal}:11434"
       Ai__Ollama__DefaultModel: "qwen3-coder:30b"
       Ai__Ollama__SupportedLanguages: "hu"
+      Ai__Vision__Enabled: ${AI_VISION_ENABLED:-true}
+      Ai__Vision__Model: ${AI_VISION_MODEL:-qwen3-vl:30b}
       Storage__BasePath: /data/documents
     volumes:
       - documents:/data/documents
       - logs:/var/log/family-os
+      - dp_keys:/var/lib/family-os/dp-keys
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -109,13 +148,21 @@ services:
     restart: unless-stopped
 
   backup:
-    image: alpine:3.19
-    entrypoint: ["/bin/sh", "-c", "crond -f -d 8"]
+    # Saját image (docker/backup.Dockerfile): pg_dump/pg_restore 16 + age. A korábbi csupasz
+    # alpine-ban nem volt pg_dump, és az entrypoint-ba égetett crond miatt a
+    # `docker compose run --rm backup /etc/periodic/daily/backup` (make backup) örökre
+    # a crond-ot futtatta a script helyett (BUG-13). entrypoint/command szétválasztva.
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    image: family-os-backup:local
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["crond -f -d 8"]
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: family_os
       POSTGRES_USER: family_migrator
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD beallitasa kotelezo a .env-ben}
       BACKUP_AGE_PUBKEY: ${BACKUP_AGE_PUBKEY:-}
     volumes:
       - pgdata:/var/lib/postgresql/data:ro

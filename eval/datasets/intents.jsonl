@@ -1,0 +1,35 @@
+{"id": "i-01", "query": "Mennyi pénzt fizettünk összesen számlákra ebben a hónapban?", "expectedIntent": "Aggregate"}
+{"id": "i-02", "query": "Összesen mennyi forintot fizettünk rezsire idén?", "expectedIntent": "Aggregate"}
+{"id": "i-03", "query": "Hányszor fizettünk orvosi vizsgálatért idén?", "expectedIntent": "Aggregate"}
+{"id": "i-04", "query": "Átlagosan mennyi a havi költségünk gázra?", "expectedIntent": "Aggregate"}
+{"id": "i-05", "query": "Mutasd az összes aktív emlékeztetőt", "expectedIntent": "Filter"}
+{"id": "i-06", "query": "Listázd az összes dokumentumot kategória szerint", "expectedIntent": "Filter"}
+{"id": "i-07", "query": "Minden határidőt szeretnék látni egy listában", "expectedIntent": "Filter"}
+{"id": "i-08", "query": "Mutasd az összes garancialevelet", "expectedIntent": "Filter"}
+{"id": "i-09", "query": "Mikor jár le a mosógép garanciája?", "expectedIntent": "Lookup"}
+{"id": "i-10", "query": "Hány nap van hátra a beiratkozásig?", "expectedIntent": "Lookup"}
+{"id": "i-11", "query": "Melyik dátum a következő orvosi kontroll?", "expectedIntent": "Lookup"}
+{"id": "i-12", "query": "Mikor jár le a lakásbiztosítás?", "expectedIntent": "Lookup"}
+{"id": "i-13", "query": "Hol van a mosógép garancialevele?", "expectedIntent": "Find"}
+{"id": "i-14", "query": "Keress rá a biztosítási kötvényre", "expectedIntent": "Find"}
+{"id": "i-15", "query": "Hol találom a fogorvosi leletet?", "expectedIntent": "Find"}
+{"id": "i-16", "query": "Találj egy dokumentumot a klímáról", "expectedIntent": "Find"}
+{"id": "i-17", "query": "Foglald össze a heti e-maileket", "expectedIntent": "Summarize"}
+{"id": "i-18", "query": "Mit döntöttünk a nyári szabadságról?", "expectedIntent": "Summarize"}
+{"id": "i-19", "query": "Röviden mit lehet tudni a biztosításokról?", "expectedIntent": "Summarize"}
+{"id": "i-20", "query": "Adj egy összefoglalást a gyerek egészségügyi állapotáról", "expectedIntent": "Summarize"}
+{"id": "i-21", "query": "Nagyjából mekkora terhet jelentett a gázszámla az elmúlt fél évben?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-22", "query": "Körülbelül mekkora kiadásunk volt gyógyszerekre a nyáron?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-23", "query": "Összeadva mennyibe kerültek a szülinapi ajándékok idén?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-24", "query": "Mi jött össze költségben a szabadság alatt?", "expectedIntent": "Aggregate", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-25", "query": "Sorold fel az aktív feladatainkat, kérlek.", "expectedIntent": "Filter", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-26", "query": "Add meg az aktuális dokumentumok teljes körét.", "expectedIntent": "Filter", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-27", "query": "Szeretném áttekinteni a nyitva lévő tennivalókat egyben.", "expectedIntent": "Filter", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-28", "query": "Milyen napra esik a biztosítás megújítása?", "expectedIntent": "Lookup", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-29", "query": "Meddig érvényes még a garancia a mosógépre?", "expectedIntent": "Lookup", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-30", "query": "Pontosan melyik napon esedékes a következő biztosítási részlet?", "expectedIntent": "Lookup", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-31", "query": "Elakadtam, nem találom, hogy hova tettem a garanciajegyet.", "expectedIntent": "Find", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-32", "query": "Nincs meg a szerződésem, elveszett valahol a fájlok között.", "expectedIntent": "Find", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-33", "query": "Adj egy gyors áttekintést a közelmúlt fontos híreiről a családban.", "expectedIntent": "Summarize", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-34", "query": "Szeretnék egy tömör képet kapni arról, mi történt mostanában az egészségügyi ügyeinkben.", "expectedIntent": "Summarize", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}
+{"id": "i-35", "query": "Vázold fel nekem, hogyan alakult a nyaralás megszervezése eddig.", "expectedIntent": "Summarize", "note": "B1 hard case — no heuristic keyword hit (0.4 confidence)"}

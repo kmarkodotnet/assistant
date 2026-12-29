@@ -1,4 +1,6 @@
+using FamilyOs.Application.Documents.AddDocumentTag;
 using FamilyOs.Application.Documents.AddDocumentTopic;
+using FamilyOs.Application.Documents.AskDocumentQuestion;
 using FamilyOs.Application.Documents.DeleteDocument;
 using FamilyOs.Application.Documents.DownloadDocument;
 using FamilyOs.Application.Documents.GetDocumentClassification;
@@ -6,10 +8,12 @@ using FamilyOs.Application.Documents.GetDocumentDetail;
 using FamilyOs.Application.Documents.GetDocumentText;
 using FamilyOs.Application.Documents.ListDocuments;
 using FamilyOs.Application.Documents.PatchDocument;
+using FamilyOs.Application.Documents.RemoveDocumentTag;
 using FamilyOs.Application.Documents.RemoveDocumentTopic;
 using FamilyOs.Application.Documents.ReprocessDocument;
 using FamilyOs.Application.Documents.UpdateDocumentText;
 using FamilyOs.Application.Documents.UploadDocument;
+using FamilyOs.Application.Search.Dtos;
 using FamilyOs.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -90,6 +94,14 @@ public static class DocumentsModule
             return Results.Ok(dto);
         });
 
+        // POST /api/v1/documents/{id}/ask (07-llm-melyebb-integracio A3) — document-scoped Q&A,
+        // same rate-limit policy as the corpus-wide /search qa mode (api-design.md §16.1).
+        group.MapPost("/{id:guid}/ask", async (Guid id, AskDocumentQuestionRequest req, ISender sender, CancellationToken ct) =>
+        {
+            var dto = await sender.Send(new AskDocumentQuestionQuery(id, req.Question, req.Conversation), ct);
+            return Results.Ok(dto);
+        }).RequireRateLimiting("ai");
+
         // PATCH /api/v1/documents/{id}/text
         group.MapMethods("/{id:guid}/text", ["PATCH"], async (Guid id, UpdateDocumentTextRequest req, ISender sender, CancellationToken ct) =>
         {
@@ -118,9 +130,20 @@ public static class DocumentsModule
             return Results.Ok(result);
         }).RequireAuthorization("RequireAdult");
 
-        // Tag stubs (T-CBE-17)
-        group.MapPost("/{id:guid}/tags", () => Results.StatusCode(501)).RequireAuthorization("RequireAdult");
-        group.MapDelete("/{id:guid}/tags/{tagId:guid}", () => Results.StatusCode(501)).RequireAuthorization("RequireAdult");
+        // POST /api/v1/documents/{id}/tags (ADR-0011 D3 — replaces the T-CBE-17 501 stub)
+        group.MapPost("/{id:guid}/tags", async (Guid id, AddDocumentTagRequest req, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new AddDocumentTagCommand(id, req.TagId), ct);
+            return Results.Ok();
+        }).RequireAuthorization("RequireAdult");
+
+        // DELETE /api/v1/documents/{id}/tags/{tagId} (BUG-9, docs/qa/bugs-2026-12-28.md —
+        // replaces the former T-CBE-17 501 stub; symmetric with the topics DELETE below)
+        group.MapDelete("/{id:guid}/tags/{tagId:guid}", async (Guid id, Guid tagId, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new RemoveDocumentTagCommand(id, tagId), ct);
+            return Results.NoContent();
+        }).RequireAuthorization("RequireAdult");
 
         // POST /api/v1/documents/{id}/topics
         group.MapPost("/{id:guid}/topics", async (Guid id, AddDocumentTopicRequest req, ISender sender, CancellationToken ct) =>
@@ -147,3 +170,5 @@ public record UpdateDocumentTextRequest(string Content);
 public record PatchDocumentRequest(string? Title, DateOnly? DocumentDate, Guid? RelatedFamilyMemberId, bool? IsPrivate, string? RowVersion);
 public record ReprocessDocumentRequest(IReadOnlyList<string>? Jobs);
 public record AddDocumentTopicRequest(Guid TopicId);
+public record AddDocumentTagRequest(Guid TagId);
+public record AskDocumentQuestionRequest(string Question, ConversationTurn[]? Conversation);

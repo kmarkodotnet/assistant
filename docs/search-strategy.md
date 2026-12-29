@@ -205,6 +205,40 @@ implementációval — ugyanaz a minta, mint az `ISemanticSearchService`-nél.
 - **`embedding_model` szűrés kötelező** — vegyes modellből származó vektorokat
   nem hasonlítunk össze; ez a fokozatos modell-migráció biztonsági kapuja.
 
+### 2.3.1 Task-prefixek és vektortér-verziózás (F5)
+
+- **Task-prefixek:** a `nomic-embed-text` modell (és a legtöbb modern
+  embedding-modell) jobb visszakeresési pontosságot ad, ha a beágyazandó
+  szöveg jelzi a szerepét: indexelt tartalom vs. rá kereső lekérdezés.
+  `IEmbedder.EmbedAsync`/`EmbedBatchAsync` ezért egy `EmbeddingPurpose`
+  paramétert kér (`Document` | `Query`); az `OllamaEmbedder` ez alapján
+  fűzi elé a `"search_document: "` ill. `"search_query: "` prefixet egy
+  modell-függő dictionary-ből (`TaskPrefixesByModel`), hogy egy jövőbeli
+  modellcsere (F6/ADR-0015) ne igényeljen kódmódosítást a hívó oldalon.
+  Hívóhelyek: `EmbedJobRunner` (dokumentum/jegyzet/feladat/határidő
+  indexelés) → `Document`; `QueryEmbeddingCache` (keresési lekérdezés) →
+  `Query`.
+- **Vektortér-verziózás:** a prefixes embedding MÁS vektortér, mint a
+  prefix nélküli — `IEmbedder.ModelName` ezért egy logikai, verziózott
+  azonosítót ad vissza (`"nomic-embed-text:v1.5#p1"`, `#p1` = prefix-séma
+  verzió), NEM a szolgáltatónak ténylegesen elküldött modellnevet. Ez az
+  azonosító kerül a `*_chunk.embedding_model` oszlopba, és ez szűri a
+  fenti `embedding_model = @model` feltételt — a prefix-séma bevezetése
+  előtt tárolt vektorok (`"nomic-embed-text:v1.5"`, `#p1` nélkül) emiatt
+  automatikusan kiesnek a szemantikus találatokból, amíg újra nem
+  embeddelik őket.
+- **Backfill:** `EmbedBackfillService` (Workers, `IHostedService`, fut
+  minden induláskor) a hiányzó chunkok mellett újra sorba állítja azokat
+  az entitásokat is, amelyeknek van chunkja, de az `embedding_model` nem
+  egyezik az aktuális `IEmbedder.ModelName`-mel — az `EmbedJobRunner` az
+  index alapján megtalált meglévő chunkot a helyén frissíti, tehát az
+  újrafuttatás biztonságos. **Elfogadott mellékhatás:** amíg egy entitás
+  re-embed jobja nem futott le, szemantikusan nem található (a teljes
+  szöveges keresés — FTS — továbbra is működik rá).
+- **API:** a natív `/api/embed` végpontot használjuk (nem a deprecated
+  `/api/embeddings`-et), egyetlen hívásban batchelve az összes chunkot
+  (`input: [...]` tömb, `embeddings: [[...], ...]` válasz).
+
 ---
 
 ## 3. Hibrid retrieval (a három réteg kombinálása)
@@ -388,24 +422,25 @@ korrigálhatja → új query.
 
 ## 6. RBAC — láthatóság-szűrés
 
-Minden retrieval-lépés a current user kontextusába van vetítve. Ez a
-`SearchAuthorizationService`-ben centralizált:
+Minden retrieval-lépés a current user kontextusába van vetítve. Nincs
+külön, megosztott `SearchAuthorizationService` osztály — a szűrés
+entitásonként, közvetlenül nyers SQL-ként van beágyazva a
+`SemanticSearchService.SearchAsync`-be (06-ai-minoseg-vegrehajtasi-terv F0
+— RBAC-rés szigorítása), mivel a Child-szabály entitásonként ELTÉR:
 
-```csharp
-public IQueryable<Document> ApplyVisibility(IQueryable<Document> q, CurrentUser u)
-{
-    if (u.Role == UserRole.Admin) return q;
-
-    if (u.Role == UserRole.Child)
-        // ADR-0007: child csak a hozzá kötött, nem-privát rekordokat látja
-        return q.Where(d => !d.IsPrivate
-                        && d.RelatedFamilyMemberId == u.FamilyMemberId);
-
-    return q.Where(d => !d.IsPrivate
-                    || d.CreatedByUserAccountId == u.UserAccountId
-                    /* + MedicalRecord partner-spouse kivétel a facet-szintű
-                       szabályban (security-privacy.md 4.3) */);
-}
+```sql
+-- document / task / deadline (mindhárom UNION-ág ugyanezt a mintát követi,
+-- csak a Child-oszlop neve más: related_family_member_id /
+-- assigned_to_family_member_id / related_family_member_id)
+WHERE (
+  @userId IS NULL OR @role = 'Admin'
+  OR (@role = 'Child' AND d.is_private = false AND d.related_family_member_id = @familyMemberId::uuid)
+  OR (@role IS DISTINCT FROM 'Child' AND (d.is_private = false OR d.created_by_user_account_id = @userId::uuid))
+)
+-- note: NINCS Child-specifikus ág — ugyanaz az Adult-stílusú szabály fut
+-- minden nem-Admin szerepkörre, mert a ListNotesQueryHandler-nek sincs
+-- külön Child-szabálya (a note-ok RBAC-modellje szándékosan egyszerűbb).
+WHERE (@userId IS NULL OR n.is_private = false OR n.created_by_user_account_id = @userId::uuid)
 ```
 
 - **Private rekord** csak a tulajdonosnak (és adminnak) látszik.
@@ -413,7 +448,11 @@ public IQueryable<Document> ApplyVisibility(IQueryable<Document> q, CurrentUser 
   csak a `family_member` saját UserAccount-jához + adminokhoz tartozik.
 - **Child** szerepkör ([ADR-0007](decisions/ADR-0007-child-szerepkor-rbac.md),
   normatív mátrix: security-privacy.md 4.1): **csak olvasás**, és csak a
-  hozzá kötött (`related_family_member_id` = saját) nem-privát rekordok.
+  hozzá kötött (document: `related_family_member_id`, task:
+  `assigned_to_family_member_id`, deadline: `related_family_member_id`)
+  nem-privát rekordok — ez SZIGORÚBB, mint az Adult-ág (ahol bármilyen
+  nem-privát rekord látszik, nem csak a sajátja). **Note**-nak nincs
+  Child-specifikus ága.
 
 A szűrés **adatbázis-szintű** WHERE-be kerül, nem post-filter; így a relevancia-
 ranking sem szivárogtat („találat van X dokumentumon, de nem mondom el, mi az").
@@ -537,8 +576,14 @@ rekord +0.05 boost-ot kap (per current user, max 30 nap).
 - **Strukturált filter** (10k document tábla): < 50 ms p95, indexelt mezőkön.
 - **FTS** (75k chunk, magyar `tsvector`): < 150 ms p95.
 - **Vektor (HNSW)** (75k chunk, 768-dim, top-50): < 80 ms p95 Postgres-ben.
-- **Q&A teljes pipeline** Ollama-val: 1–3 s (intent + slot ~150 ms; retrieval
-  ~200 ms; LLM válasz ~1500-2500 ms `gpt-oss:20b`-vel).
+- **Q&A teljes pipeline** Ollama-val: intent + slot ~150 ms; retrieval
+  ~200 ms; LLM válasz az erős gépes default `qwen3-coder:30b`-vel mérve
+  (06-ai-minoseg-vegrehajtasi-terv F7, `keep_alive` hatása): **~2 s**,
+  ha a modell már be van töltve VRAM-ba (`keep_alive` tartja), de
+  **~14 s** hidegen (modell VRAM-ba töltése) — kb. 7×-es különbség. A
+  `gpt-oss:20b`-re vonatkozó korábbi 1500-2500 ms becslés elavult (a
+  jelölt mérve, de elvetve — ADR-0006 v2); a `qwen3-coder:30b` nagyobb
+  modell, ezért lassabb is.
 
 ### 9.2 Cache stratégia
 

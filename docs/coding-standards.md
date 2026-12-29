@@ -341,6 +341,16 @@ _logger.LogInformation(
 (line coverage). Az API integrációs tesztek elsősorban kontraktus-megfelelést
 mérnek, nem coverage-t.
 
+**Státusz (03-doksik-vs-tesztek TD3):** a CI `backend` jobja `dotnet test
+--collect:"XPlat Code Coverage"` + `reportgenerator`-ral **méri és kiírja**
+a rétegenkénti (Domain/Application/Infrastructure/…) line/branch coverage-ot
+a job summary-ba minden futásnál — **de küszöb-enforcement (bukó kapu) még
+nincs**. A fenti célszámok egyelőre irányadók, nem CI-ban ellenőrzött
+követelmények; a küszöb bevezetése (ha egyáltalán szükséges) külön döntés,
+amint a mért számok stabilak. Jelenlegi valós állapot (helyi mérés,
+2026-07-13): Domain ~34%, teljes backend ~18% — messze a célszámok alatt,
+tudatosan nem blokkoló ok.
+
 ### 8.2 Unit teszt konvenciók
 
 - File-név: `<TypeUnderTest>Tests.cs`.
@@ -368,16 +378,36 @@ public async Task Handle_WhenSha256Exists_Returns409Conflict()
 
 ### 8.3 Integration teszt konvenciók
 
-- Testcontainers-szel friss Postgres + alkalmazás-szinten ugyanaz a DI.
-- `WebApplicationFactory<Program>` az API teszteknél.
-- **Adatbázis tisztítás** minden teszt előtt: `Respawn` library.
+**Tényleges izolációs stratégia (TD2, a `FamilyOsTestFixture` kódja alapján):**
+
+- **Egy Testcontainers Postgres-konténer az egész futásra**, nem tesztenként vagy
+  osztályonként. A `[CollectionDefinition("IntegrationTests")]` +
+  `ICollectionFixture<FamilyOsTestFixture>` pár miatt minden `[Collection("IntegrationTests")]`-
+  jelölésű teszt osztály (jelenleg 11) **ugyanazt a fixture-példányt**, tehát ugyanazt a
+  konténert/adatbázist és ugyanazt a `WebApplicationFactory`-t osztja meg. A migrációk egyszer,
+  a konténer indulása után futnak le (`RunMigrationsAsync`).
+- **Nincs adatbázis-tisztítás tesztek között** — nincs Respawn, nincs tranzakció-visszagörgetés,
+  nincs `TRUNCATE`. Az izolációt a tesztek **saját maguk generált, egyedi adatai** adják: pl.
+  `Guid.NewGuid()` az Idempotency-Key és más egyedi azonosítók előállítására, illetve fix,
+  előre ismert seed-userek (`admin@test.com`, `nonadmin@test.local`,
+  `not-allowlisted@test.local`) megosztott, de olvasás-jellegű használata. Új entitást létrehozó
+  tesztek úgy vannak megírva, hogy ne ütközzenek egymással, és ne a teljes tábla állapotára,
+  hanem a saját maguk által létrehozott/lekért rekordokra asszertáljanak.
+- Környezet- vagy beállítás-függő viselkedéshez (pl. Production-only 404, rate limiting) a
+  fixture **külön, független klienseket** ad ugyanarra a konténerre
+  (`CreateClientWithEnvironment`, `CreateClientWithRateLimiting`,
+  `CreateClientWithoutCookieHandling`) — ez is konténer-újraindítás nélküli izolációs eszköz.
+- **Respawn**: jelenleg nincs bevezetve. Opcióként marad, ha a készlet a megosztott
+  állapot miatt **flaky-vá válna** — egyelőre a tesztek megírásának fegyelme (egyedi adatok,
+  nincs teljes-tábla-alapú asszertálás) elég volt ehhez.
 - Real Tesseract és Ollama **nem** integration testben — stub provider.
 
 ```csharp
-public sealed class DocumentsEndpointTests : IClassFixture<FamilyOsTestFixture>
+[Collection("IntegrationTests")]
+public sealed class DocumentsEndpointTests
 {
     private readonly HttpClient _client;
-    public DocumentsEndpointTests(FamilyOsTestFixture fixture) { _client = fixture.CreateClient(); }
+    public DocumentsEndpointTests(FamilyOsTestFixture fixture) { _client = fixture.Client; }
 
     [Fact]
     public async Task POST_Documents_WithValidPdf_Returns201()

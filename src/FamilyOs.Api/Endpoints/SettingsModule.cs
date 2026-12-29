@@ -23,8 +23,8 @@ public static class SettingsModule
                 ? new SmtpSettingsDto(req.Smtp.Host, req.Smtp.Port, req.Smtp.From)
                 : null;
 
-            await sender.Send(new PatchSystemSettingsCommand(smtp, req.AuditRetentionDays), ct);
-            return Results.NoContent();
+            var result = await sender.Send(new PatchSystemSettingsCommand(smtp, req.AuditRetentionDays), ct);
+            return Results.Ok(result);
         });
     }
 }

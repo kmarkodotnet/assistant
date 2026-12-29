@@ -267,7 +267,7 @@ CREATE TABLE app.source (
     id                          uuid PRIMARY KEY,
     name                        text NOT NULL,
     kind                        app.source_kind NOT NULL,
-    config_json                 jsonb NOT NULL DEFAULT '{}'::jsonb,
+    config_json                 text NOT NULL DEFAULT '{}'::text,
     is_active                   boolean NOT NULL DEFAULT true,
     last_sync_utc               timestamptz NULL,
     created_utc                 timestamptz NOT NULL DEFAULT now(),
@@ -279,9 +279,9 @@ CREATE TRIGGER trg_source_set_updated BEFORE UPDATE ON app.source
     FOR EACH ROW EXECUTE FUNCTION app.set_updated_utc();
 ```
 
-A `config_json` érzékeny részei (`refresh_token`, OAuth secrets) **alkalmazás-szinten
-titkosítva** kerülnek be (ASP.NET Core Data Protection); a DB nyers stringként
-látja.
+A teljes konfiguráció Data Protectionnel titkosított szövegként kerül a
+`config_json` text oszlopba. A titkosított érték nem JSON; JSON-operátorral
+nem kérdezhető le. Az üres konfiguráció alapértéke `{}`.
 
 ### 4.4 email_message
 
@@ -701,8 +701,8 @@ CREATE TABLE app.reminder (
     origin                          app.origin NOT NULL,
     created_utc                     timestamptz NOT NULL DEFAULT now(),
     updated_utc                     timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT ck_reminder_xor      CHECK (
-        (task_id IS NOT NULL)::int + (deadline_id IS NOT NULL)::int = 1
+    CONSTRAINT chk_reminder_xor      CHECK (
+        NOT (task_id IS NOT NULL AND deadline_id IS NOT NULL)
     ),
     CONSTRAINT ck_reminder_escalation CHECK (escalation_level >= 0)
 );
@@ -714,8 +714,9 @@ CREATE TRIGGER trg_reminder_set_updated BEFORE UPDATE ON app.reminder
     FOR EACH ROW EXECUTE FUNCTION app.set_updated_utc();
 ```
 
-A `ck_reminder_xor` adatbázis-szinten kényszeríti, hogy egy reminder
-pontosan egy szülő entitásra mutasson. **Catch-up** logika
+A `chk_reminder_xor` adatbázis-szinten kényszeríti, hogy egy reminder
+legfeljebb egy szülő entitásra mutasson; mindkét FK lehet NULL
+(standalone emlékeztető, ADR-0011 D5). **Catch-up** logika
 (lásd `reminder-engine.md`): a worker indulásnál a
 `ix_reminder_scheduled` index alapján kiszedi az összes
 `Scheduled AND trigger_utc <= now()` rekordot és tüzeli őket.

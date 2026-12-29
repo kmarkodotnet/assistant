@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,14 @@ public sealed class OllamaMedicalRecordExtractor : IMedicalRecordExtractor
         LoggerMessage.Define(LogLevel.Debug, new EventId(1, nameof(LogExtractDone)),
             "OllamaMedicalRecordExtractor: extraction complete.");
 
+    private static readonly Action<ILogger, string, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string, string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaMedicalRecordExtractor: parse_failed for {PromptId} — {Error}. Response start: {Snippet}");
+
+    private static readonly Action<ILogger, int, int, Exception?> LogTruncated =
+        LoggerMessage.Define<int, int>(LogLevel.Debug, new EventId(3, nameof(LogTruncated)),
+            "OllamaMedicalRecordExtractor: document truncated ({Length} chars → head/tail window {WindowChars}).");
+
     public OllamaMedicalRecordExtractor(IAiProviderFactory providerFactory, ILogger<OllamaMedicalRecordExtractor> logger)
     {
         _providerFactory = providerFactory;
@@ -25,7 +34,9 @@ public sealed class OllamaMedicalRecordExtractor : IMedicalRecordExtractor
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.ExtractMedical);
-        var truncated = text.Length > 12000 ? text[..12000] : text;
+        var truncated = AiTextWindow.HeadTail(text, headChars: 8000, tailChars: 4000, separator: "\n[…]\n");
+        if (truncated.Length != text.Length)
+            LogTruncated(_logger, text.Length, truncated.Length, null);
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
@@ -38,37 +49,35 @@ public sealed class OllamaMedicalRecordExtractor : IMedicalRecordExtractor
             PromptId: PromptCatalog.ExtractMedical,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.ExtractMedical));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
+        {
+            LogParseFailed(_logger, PromptCatalog.ExtractMedical, error, AiJsonResponse.Snippet(rawContent), null);
+            throw new AiParseFailedException($"parse_failed: {error} (PromptId={PromptCatalog.ExtractMedical})");
+        }
 
-        LogExtractDone(_logger, null);
-        return ParseResult(completion.Content);
+        using (doc)
+        {
+            LogExtractDone(_logger, null);
+            return ParseResult(doc.RootElement);
+        }
     }
 
-    private static MedicalRecordExtraction? ParseResult(string json)
+    private static MedicalRecordExtraction? ParseResult(JsonElement root)
     {
-        try
+        var recordType = root.TryGetProperty("recordType", out var rt) ? rt.GetString() : null;
+        var doctorName = root.TryGetProperty("doctorName", out var dn) ? dn.GetString() : null;
+        var recordDateStr = root.TryGetProperty("recordDate", out var rd) ? rd.GetString() : null;
+        var diagnosis = root.TryGetProperty("diagnosis", out var diag) ? diag.GetString() : null;
+        var notes = root.TryGetProperty("notes", out var n) ? n.GetString() : null;
+
+        DateOnly? recordDate = null;
+        if (!string.IsNullOrWhiteSpace(recordDateStr) && recordDateStr != "null")
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            var recordType = root.TryGetProperty("recordType", out var rt) ? rt.GetString() : null;
-            var doctorName = root.TryGetProperty("doctorName", out var dn) ? dn.GetString() : null;
-            var recordDateStr = root.TryGetProperty("recordDate", out var rd) ? rd.GetString() : null;
-            var diagnosis = root.TryGetProperty("diagnosis", out var diag) ? diag.GetString() : null;
-            var notes = root.TryGetProperty("notes", out var n) ? n.GetString() : null;
-
-            DateOnly? recordDate = null;
-            if (!string.IsNullOrWhiteSpace(recordDateStr) && recordDateStr != "null")
-            {
-                if (DateOnly.TryParseExact(recordDateStr, "yyyy-MM-dd", out var parsed))
-                    recordDate = parsed;
-            }
-
-            return new MedicalRecordExtraction(recordType, doctorName, recordDate, diagnosis, notes);
+            if (DateOnly.TryParseExact(recordDateStr, "yyyy-MM-dd", out var parsed))
+                recordDate = parsed;
         }
-        catch (JsonException)
-        {
-            return null;
-        }
+
+        return new MedicalRecordExtraction(recordType, doctorName, recordDate, diagnosis, notes);
     }
 }

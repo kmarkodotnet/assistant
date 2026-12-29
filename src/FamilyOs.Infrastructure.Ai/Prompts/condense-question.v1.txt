@@ -1,0 +1,12 @@
+Az alábbi beszélgetés korábbi fordulatai és egy új, önmagában nem
+értelmezhető követő kérdés alapján fogalmazd át a követő kérdést egy
+ÖNÁLLÓ, teljesen érthető kérdéssé, amely a korábbi kontextus nélkül is
+egyértelmű. Ne válaszolj a kérdésre, csak fogalmazd át.
+
+Korábbi fordulatok:
+{{conversation}}
+
+Követő kérdés: {{question}}
+
+Válasz JSON formátumban:
+{"rewrittenQuestion": "..."}

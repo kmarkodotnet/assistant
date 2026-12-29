@@ -4,11 +4,14 @@ using FamilyOs.Application.Auth.Dtos;
 using FamilyOs.Application.Auth.Options;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Application.Common.Errors;
+using FamilyOs.Application.Common.Options;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
 using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using System.Text.Json;
 
 namespace FamilyOs.Application.Auth.Commands;
 
@@ -17,7 +20,10 @@ public sealed class LoginGoogleCommandHandler(
     IAllowlistService allowlistService,
     IFamilyOsDbContext db,
     IOptions<AuthOptions> authOptions,
-    IAuditLogger auditLogger)
+    IOptions<LoginThrottleOptions> throttleOptions,
+    IAuditLogger auditLogger,
+    IFailedLoginThrottle failedLoginThrottle,
+    IHttpContextAccessor httpContextAccessor)
     : IRequestHandler<LoginGoogleCommand, CurrentUserDto>
 {
     public async Task<CurrentUserDto> Handle(
@@ -25,12 +31,27 @@ public sealed class LoginGoogleCommandHandler(
         CancellationToken cancellationToken)
     {
         var claims = await tokenValidator.ValidateAsync(request.IdToken);
+        var ipAddress = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        if (throttleOptions.Value.Enabled && failedLoginThrottle.IsLockedOut(claims.Email, ipAddress))
+        {
+            throw new TooManyRequestsException(
+                "Túl sok sikertelen bejelentkezési kísérlet. Kérjük, próbálja újra később.",
+                throttleOptions.Value.LockoutMinutes * 60);
+        }
 
         if (!allowlistService.IsEmailAllowed(claims.Email))
         {
-            await auditLogger.LogAsync(AuditAction.LoginFailed, null, detailsJson: $"{{\"email\":\"{claims.Email}\"}}", ct: cancellationToken);
+            failedLoginThrottle.RecordFailure(claims.Email, ipAddress);
+            await auditLogger.LogAsync(
+                AuditAction.LoginFailed,
+                null,
+                detailsJson: JsonSerializer.Serialize(new { email = claims.Email }),
+                ct: cancellationToken);
             throw new ForbiddenException("A megadott e-mail cím nincs az engedélyezési listán.");
         }
+
+        failedLoginThrottle.RecordSuccess(claims.Email, ipAddress);
 
         var existing = await db.UserAccounts
             .Include(u => u.FamilyMember)

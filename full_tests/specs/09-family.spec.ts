@@ -32,8 +32,21 @@ test.describe('UC15 — Family members CRUD UI', () => {
   });
 
   test('UC15-2 családtag létrehozása UI-on keresztül', async ({ page }) => {
+    let idsBefore = new Set<string>();
+
     await test.step('Családtagok oldal megnyitása', async () => {
       await page.goto('/family');
+    });
+
+    await test.step('Meglévő családtag ID-k rögzítése (korábbi, esetleg nem törölt tesztadatok miatt)', async () => {
+      const resp = await page.request.get('/api/v1/family-members');
+      if (resp.ok()) {
+        const body = await resp.json() as unknown;
+        const items: unknown[] = Array.isArray(body)
+          ? body
+          : (body as Record<string, unknown[]>)['items'] ?? [];
+        idsBefore = new Set(items.map((m) => (m as Record<string, unknown>)['id'] as string));
+      }
     });
 
     await test.step('Létrehozó dialog megnyitása', async () => {
@@ -51,10 +64,9 @@ test.describe('UC15 — Family members CRUD UI', () => {
     await test.step('Családtag mentése', async () => {
       await page.getByTestId('family-form-save').click();
       await expect(page.getByTestId('family-form-dialog')).not.toBeVisible({ timeout: 5_000 });
-      await expect(page.getByText('E2E Teszt Tag')).toBeVisible({ timeout: 10_000 });
     });
 
-    await test.step('Családtag ID kinyerése API-n keresztül', async () => {
+    await test.step('Családtag ID kinyerése API-n keresztül (diff a korábbi listához képest)', async () => {
       const resp = await page.request.get('/api/v1/family-members');
       if (resp.ok()) {
         const body = await resp.json() as unknown;
@@ -62,13 +74,19 @@ test.describe('UC15 — Family members CRUD UI', () => {
           ? body
           : (body as Record<string, unknown[]>)['items'] ?? [];
         const found = items.find(
-          (m) => (m as Record<string, unknown>)['displayName'] === 'E2E Teszt Tag'
+          (m) => !idsBefore.has((m as Record<string, unknown>)['id'] as string)
+            && (m as Record<string, unknown>)['displayName'] === 'E2E Teszt Tag'
         );
         if (found) {
           memberId = (found as Record<string, unknown>)['id'] as string;
         }
       }
       console.log(`[UC15-2] memberId = ${memberId}`);
+    });
+
+    await test.step('Családtag megjelenik a listában', async () => {
+      expect(memberId, 'A létrehozott családtagot vissza kell adnia az API-nak').toBeTruthy();
+      await expect(page.locator(`[data-member-id="${memberId}"]`)).toContainText('E2E Teszt Tag', { timeout: 10_000 });
     });
   });
 
@@ -77,15 +95,12 @@ test.describe('UC15 — Family members CRUD UI', () => {
 
     await test.step('Családtagok oldal megnyitása', async () => {
       await page.goto('/family');
-      const memberText = page.getByText('E2E Teszt Tag').first();
-      await expect(memberText).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-member-id="${memberId}"]`)).toBeVisible({ timeout: 10_000 });
     });
 
     await test.step('Szerkesztő dialog megnyitása', async () => {
-      const memberText = page.getByText('E2E Teszt Tag').first();
-      const card = memberText.locator('../..');
-      const editBtn = card.getByRole('button').filter({ hasText: /Szerkeszt|edit/i }).first();
-      await editBtn.click();
+      const card = page.locator(`[data-member-id="${memberId}"]`);
+      await card.getByTestId('family-card-edit').click();
       await expect(page.getByTestId('family-form-dialog')).toBeVisible({ timeout: 10_000 });
     });
 
@@ -98,7 +113,7 @@ test.describe('UC15 — Family members CRUD UI', () => {
 
     await test.step('Módosított név megjelenik a listában', async () => {
       await expect(page.getByTestId('family-form-dialog')).not.toBeVisible({ timeout: 5_000 });
-      await expect(page.getByText('Módosított E2E Tag')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-member-id="${memberId}"]`)).toContainText('Módosított E2E Tag', { timeout: 10_000 });
     });
   });
 
@@ -123,24 +138,21 @@ test.describe('UC15 — Family members CRUD UI', () => {
 
     await test.step('Családtagok oldal megnyitása', async () => {
       await page.goto('/family');
-      const memberText = page.getByText('Módosított E2E Tag').first();
-      await expect(memberText).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-member-id="${memberId}"]`)).toBeVisible({ timeout: 10_000 });
     });
 
     await test.step('Törlés gombra kattintás', async () => {
-      const memberText = page.getByText('Módosított E2E Tag').first();
-      const card = memberText.locator('../..');
-      const deleteBtn = card.getByRole('button').filter({ hasText: /Törl|delete/i }).first();
-      await deleteBtn.click();
+      const card = page.locator(`[data-member-id="${memberId}"]`);
+      await card.getByTestId('family-card-delete').click();
     });
 
     await test.step('Törlés megerősítése', async () => {
       await expect(page.getByText('Biztosan törlöd ezt a családtagot?')).toBeVisible({ timeout: 5_000 });
-      await page.getByText('Törlés').click();
+      await page.getByTestId('confirm-ok').click();
     });
 
     await test.step('Családtag eltűnik a listából', async () => {
-      await expect(page.getByText('Módosított E2E Tag')).not.toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-member-id="${memberId}"]`)).not.toBeVisible({ timeout: 10_000 });
     });
 
     memberId = ''; // Cleanup már megtörtént

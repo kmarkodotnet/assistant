@@ -195,7 +195,7 @@ type StatusFilter = 'all' | 'upcoming' | 'passed' | 'resolved';
       <app-deadline-form-dialog
         [deadline]="editingDeadline()"
         (save)="onDialogSave($event)"
-        (cancel)="closeDialog()"
+        (cancelled)="closeDialog()"
       />
     }
   `,

@@ -1,0 +1,57 @@
+{
+  "date": "2026-07-14",
+  "gitSha": "56807a9",
+  "model": "gpt-oss:20b",
+  "datasetCounts": {
+    "documents": 20,
+    "emails": 15,
+    "questions": 15,
+    "intents": 20
+  },
+  "metrics": {
+    "extractDeadlines": {
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "truePositives": 0,
+      "predictedTotal": 22,
+      "expectedTotal": 20
+    },
+    "classify": {
+      "accuracy": 0.9,
+      "confusionMatrix": {
+        "Financial": {
+          "Financial": 7,
+          "Medical": 1
+        },
+        "Warranty": {
+          "Warranty": 4
+        },
+        "null": {
+          "null": 3,
+          "Medical": 1
+        },
+        "Medical": {
+          "Medical": 4
+        }
+      }
+    },
+    "classifyEmail": {
+      "accuracy": 0.7333333333333333,
+      "highRecall": 1
+    },
+    "summarize": {
+      "keywordCoverage": 0.6916666666666667
+    },
+    "qa": {
+      "groundedness": 1,
+      "factCoverage": 0.36666666666666664
+    },
+    "intentClassifier": {
+      "accuracy": 1
+    },
+    "retrieval": {
+      "recallAt10": 1
+    }
+  }
+}

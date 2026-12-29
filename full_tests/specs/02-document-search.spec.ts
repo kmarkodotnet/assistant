@@ -21,7 +21,7 @@ test.describe('UC02 — Document search UI', () => {
     });
 
     await test.step('Üres állapot üzenet látható', async () => {
-      await expect(page.getByText('Kérdezz bármit a dokumentumaidról')).toBeVisible();
+      await expect(page.getByTestId('search-empty-state')).toBeVisible();
     });
   });
 
@@ -62,7 +62,7 @@ test.describe('UC02 — Document search UI', () => {
     });
 
     await test.step('Felhasználói üzenet megjelenik az előzményekben', async () => {
-      await expect(page.getByText('teszt dokumentum')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('chat-user-message').filter({ hasText: 'teszt dokumentum' })).toBeVisible({ timeout: 30_000 });
     });
 
     await test.step('Betöltési jelző eltűnik', async () => {
@@ -106,7 +106,7 @@ test.describe('UC02 — Document search UI', () => {
     });
 
     await test.step('Üres állapot visszaáll', async () => {
-      await expect(page.getByText('Kérdezz bármit a dokumentumaidról')).toBeVisible();
+      await expect(page.getByTestId('search-empty-state')).toBeVisible();
     });
   });
 

@@ -1,4 +1,5 @@
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Common.Errors;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,10 +16,10 @@ public sealed class DeleteTopicCommandHandler : IRequestHandler<DeleteTopicComma
         var topic = await _db.Topics
             .Include(t => t.Children)
             .FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Téma {request.Id} nem található.");
+            ?? throw new NotFoundException("Topic", request.Id);
 
         if (topic.Children.Count > 0)
-            throw new InvalidOperationException("A témának altémái vannak. Törölje azokat először.");
+            throw new ConflictException("A témának altémái vannak. Törölje azokat először.");
 
         _db.Topics.Remove(topic);
         await _db.SaveChangesAsync(cancellationToken);

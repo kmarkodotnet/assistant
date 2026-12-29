@@ -1,5 +1,6 @@
 using FamilyOs.Application.Abstractions.Ai;
 using FamilyOs.Application.Abstractions.Email;
+using FamilyOs.Application.Search;
 using FamilyOs.Infrastructure.Ai.Caching;
 using FamilyOs.Infrastructure.Ai.Email;
 using FamilyOs.Infrastructure.Ai.Extraction;
@@ -23,6 +24,13 @@ public static class AiServiceRegistration
         services.Configure<AiPrivacyOptions>(configuration.GetSection(AiPrivacyOptions.Section));
         services.Configure<TesseractOptions>(configuration.GetSection(TesseractOptions.Section));
         services.Configure<GmailOptions>(configuration.GetSection(GmailOptions.Section));
+        services.Configure<AiSearchOptions>(configuration.GetSection(AiSearchOptions.Section));
+        services.Configure<AiQaOptions>(configuration.GetSection(AiQaOptions.Section));
+        services.Configure<VisionOptions>(configuration.GetSection(VisionOptions.Section));
+
+        // Shared concurrency gate (F7) — caps concurrent Ollama requests from this process across
+        // both chat/completion (OllamaHttpClient) and embeddings (OllamaEmbedder).
+        services.AddSingleton<OllamaConcurrencyGate>();
 
         // Ollama HTTP clients — base URL is set in the constructor via IOptions<OllamaOptions>
         services.AddHttpClient<OllamaHttpClient>();
@@ -36,12 +44,19 @@ public static class AiServiceRegistration
         services.AddSingleton<IAiProviderFactory, AiProviderFactory>();
         services.AddSingleton<IEmbedder, OllamaEmbedder>();
 
+        // ToolCallPlanner (Application layer, ai-pipeline.md §11.1) depends on IAiProvider
+        // directly rather than IAiProviderFactory (which lives in this Infrastructure.Ai
+        // project and Application must not reference) — this passthrough keeps the
+        // PrivacyMode gate (AiProviderFactory.GetProvider()) honored transparently.
+        services.AddScoped<IAiProvider>(sp => sp.GetRequiredService<IAiProviderFactory>().GetProvider());
+
         // Language detection
         services.AddSingleton<ILanguageDetector, NTextCatLanguageDetector>();
 
         // Document text extractors
         services.AddScoped<PdfTextLayerExtractor>();
         services.AddScoped<TesseractOcrExtractor>();
+        services.AddScoped<IVisionTextExtractor, OllamaVisionExtractor>();
         services.AddScoped<IDocumentTextExtractor, CompositeDocumentTextExtractor>();
 
         // AI content analysis services (scoped)
@@ -52,6 +67,7 @@ public static class AiServiceRegistration
         services.AddScoped<IWarrantyExtractor, OllamaWarrantyExtractor>();
         services.AddScoped<IMedicalRecordExtractor, OllamaMedicalRecordExtractor>();
         services.AddScoped<IFinancialRecordExtractor, OllamaFinancialRecordExtractor>();
+        services.AddScoped<IEmailImportanceClassifier, OllamaEmailClassifier>();
 
         // Progress notifier — no-op for workers (cross-process SignalR is post-MVP)
         services.AddSingleton<IProcessingProgressNotifier, NoOpProgressNotifier>();
@@ -61,6 +77,9 @@ public static class AiServiceRegistration
         services.AddSingleton<IQueryEmbeddingCache, QueryEmbeddingCache>();
         services.AddScoped<ISemanticSearchService, SemanticSearchService>();
         services.AddScoped<IQuestionAnswerService, OllamaQuestionAnswerer>();
+        services.AddScoped<IQuestionAnswerStreamService, OllamaQuestionAnswererStreaming>();
+        services.AddScoped<IQuestionCondenser, OllamaQuestionCondenser>();
+        services.AddScoped<IReadOnlyAgentService, OllamaReadOnlyAgent>();
 
         // Email ingestion
         services.AddScoped<IEmailIngestionService, GmailIngestionService>();

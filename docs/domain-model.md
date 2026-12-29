@@ -397,8 +397,8 @@ emlékeztetők az induláskor tüzelnek (lásd Reminder Engine doksi).
 | Mező | Típus | Megj. |
 |---|---|---|
 | Id | Guid (PK) | |
-| TaskId | Guid? (FK) | XOR DeadlineId |
-| DeadlineId | Guid? (FK) | XOR TaskId |
+| TaskId | Guid? (FK) | DeadlineId mellett nem tölthető ki; mindkettő lehet NULL |
+| DeadlineId | Guid? (FK) | TaskId mellett nem tölthető ki; mindkettő lehet NULL |
 | TriggerUtc | timestamptz | abszolút időpont |
 | OffsetMinutesBeforeDue | int? | ha relatív (pl. „1 nappal előtte”); generáláshoz a TriggerUtc kiszámítva |
 | RecurrenceRule | text? | RFC 5545 (RRULE) string; NULL = egyszeri |
@@ -409,13 +409,13 @@ emlékeztetők az induláskor tüzelnek (lásd Reminder Engine doksi).
 | EscalationLevel | int | 0 = elsődleges, 1 = első eszkaláció, … |
 | Origin | enum `Origin` | |
 
-**Relációk:** N:1 `Task` *XOR* `Deadline`.
+**Relációk:** Opcionális N:1 `Task` vagy `Deadline`; standalone esetben egyik sem (ADR-0011 D5).
 
 **Indexek:**
 - INDEX `(Status, TriggerUtc) WHERE Status = 'Scheduled'` — ütemező scan
 - INDEX `(TaskId)`; INDEX `(DeadlineId)`
 
-**Validáció:** `TaskId` és `DeadlineId` közül pontosan egy nem-NULL
+**Validáció:** `TaskId` és `DeadlineId` közül legfeljebb egy nem-NULL; mindkettő NULL megengedett
 (adatbázis-szintű CHECK); `TriggerUtc` UTC; ha `RecurrenceRule` van,
 RFC 5545 szerint parseolható (alkalmazás-szintű).
 
@@ -433,7 +433,7 @@ integráció-példányt.
 | Id | Guid (PK) | |
 | Name | text | „Gmail – kmarko.net” |
 | Kind | enum `SourceKind {Upload, GmailAccount, FileWatch}` | |
-| ConfigJson | jsonb | OAuth tokenek titkosítva, scope-ok, filter-szabályok |
+| ConfigJson | text | A teljes konfiguráció Data Protectionnel titkosított szövege |
 | IsActive | bool | |
 | LastSyncUtc | timestamptz? | |
 
@@ -441,9 +441,8 @@ integráció-példányt.
 
 **Indexek:** INDEX `(Kind, IsActive)`.
 
-**Validáció:** `ConfigJson` séma JSON-séma-validációval ellenőrzött a
-forrás-típus szerint; titkos mezők (refresh token) titkosítva tárolódnak
-(Data Protection API).
+**Tárolás:** a teljes JSON-konfiguráció Data Protection-titkosítást kap.
+A tárolt szöveg csak visszafejtés után értelmezhető JSON-ként.
 
 ---
 
@@ -723,7 +722,7 @@ EmailMessage ──N:1── Source
              ──1:N── Document  (mellékletek + body)
 
 Task     ──1:N── Reminder
-Deadline ──1:N── Reminder    (egy Reminder XOR Task/Deadline)
+Deadline ──1:N── Reminder    (egy Reminder legfeljebb egy Task/Deadline kapcsolattal)
 
 AiProcessingJob ──(polimorf)── Document | Note | EmailMessage
 AuditLog        ──N:1── UserAccount (gyenge)

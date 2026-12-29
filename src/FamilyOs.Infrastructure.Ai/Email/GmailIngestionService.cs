@@ -1,10 +1,12 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using FamilyOs.Application.Abstractions.Email;
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Abstractions.Security;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
@@ -20,6 +22,7 @@ public sealed partial class GmailIngestionService(
     IAuditLogger auditLogger,
     IHttpClientFactory httpClientFactory,
     IOptions<GmailOptions> gmailOptions,
+    ISourceConfigProtector configProtector,
     ILogger<GmailIngestionService> logger)
     : IEmailIngestionService
 {
@@ -69,7 +72,7 @@ public sealed partial class GmailIngestionService(
         LogGmailSyncStarted(logger, sourceId, source.Name);
 
         // 1. Parse refresh token from ConfigJson
-        var refreshToken = ParseRefreshToken(source.ConfigJson);
+        var refreshToken = await ParseRefreshTokenAsync(source, ct);
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
             return new EmailIngestionReport(0, 0, 0,
@@ -136,8 +139,11 @@ public sealed partial class GmailIngestionService(
 
             db.EmailMessages.Add(parsed);
 
-            // Queue AI processing job so Ollama workers can analyse the email
+            // Queue AI processing jobs so Ollama workers can analyse the email. ClassifyEmail runs
+            // independently of (and in parallel with) ExtractText — it targets EmailMessage columns
+            // only and does not participate in the Document pipeline finalization.
             db.AiProcessingJobs.Add(AiProcessingJob.CreateForEmailMessage(AiJobType.ExtractText, parsed.Id));
+            db.AiProcessingJobs.Add(AiProcessingJob.CreateForEmailMessage(AiJobType.ClassifyEmail, parsed.Id));
 
             inserted++;
         }
@@ -151,7 +157,7 @@ public sealed partial class GmailIngestionService(
             null,
             "Source",
             sourceId,
-            detailsJson: $"{{\"fetched\":{fetched},\"inserted\":{inserted},\"skipped\":{skipped}}}",
+            detailsJson: JsonSerializer.Serialize(new { fetched, inserted, skipped }),
             ct: ct);
 
         var report = new EmailIngestionReport(fetched, inserted, skipped, null);
@@ -161,8 +167,23 @@ public sealed partial class GmailIngestionService(
 
     // ----- Helpers ------------------------------------------------------------
 
-    private static string? ParseRefreshToken(string configJson)
+    private async Task<string?> ParseRefreshTokenAsync(Source source, CancellationToken ct)
     {
+        string configJson;
+        try
+        {
+            configJson = configProtector.Unprotect(source.ConfigJson);
+        }
+        catch (CryptographicException)
+        {
+            // Pre-encryption legacy record: ConfigJson is still plaintext. Use it as-is, then
+            // immediately re-encrypt so it's protected at rest from here on ("lazy re-encrypt" —
+            // no separate data migration needed).
+            configJson = source.ConfigJson;
+            source.UpdateConfig(configProtector.Protect(configJson));
+            await db.SaveChangesAsync(ct);
+        }
+
         try
         {
             using var doc = JsonDocument.Parse(configJson);

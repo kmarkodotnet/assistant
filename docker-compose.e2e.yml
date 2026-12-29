@@ -1,0 +1,48 @@
+# QA/E2E-only override (full_tests/ ellen futtatott Playwright-kör).
+# NEM alkalmazáskód-módosítás: kizárólag a futó konténerek env-konfigurációját
+# egészíti ki, hogy a valódi stack ellen tesztelhető legyen.
+#
+# 1) Auth__AllowedEmails__<n> indexelt env-kulcsokkal adjuk át az e2e teszt-
+#    fiókokat, mert az AllowlistService (src/FamilyOs.Infrastructure/Auth/
+#    AllowlistService.cs:12-13) `configuration.GetSection("Auth:AllowedEmails")
+#    .Get<string[]>()`-et hív, ami a .NET configuration-binder szabályai szerint
+#    CSAK indexelt al-kulcsokból (Auth:AllowedEmails:0, :1, ...) épít tömböt —
+#    egyetlen vesszővel tagolt string értékből (ALLOWED_EMAILS=a,b,c a
+#    docker-compose.yml-ben: `Auth__AllowedEmails: ${ALLOWED_EMAILS:-}`) NEM.
+#    Ez önmagában egy valós, a docs/qa/bugs-2026-12-28.md-ben jelentett hiba
+#    (BUG-5) — ez az override csak megkerüli a teszteléshez, nem javítja.
+# 2) DailyDigest / Ai:Insights gyors-ciklusú override-ok, hogy a BackgroundService/
+#    Hangfire ütemezésre ne kelljen órákat/napokat várni a teszt során.
+#
+# Használat: docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d
+# (szándékosan NEM docker-compose.override.yml a neve, hogy a sima `docker compose up` ne töltse be.)
+
+services:
+  # E2E: titkositas nelkuli mentes, hogy a REQ-OPS-03 teszt ne fuggjon egy valodi age-kulcstol
+  backup:
+    environment:
+      BACKUP_AGE_PUBKEY: ""
+
+  api:
+    environment:
+      # E2E: a rate limiter kikapcsolva — a tesztsorozat kérésrohama 429-et váltana ki, amire a
+      # frontend kijelentkeztet (CI-ben ez okozott bejelentkező-oldalra eső, flaky teszteket).
+      RateLimiting__Enabled: "false"
+      Auth__AllowedEmails__0: e2e-admin@test.local
+      Auth__AllowedEmails__1: e2e-adult@test.local
+      Auth__AllowedEmails__2: e2e-child@test.local
+
+  workers:
+    environment:
+      Auth__AllowedEmails__0: e2e-admin@test.local
+      Auth__AllowedEmails__1: e2e-adult@test.local
+      Auth__AllowedEmails__2: e2e-child@test.local
+      # DailyDigest: 1 perces poll + "mindig esedékes" helyi idő, hogy a
+      # REQ-DIGEST-03/04/05 tesztelhető legyen valós várakozással (ne napi 1x).
+      DailyDigest__PollInterval: "00:01:00"
+      DailyDigest__RunAtLocal: "00:00"
+      # Heti insight — alapértelmezésben kikapcsolt kapcsoló explicit bekapcsolása,
+      # hogy legalább a feature-flag viselkedés (REQ-INSIGHT-01 kikapcsolható) és a
+      # RBAC-szűrés tesztelhető legyen; a hétfő 08:00 UTC Hangfire-cron így sem
+      # váltható ki, azt a végső riportban dokumentáljuk mint lefedetlen maradék.
+      Ai__Insights__Enabled: "true"

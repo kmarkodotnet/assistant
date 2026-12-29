@@ -25,6 +25,15 @@ test-results
 # Full-stack integration tests — auth storage states contain sensitive cookies
 full_tests/.auth/
 
+# Coverage (ci/coverage-report, TD3) — collected/generated locally or in CI, never committed
+coverage/
+coverage-report/
+
+# DB dumps/backups — may contain real family data (documents, financial/medical records,
+# audit logs), never committed regardless of when/why they were taken
+scripts/*.dump
+*.cobertura.xml
+
 # Build results
 
 [Dd]ebug/
@@ -231,3 +240,8 @@ baseline.json
 .pnpm-store
 
 */dist/
+# Lokális compose-override (automatikusan betöltődne) — soha ne kerüljön repóba; az E2E-override neve docker-compose.e2e.yml
+docker-compose.override.yml
+
+# Playwright HTML riport (generalt) — a frontend/ gyokerebe is irhat
+frontend/playwright-report/

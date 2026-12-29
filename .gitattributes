@@ -1,0 +1,5 @@
+# Shell- es SQL-scriptek mindig LF-fel (Windows checkout CRLF-je a konteneren belul "bad interpreter"-t okoz — BUG-13)
+*.sh text eol=lf
+*.sql text eol=lf
+Makefile text eol=lf
+*.Dockerfile text eol=lf

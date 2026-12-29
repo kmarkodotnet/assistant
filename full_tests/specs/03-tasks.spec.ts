@@ -14,9 +14,18 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
   });
 
   test('UC04-1 feladat létrehozása UI-on keresztül', async ({ page }) => {
+    let idsBefore = new Set<string>();
+
     await test.step('Feladatok oldal megnyitása', async () => {
       await page.goto('/tasks');
       await expect(page.getByRole('heading', { name: 'Feladatok' })).toBeVisible();
+    });
+
+    await test.step('Meglévő feladat ID-k rögzítése (korábbi, esetleg nem törölt tesztadatok miatt)', async () => {
+      const resp = await page.request.get('/api/v1/tasks');
+      expect(resp.ok()).toBeTruthy();
+      const items = await resp.json() as Record<string, unknown>[];
+      idsBefore = new Set(items.map(t => t['id'] as string));
     });
 
     await test.step('Létrehozó dialog megnyitása', async () => {
@@ -36,18 +45,18 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
       await expect(page.getByRole('heading', { name: 'Új feladat', exact: true })).not.toBeVisible({ timeout: 5_000 });
     });
 
-    await test.step('Feladat megjelenik a kanban táblán', async () => {
-      await expect(page.getByText('E2E Teszt Feladat')).toBeVisible({ timeout: 10_000 });
-    });
-
-    await test.step('Feladat ID kinyerése API-n keresztül', async () => {
+    await test.step('Feladat ID kinyerése API-n keresztül (diff a korábbi listához képest)', async () => {
       const resp = await page.request.get('/api/v1/tasks');
       expect(resp.ok()).toBeTruthy();
       const items = await resp.json() as Record<string, unknown>[];
-      const found = items.find(t => t['title'] === 'E2E Teszt Feladat');
+      const found = items.find(t => !idsBefore.has(t['id'] as string) && t['title'] === 'E2E Teszt Feladat');
       expect(found, 'A létrehozott feladatot vissza kell adnia az API-nak').toBeTruthy();
       taskId = found!['id'] as string;
       console.log(`[UC04-1] taskId = ${taskId}`);
+    });
+
+    await test.step('Feladat megjelenik a kanban táblán', async () => {
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toContainText('E2E Teszt Feladat', { timeout: 10_000 });
     });
   });
 
@@ -56,11 +65,11 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
 
     await test.step('Feladatok oldal megnyitása', async () => {
       await page.goto('/tasks');
-      await expect(page.getByText('E2E Teszt Feladat')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toBeVisible({ timeout: 10_000 });
     });
 
     await test.step('Szerkesztő dialog megnyitása', async () => {
-      const card = page.getByText('E2E Teszt Feladat').locator('../..');
+      const card = page.locator(`[data-task-id="${taskId}"]`);
       await card.getByTestId('task-edit').click();
       await expect(page.getByRole('heading', { name: 'Feladat szerkesztése' })).toBeVisible();
     });
@@ -77,7 +86,7 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
     });
 
     await test.step('Módosított cím megjelenik a listán', async () => {
-      await expect(page.getByText('Módosított E2E Feladat')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toContainText('Módosított E2E Feladat', { timeout: 10_000 });
     });
   });
 
@@ -86,11 +95,11 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
 
     await test.step('Feladatok oldal megnyitása', async () => {
       await page.goto('/tasks');
-      await expect(page.getByText('Módosított E2E Feladat')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toBeVisible({ timeout: 10_000 });
     });
 
     await test.step('Feladat indítása (Open → InProgress)', async () => {
-      const card = page.getByText('Módosított E2E Feladat').locator('../..');
+      const card = page.locator(`[data-task-id="${taskId}"]`);
       await card.getByTestId('task-start').click();
     });
 
@@ -103,7 +112,7 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
     });
 
     await test.step('Kártya megjelenik Folyamatban oszlopban', async () => {
-      await expect(page.getByText('Módosított E2E Feladat')).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toBeVisible({ timeout: 5_000 });
     });
   });
 
@@ -112,11 +121,11 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
 
     await test.step('Feladatok oldal megnyitása', async () => {
       await page.goto('/tasks');
-      await expect(page.getByText('Módosított E2E Feladat')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toBeVisible({ timeout: 10_000 });
     });
 
     await test.step('Feladat befejezése (InProgress → Done)', async () => {
-      const card = page.getByText('Módosított E2E Feladat').locator('../..');
+      const card = page.locator(`[data-task-id="${taskId}"]`);
       await card.getByTestId('task-complete').click();
     });
 
@@ -129,7 +138,7 @@ test.describe('UC04 — Tasks CRUD & state machine @smoke', () => {
     });
 
     await test.step('Kártya megjelenik Kész oszlopban', async () => {
-      await expect(page.getByText('Módosított E2E Feladat')).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator(`[data-task-id="${taskId}"]`)).toBeVisible({ timeout: 5_000 });
     });
   });
 

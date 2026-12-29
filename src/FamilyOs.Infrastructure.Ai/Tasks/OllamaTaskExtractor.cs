@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Application.Common.Errors;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,14 @@ public sealed class OllamaTaskExtractor : ITaskExtractor
         LoggerMessage.Define<int>(LogLevel.Debug, new EventId(1, nameof(LogTasksFound)),
             "OllamaTaskExtractor: found {Count} tasks.");
 
+    private static readonly Action<ILogger, string, string?, string, Exception?> LogParseFailed =
+        LoggerMessage.Define<string, string?, string>(LogLevel.Warning, new EventId(2, nameof(LogParseFailed)),
+            "OllamaTaskExtractor: parse_failed for {PromptId} — {Error}. Response start: {Snippet}");
+
+    private static readonly Action<ILogger, int, int, Exception?> LogTruncated =
+        LoggerMessage.Define<int, int>(LogLevel.Debug, new EventId(3, nameof(LogTruncated)),
+            "OllamaTaskExtractor: document truncated ({Length} chars → head/tail window {WindowChars}).");
+
     public OllamaTaskExtractor(IAiProviderFactory providerFactory, ILogger<OllamaTaskExtractor> logger)
     {
         _providerFactory = providerFactory;
@@ -28,7 +37,9 @@ public sealed class OllamaTaskExtractor : ITaskExtractor
     {
         var provider = _providerFactory.GetProvider();
         var template = PromptTemplate.Load(PromptCatalog.ExtractTasks);
-        var truncated = documentText.Length > 12000 ? documentText[..12000] : documentText;
+        var truncated = AiTextWindow.HeadTail(documentText, headChars: 8000, tailChars: 4000, separator: "\n[…]\n");
+        if (truncated.Length != documentText.Length)
+            LogTruncated(_logger, documentText.Length, truncated.Length, null);
         var familyMembers = familyMemberNames.Count > 0
             ? string.Join(", ", familyMemberNames)
             : "(no family members)";
@@ -45,50 +56,50 @@ public sealed class OllamaTaskExtractor : ITaskExtractor
             PromptId: PromptCatalog.ExtractTasks,
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.ExtractTasks));
 
-        var completion = await provider.CompleteAsync(prompt, ct);
-        var results = ParseTasks(completion.Content);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
+        if (doc is null)
+        {
+            LogParseFailed(_logger, PromptCatalog.ExtractTasks, error, AiJsonResponse.Snippet(rawContent), null);
+            throw new AiParseFailedException($"parse_failed: {error} (PromptId={PromptCatalog.ExtractTasks})");
+        }
 
-        LogTasksFound(_logger, results.Count, null);
-        return results;
+        using (doc)
+        {
+            var results = ParseTasks(doc.RootElement);
+            LogTasksFound(_logger, results.Count, null);
+            return results;
+        }
     }
 
-    private static List<TaskSuggestion> ParseTasks(string json)
+    private static List<TaskSuggestion> ParseTasks(JsonElement root)
     {
         var suggestions = new List<TaskSuggestion>();
-        try
+
+        if (!root.TryGetProperty("tasks", out var tasksEl)
+            || tasksEl.ValueKind != JsonValueKind.Array)
+            return suggestions;
+
+        foreach (var item in tasksEl.EnumerateArray())
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
+            var title = item.TryGetProperty("title", out var t) ? t.GetString() : null;
+            var assignedToHint = item.TryGetProperty("assignedToHint", out var a) ? a.GetString() : null;
+            var description = item.TryGetProperty("description", out var d) ? d.GetString() : null;
+            var dueDateStr = item.TryGetProperty("dueDate", out var dd) ? dd.GetString() : null;
 
-            if (!root.TryGetProperty("tasks", out var tasksEl)
-                || tasksEl.ValueKind != JsonValueKind.Array)
-                return suggestions;
+            if (string.IsNullOrWhiteSpace(title))
+                continue;
 
-            foreach (var item in tasksEl.EnumerateArray())
+            DateOnly? dueDate = null;
+            if (!string.IsNullOrWhiteSpace(dueDateStr) && dueDateStr != "null")
             {
-                var title = item.TryGetProperty("title", out var t) ? t.GetString() : null;
-                var assignedToHint = item.TryGetProperty("assignedToHint", out var a) ? a.GetString() : null;
-                var description = item.TryGetProperty("description", out var d) ? d.GetString() : null;
-                var dueDateStr = item.TryGetProperty("dueDate", out var dd) ? dd.GetString() : null;
-
-                if (string.IsNullOrWhiteSpace(title))
-                    continue;
-
-                DateOnly? dueDate = null;
-                if (!string.IsNullOrWhiteSpace(dueDateStr) && dueDateStr != "null")
-                {
-                    if (DateOnly.TryParseExact(dueDateStr, "yyyy-MM-dd", out var parsed))
-                        dueDate = parsed;
-                }
-
-                var hint = string.IsNullOrWhiteSpace(assignedToHint) ? null : assignedToHint;
-                suggestions.Add(new TaskSuggestion(title, hint, dueDate, description));
+                if (DateOnly.TryParseExact(dueDateStr, "yyyy-MM-dd", out var parsed))
+                    dueDate = parsed;
             }
+
+            var hint = string.IsNullOrWhiteSpace(assignedToHint) ? null : assignedToHint;
+            suggestions.Add(new TaskSuggestion(title, hint, dueDate, description));
         }
-        catch (JsonException)
-        {
-            // Return empty on parse failure
-        }
+
         return suggestions;
     }
 }

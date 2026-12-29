@@ -11,7 +11,10 @@ import { apiPost, apiDelete, waitForDocumentProcessed, apiGet } from '../helpers
 import path from 'path';
 import fs from 'fs';
 
-test.describe('UC06 — Document reprocess', () => {
+// @ai: két teljes AI pipeline futást vár meg (Summarize/Embed Ollama-modellel). CI-ben
+// nincs Ollama, ezért a playwright-fullstack CI job --grep-invert @ai -vel kizárja ezt a
+// specet (lásd .github/workflows/ci.yml).
+test.describe('UC06 — Document reprocess @ai', () => {
   let docId: string;
 
   test.beforeAll(async ({ request }) => {

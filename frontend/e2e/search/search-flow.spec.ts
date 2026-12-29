@@ -39,7 +39,7 @@ test.describe('Keresés (Search) @smoke', () => {
   test('QA-S1-01 keresés oldal betölt, üres állapot szöveg látható', async ({ page }) => {
     await page.goto('/search');
 
-    await expect(page.getByText('Kérdezz bármit a dokumentumaidról')).toBeVisible();
+    await expect(page.getByTestId('search-empty-state')).toBeVisible();
     await expect(page.locator('[data-testid="search-input"]')).toBeVisible();
     await expect(page.locator('[data-testid="search-submit"]')).toBeVisible();
   });
@@ -113,7 +113,7 @@ test.describe('Keresés (Search) @smoke', () => {
 
     // History cleared → button disappears, empty state returns
     await expect(page.locator('[data-testid="search-clear-history"]')).not.toBeVisible();
-    await expect(page.getByText('Kérdezz bármit a dokumentumaidról')).toBeVisible();
+    await expect(page.getByTestId('search-empty-state')).toBeVisible();
   });
 
   // QA-S1-05: Keresés végrehajtása és találat megjelenítése
@@ -175,5 +175,135 @@ test.describe('Keresés (Search) @smoke', () => {
     // Short wait — search must NOT have been called
     await page.waitForTimeout(300);
     expect(searchCalled).toBe(false);
+  });
+
+  test('REQ-SRCH-04 Auto mód kiválasztása a kérésben is Auto módot küld (RRF hibrid)', async ({ page }) => {
+    let sentMode: string | undefined;
+    await page.route('**/api/v1/search', async route => {
+      if (route.request().method() === 'POST') {
+        sentMode = route.request().postDataJSON()?.mode;
+        await route.fulfill({ json: { ...searchResponse, modeUsed: 'Auto' } });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/search');
+    await expect(page.getByTestId('search-mode-select')).toHaveValue('Auto');
+    await page.getByTestId('search-input').fill('gázszámla');
+    await page.getByTestId('search-submit').click();
+
+    await expect.poll(() => sentMode).toBe('Auto');
+  });
+
+  test('REQ-SRCH-10 Agent ("Kutató asszisztens") mód kiválasztható és elküldhető', async ({ page }) => {
+    let sentMode: string | undefined;
+    await page.route('**/api/v1/search', async route => {
+      if (route.request().method() === 'POST') {
+        sentMode = route.request().postDataJSON()?.mode;
+        await route.fulfill({
+          json: { ...searchResponse, hits: [], answer: 'Agent-mód válasz forrással.', sources: ['doc-0001'], modeUsed: 'Agent' },
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/search');
+    await page.getByTestId('search-mode-select').selectOption('Agent');
+    await expect(page.getByTestId('search-mode-select')).toHaveValue('Agent');
+
+    await page.getByTestId('search-input').fill('Mi van a dokumentumaim között?');
+    await page.getByTestId('search-submit').click();
+
+    await expect.poll(() => sentMode).toBe('Agent');
+    await expect(page.getByTestId('chat-answer-text')).toContainText('Agent-mód válasz forrással.');
+  });
+
+  test('REQ-SRCH-05 a Q&A válasz forrás-hivatkozást jelenít meg (answer-sources)', async ({ page }) => {
+    await page.route('**/api/v1/search', async route => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          json: {
+            ...searchResponse,
+            hits: [],
+            answer: 'A gázszámla összege 12 345 Ft.',
+            answerSources: ['doc-0001', 'doc-0002'],
+            confidence: 0.87,
+            modeUsed: 'Qa',
+          },
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/search');
+    await page.getByTestId('search-mode-select').selectOption('Qa');
+    await page.getByTestId('search-input').fill('Mennyi a gázszámla?');
+    await page.getByTestId('search-submit').click();
+
+    await expect(page.getByTestId('chat-answer-text')).toContainText('12 345 Ft');
+    await expect(page.getByTestId('answer-sources')).toBeVisible();
+    await expect(page.getByTestId('answer-sources-count')).toContainText('2 dokumentum');
+  });
+
+  test('REQ-SRCH-07 többértelmű kérdésnél a rendszer tisztázó kártyát (clarify) jelenít meg válasz helyett', async ({ page }) => {
+    await page.route('**/api/v1/search', async route => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          json: {
+            ...searchResponse,
+            hits: [],
+            answer: null,
+            clarifyQuestion: 'Melyik gyerekre gondolsz — Annára vagy Bencére?',
+            clarifyOptions: [{ label: 'Anna' }, { label: 'Bence' }],
+            modeUsed: 'Qa',
+          },
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/search');
+    await page.getByTestId('search-input').fill('Mikor van a vizitje?');
+    await page.getByTestId('search-submit').click();
+
+    await expect(page.getByText('Melyik gyerekre gondolsz')).toBeVisible();
+    await expect(page.getByTestId('clarify-option')).toHaveCount(2);
+  });
+
+  test('REQ-SRCH-06 mentett keresések: lista, betöltés és törlés', async ({ page }) => {
+    let deletedId: string | undefined;
+    const savedList = [{ id: 'saved-1', name: 'Gázszámlák 2026', queryJson: JSON.stringify({ query: 'gázszámla', mode: 'Text' }) }];
+
+    await page.route('**/api/v1/search/saved**', async route => {
+      if (route.request().method() === 'DELETE') {
+        deletedId = route.request().url().split('/').pop();
+        await route.fulfill({ status: 204, body: '' });
+        return;
+      }
+      await route.fulfill({ json: savedList });
+    });
+    await page.route('**/api/v1/search', async route => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ json: searchResponse });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/search');
+    await page.getByTestId('search-saved-toggle').click();
+    await expect(page.getByTestId('search-saved-sidebar')).toBeVisible();
+    await expect(page.getByTestId('search-saved-item')).toHaveCount(1);
+    await expect(page.getByTestId('search-saved-item')).toContainText('Gázszámlák 2026');
+
+    await page.getByTestId('search-saved-load-btn').click();
+    await expect(page.getByTestId('search-input')).toHaveValue('gázszámla');
+
+    await page.getByTestId('search-saved-delete-btn').click();
+    await expect.poll(() => deletedId).toBe('saved-1');
   });
 });

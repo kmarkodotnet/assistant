@@ -27,7 +27,7 @@ import type {
   template: `
     <div
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      (click)="cancel.emit()"
+      (click)="cancelled.emit()"
     >
       <div
         class="bg-[var(--color-bg)] rounded-xl p-6 max-w-lg w-full shadow-xl mx-4 max-h-[90vh] overflow-y-auto"
@@ -123,7 +123,7 @@ import type {
 
           <!-- Buttons -->
           <div class="flex gap-3 justify-end pt-2">
-            <ui-button variant="ghost" type="button" (click)="cancel.emit()">
+            <ui-button variant="ghost" type="button" (click)="cancelled.emit()">
               Mégse
             </ui-button>
             <ui-button
@@ -144,7 +144,7 @@ export class DeadlineFormDialogComponent implements OnInit {
   deadline = input<DeadlineListItemDto | null>(null);
 
   save = output<CreateDeadlineRequest | PatchDeadlineRequest>();
-  cancel = output<void>();
+  cancelled = output<void>();
 
   private fb = inject(FormBuilder);
   private familyApi = inject(FamilyApiService);

@@ -35,10 +35,12 @@ async function smokeCheck(
   });
 
   if (expectedText) {
-    await test.step(`"${expectedText}" szöveg látható`, async () => {
+    await test.step(`"${expectedText}" cím látható`, async () => {
+      // Az oldal fejléce (h1) a stabil, egyedi forrás — a sidebar-nav és egyéb
+      // elemek is tartalmazhatják ugyanazt a szöveget (strict-mode ütközés).
       await expect(
-        page.getByText(expectedText, { exact: false }),
-        `${label}: "${expectedText}" szöveg megjelenik`
+        page.getByRole('heading', { name: expectedText, level: 1 }),
+        `${label}: "${expectedText}" cím megjelenik`
       ).toBeVisible({ timeout: 15_000 });
     });
   }
@@ -101,15 +103,15 @@ test.describe('UI Smoke — oldalak betöltési ellenőrzése @smoke', () => {
     });
   });
 
-  test('/admin/ai-jobs betölt (admin felhasználóval)', async ({ page }) => {
-    await smokeCheck(page, '/admin/ai-jobs', 'Admin AI Jobs');
+  test('/admin/jobs betölt (admin felhasználóval)', async ({ page }) => {
+    await smokeCheck(page, '/admin/jobs', 'Admin AI Jobs');
     await test.step('"Automatikus frissítés" felirat látható', async () => {
       await expect(page.getByText('Automatikus frissítés: 30 mp')).toBeVisible({ timeout: 15_000 });
     });
   });
 
-  test('/admin/audit-log betölt (admin felhasználóval)', async ({ page }) => {
-    await smokeCheck(page, '/admin/audit-log', 'Admin Audit Log');
+  test('/admin/audit betölt (admin felhasználóval)', async ({ page }) => {
+    await smokeCheck(page, '/admin/audit', 'Admin Audit Log');
   });
 
   test('/settings betölt hiba nélkül', async ({ page }) => {

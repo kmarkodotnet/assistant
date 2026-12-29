@@ -1,7 +1,9 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Persistence;
+using FamilyOs.Application.Abstractions.Security;
 using FamilyOs.Application.Common.Abstractions;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
@@ -29,18 +31,32 @@ public sealed class GmailIngestionServiceTests
         IFamilyOsDbContext db,
         IAuditLogger? auditLogger = null,
         IHttpClientFactory? httpFactory = null,
-        GmailOptions? gmailOpts = null)
+        GmailOptions? gmailOpts = null,
+        ISourceConfigProtector? configProtector = null)
     {
         auditLogger ??= Substitute.For<IAuditLogger>();
         httpFactory ??= Substitute.For<IHttpClientFactory>();
         gmailOpts ??= new GmailOptions { ClientId = "test-client-id", ClientSecret = "test-secret" };
+        configProtector ??= BuildPassthroughProtector();
 
         return new GmailIngestionService(
             db,
             auditLogger,
             httpFactory,
             Options.Create(gmailOpts),
+            configProtector,
             NullLogger<GmailIngestionService>.Instance);
+    }
+
+    /// <summary>Identity protector — existing tests store plaintext ConfigJson and don't
+    /// exercise the encryption round-trip itself (that's covered by SourceConfigProtector
+    /// tests / lazy re-encrypt tests below).</summary>
+    private static ISourceConfigProtector BuildPassthroughProtector()
+    {
+        var protector = Substitute.For<ISourceConfigProtector>();
+        protector.Protect(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
+        protector.Unprotect(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
+        return protector;
     }
 
     private static IFamilyOsDbContext BuildDbContextWithSource(Source? source)
@@ -318,9 +334,11 @@ public sealed class GmailIngestionServiceTests
         insertedMessages[0].FromAddress.Should().Be("sender@example.com");
         insertedMessages[0].BodyText.Should().Be("plain body");
 
-        insertedJobs.Should().HaveCount(1);
-        insertedJobs[0].JobType.Should().Be(AiJobType.ExtractText);
-        insertedJobs[0].TargetType.Should().Be(JobTargetType.EmailMessage);
+        // ClassifyEmail is enqueued alongside ExtractText for every new EmailMessage (contract §1.1).
+        insertedJobs.Should().HaveCount(2);
+        insertedJobs.Should().Contain(j => j.JobType == AiJobType.ExtractText && j.TargetType == JobTargetType.EmailMessage);
+        insertedJobs.Should().Contain(j => j.JobType == AiJobType.ClassifyEmail && j.TargetType == JobTargetType.EmailMessage);
+        insertedJobs.Should().OnlyContain(j => j.TargetId == insertedMessages[0].Id);
 
         await db.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -397,14 +415,17 @@ public sealed class GmailIngestionServiceTests
             source.Id, "msg-old", "a@b.com", "c@d.com", "Old", DateTime.UtcNow, false);
 
         var db = Substitute.For<IFamilyOsDbContext>();
-        db.Sources.Returns(MockDbSet.Create(new List<Source> { source }));
-        db.EmailMessages.Returns(MockDbSet.Create(new List<EmailMessage> { existingMsg }));
+        var sourcesSet = MockDbSet.Create(new List<Source> { source });
+        db.Sources.Returns(sourcesSet);
+        var emailSet = MockDbSet.Create(new List<EmailMessage> { existingMsg });
+        db.EmailMessages.Returns(emailSet);
+        var jobSet = MockDbSet.Create(new List<AiProcessingJob>());
+        db.AiProcessingJobs.Returns(jobSet);
+        db.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         var insertedMessages = new List<EmailMessage>();
         db.EmailMessages.When(s => s.Add(Arg.Any<EmailMessage>()))
             .Do(c => insertedMessages.Add(c.Arg<EmailMessage>()));
-        db.AiProcessingJobs.Returns(MockDbSet.Create(new List<AiProcessingJob>()));
-        db.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         var handler = new StubHttpHandler();
         handler.Enqueue(HttpStatusCode.OK, TokenJson());
@@ -449,8 +470,38 @@ public sealed class GmailIngestionServiceTests
             null,
             "Source",
             source.Id,
-            detailsJson: Arg.Any<string>(),
-            ct: Arg.Any<CancellationToken>());
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Is<string?>(json => json != null && json.Contains("\"fetched\"") && json.Contains("\"inserted\"")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAsync_LegacyPlaintextConfigJson_ReEncryptsAndSucceeds()
+    {
+        // Arrange — Unprotect throws (simulating a pre-encryption plaintext ConfigJson record);
+        // the service should fall back to using the raw content, then write it back encrypted.
+        var source = CreateGmailSource(); // ConfigJson = {"refresh_token":"rt-test"}
+        var db = BuildDbContextWithSource(source);
+
+        var protector = Substitute.For<ISourceConfigProtector>();
+        protector.Unprotect(Arg.Any<string>())
+            .Returns(_ => throw new CryptographicException("simulated legacy plaintext payload"));
+        protector.Protect(Arg.Any<string>()).Returns(ci => $"ENC[{ci.Arg<string>()}]");
+
+        var handler = new StubHttpHandler();
+        handler.Enqueue(HttpStatusCode.OK, TokenJson());
+        handler.Enqueue(HttpStatusCode.OK, MessageListJson()); // empty list
+
+        var svc = BuildService(db, httpFactory: BuildFactory(handler), configProtector: protector);
+
+        // Act
+        var report = await svc.SyncAsync(source.Id, CancellationToken.None);
+
+        // Assert — sync still succeeded using the legacy plaintext token, and the record was
+        // immediately re-encrypted in place.
+        report.Error.Should().BeNull();
+        source.ConfigJson.Should().Be("ENC[{\"refresh_token\":\"rt-test\"}]");
     }
 
     [Fact]

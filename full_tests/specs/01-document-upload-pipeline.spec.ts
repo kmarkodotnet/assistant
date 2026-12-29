@@ -15,7 +15,10 @@ import fs from 'fs';
 
 const SAMPLE = path.join(__dirname, '..', 'fixtures', 'sample.txt');
 
-test.describe('UC01 + UC07 — Document upload & AI pipeline @smoke', () => {
+// @ai: Summarize/Embed lépés valódi Ollama-modellt igényel (ExtractText → DetectLanguage →
+// Summarize → Embed). CI-ben nincs Ollama, ezért a playwright-fullstack CI job
+// --grep-invert @ai -vel kizárja ezt a specet (lásd .github/workflows/ci.yml).
+test.describe('UC01 + UC07 — Document upload & AI pipeline @smoke @ai', () => {
   let docId: string;
 
   test.afterAll(async ({ request }) => {

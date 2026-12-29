@@ -20,7 +20,7 @@ a saját, lokálisan tárolt adatokra hivatkozva.
 
 A megközelítés **privacy-first**: az alapértelmezett modell egy
 lokális futtatású LLM (Ollama; default `llama3.2:3b`, erős hardveren
-`gpt-oss:20b` — ADR-0006), külső AI szolgáltató az MVP-ben egyáltalán
+`qwen3-coder:30b` — ADR-0006), külső AI szolgáltató az MVP-ben egyáltalán
 nem hívható (kódba égetett LocalOnly kapu). Az érzékeny családi
 adatok soha nem hagyják el a háztartást a felhasználó tudta nélkül.
 
@@ -215,7 +215,7 @@ A „kész és működik” objektíven mérhető:
   sliding session a már bejelentkezett eszközökön mérsékli. Vészhelyzeti
   helyi auth-fallback nem MVP.
 - **AI-modell alapértelmezés:** `llama3.2:3b` (fut 4–8 GB RAM-on);
-  erős hardveren `gpt-oss:20b` konfigurálható a jobb magyar minőségért
+  erős hardveren `qwen3-coder:30b` az alapértelmezés (ADR-0006 v2)
   ([ADR-0006](decisions/ADR-0006-ai-modell-llama32.md)).
 - **Magyar nyelv mindenhol:** a UI, a kérdés-válasz és a feldolgozott
   **dokumentumok is magyar nyelvűek**. Többnyelvű dokumentum-feldolgozás
@@ -231,7 +231,7 @@ A „kész és működik” objektíven mérhető:
 | Mobil ↔ lokális AI kapcsolat | **Csak LAN.** A mobil eszközök csak otthon, helyi hálózaton érik el az AI-szervert. Távoli/VPN elérés nem cél. | [ADR-0003](decisions/ADR-0003-mobil-csak-lan.md) |
 | Email integráció | **Gmail API** (OAuth 2.0), nem IMAP. | [ADR-0004](decisions/ADR-0004-email-gmail-api.md) |
 | Login flow | Kliens-oldali Google id_token POST; nincs login-redirect. | [ADR-0005](decisions/ADR-0005-auth-flow-id-token.md) |
-| AI-modell | Default `llama3.2:3b`; `gpt-oss:20b` opció erős hardveren. | [ADR-0006](decisions/ADR-0006-ai-modell-llama32.md) |
+| AI-modell | Default `llama3.2:3b`; `qwen3-coder:30b` az erős gép alapértelmezése. | [ADR-0006](decisions/ADR-0006-ai-modell-llama32.md) |
 | Child RBAC | Csak olvasás; láthatóság = hozzá kötött, nem-privát rekordok. | [ADR-0007](decisions/ADR-0007-child-szerepkor-rbac.md) |
 | Workers realtime | MVP-ben nincs cross-process push; polling/refresh. | [ADR-0008](decisions/ADR-0008-workers-realtime-jelzes.md) |
 | Reminder-generálás | Deadline-jóváhagyáskor; egy reminder = egy csatorna. | [ADR-0009](decisions/ADR-0009-reminder-generalas-es-csatorna.md) |

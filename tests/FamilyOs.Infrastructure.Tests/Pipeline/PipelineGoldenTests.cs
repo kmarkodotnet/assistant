@@ -48,16 +48,17 @@ public sealed class PipelineGoldenTests
         // Arrange
         var responses = new Dictionary<string, string>
         {
-            [PromptCatalog.Classify] = "{\"topics\": [\"Biztosítás\"], \"tags\": [\"axa\", \"kötelező\"], \"facetType\": \"Financial\"}",
+            [PromptCatalog.Classify] = "{\"topicSlug\": \"biztositas\", \"tags\": [\"axa\", \"kötelező\"], \"facetType\": \"Financial\"}",
         };
         var factory = CreateFactoryWithStub(responses);
         var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
+        var candidateTopics = new[] { new TopicCandidate("biztositas", "Biztosítás") };
 
         // Act
-        var result = await classifier.ClassifyAsync("Biztosítási dokumentum szövege.");
+        var result = await classifier.ClassifyAsync("Biztosítási dokumentum szövege.", candidateTopics);
 
         // Assert
-        result.Topics.Should().ContainSingle("Biztosítás");
+        result.TopicSlug.Should().Be("biztositas");
         result.Tags.Should().Contain("axa");
         result.Tags.Should().Contain("kötelező");
         result.FacetType.Should().Be("Financial");
@@ -69,13 +70,13 @@ public sealed class PipelineGoldenTests
         // Arrange
         var responses = new Dictionary<string, string>
         {
-            [PromptCatalog.Classify] = "{\"topics\": [], \"tags\": [\"általános\"], \"facetType\": \"null\"}",
+            [PromptCatalog.Classify] = "{\"topicSlug\": null, \"tags\": [\"általános\"], \"facetType\": \"null\"}",
         };
         var factory = CreateFactoryWithStub(responses);
         var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
 
         // Act
-        var result = await classifier.ClassifyAsync("Általános dokumentum.");
+        var result = await classifier.ClassifyAsync("Általános dokumentum.", []);
 
         // Assert
         result.FacetType.Should().BeNull();
@@ -198,6 +199,49 @@ public sealed class PipelineGoldenTests
     }
 
     [Fact]
+    public async Task Pipeline_WithStubProvider_FencedJsonResponse_ParsesSuccessfully()
+    {
+        // Arrange (F3): the model wraps the JSON in a ```json fence with surrounding prose —
+        // AiJsonResponse (via JsonBlockExtractor) must strip that, unlike the raw
+        // JsonDocument.Parse this extractor used before F3.
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.Classify] = "Itt az eredmény:\n```json\n" +
+                "{\"topicSlug\": \"iskola\", \"tags\": [], \"facetType\": \"null\"}\n```\nRemélem segít!",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var classifier = new OllamaDocumentClassifier(factory, NullLogger<OllamaDocumentClassifier>.Instance);
+        var candidateTopics = new[] { new TopicCandidate("iskola", "Iskola") };
+
+        // Act
+        var result = await classifier.ClassifyAsync("Iskolai értesítő szövege.", candidateTopics);
+
+        // Assert
+        result.TopicSlug.Should().Be("iskola");
+        result.FacetType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Pipeline_WithStubProvider_TrulyUnparseableResponse_ThrowsAiParseFailedException()
+    {
+        // Arrange (F3): a structured extractor (unlike the summarizer/QA/email graceful
+        // fallbacks) has no safe "empty" default — an empty result would be indistinguishable
+        // from "genuinely no deadlines found", so it must throw instead.
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.ExtractDeadlines] = "Sajnálom, nem tudok határidőt találni ebben a dokumentumban.",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var extractor = new OllamaDeadlineExtractor(factory, NullLogger<OllamaDeadlineExtractor>.Instance);
+
+        // Act
+        var act = () => extractor.ExtractAsync("Dokumentum", DateOnly.FromDateTime(DateTime.UtcNow));
+
+        // Assert
+        await act.Should().ThrowAsync<FamilyOs.Application.Common.Errors.AiParseFailedException>();
+    }
+
+    [Fact]
     public async Task Pipeline_WithStubProvider_InvalidJson_ReturnsSafeDefault()
     {
         // Arrange
@@ -214,6 +258,52 @@ public sealed class PipelineGoldenTests
         // Assert: should not throw, returns raw content as fallback
         result.Should().NotBeNull();
         result.Summary.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task Pipeline_WithStubProvider_CondensesFollowUpQuestion()
+    {
+        // Arrange (07-llm-melyebb-integracio A1)
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.CondenseQuestion] = "{\"rewrittenQuestion\": \"Mikor jár le a Ford biztosítása?\"}",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var condenser = new OllamaQuestionCondenser(factory, NullLogger<OllamaQuestionCondenser>.Instance);
+        var conversation = new[]
+        {
+            new FamilyOs.Application.Search.Dtos.ConversationTurn(
+                "Mikor jár le a Toyota biztosítása?", "2026-09-14-én jár le.", ["chunk-1"]),
+        };
+
+        // Act
+        var result = await condenser.CondenseAsync("És a Fordé?", conversation);
+
+        // Assert
+        result.Should().Be("Mikor jár le a Ford biztosítása?");
+    }
+
+    [Fact]
+    public async Task Pipeline_WithStubProvider_CondenseInvalidJson_FallsBackToOriginalQuestion()
+    {
+        // Arrange
+        var responses = new Dictionary<string, string>
+        {
+            [PromptCatalog.CondenseQuestion] = "This is not valid JSON",
+        };
+        var factory = CreateFactoryWithStub(responses);
+        var condenser = new OllamaQuestionCondenser(factory, NullLogger<OllamaQuestionCondenser>.Instance);
+        var conversation = new[]
+        {
+            new FamilyOs.Application.Search.Dtos.ConversationTurn("Q", "A", []),
+        };
+
+        // Act
+        var result = await condenser.CondenseAsync("És a Fordé?", conversation);
+
+        // Assert: parse failure must never throw — falls back to the original question so
+        // retrieval still runs (rather than surfacing an empty/broken query downstream).
+        result.Should().Be("És a Fordé?");
     }
 
     /// <summary>

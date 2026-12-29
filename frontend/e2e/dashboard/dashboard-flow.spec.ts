@@ -47,4 +47,31 @@ test.describe('Dashboard @smoke', () => {
     await expect(page.getByText('Nincs jóváhagyásra váró javaslat.')).toBeVisible();
     await expect(page.getByText('Nincs dokumentum.')).toBeVisible();
   });
+
+  test('REQ-DASH-02 lecsúszott összesítő szekció megjeleníti a tételeket data-testid-vel', async ({ page }) => {
+    await mockAuth(page, adminUser);
+    await mockJson(page, '**/api/v1/dashboard', dashboardData);
+
+    await page.goto('/');
+
+    await expect(page.getByTestId('dashboard-overdue-section')).toBeVisible();
+    await expect(page.getByTestId('dashboard-overdue-item')).toHaveCount(1);
+    await expect(page.getByTestId('dashboard-overdue-item')).toContainText('Gázóra leolvasás');
+  });
+
+  test('REQ-DASH-02 üres lecsúszott-lista esetén üres-állapot üzenet látszik', async ({ page }) => {
+    await mockAuth(page, adminUser);
+    await mockJson(page, '**/api/v1/dashboard', {
+      upcomingDeadlines: [],
+      overdueReminders: [],
+      pendingSuggestions: { tasks: 0, deadlines: 0, tags: 0, topics: 0, total: 0 },
+      recentDocuments: [],
+      savedSearches: [],
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByTestId('dashboard-overdue-empty')).toBeVisible();
+    await expect(page.getByTestId('dashboard-overdue-item')).toHaveCount(0);
+  });
 });

@@ -8,7 +8,7 @@ import { AiJobsApiService, QueueStatEntry } from '../services/ai-jobs.api';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="bg-white border border-[var(--color-border)] rounded-xl p-4">
+    <div class="bg-white border border-[var(--color-border)] rounded-xl p-4" data-testid="queue-stats">
       <h2 class="text-sm font-semibold mb-3 text-[var(--color-text-muted)]">
         Sor állapot <span class="text-xs font-normal">(10 mp-ként frissül)</span>
       </h2>

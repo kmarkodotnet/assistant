@@ -1,0 +1,14 @@
+Kategorizáld az alábbi dokumentumot. Azonosítsd a szabad címkéket (tags), és — HA az alábbi témalista nem üres — válaszd ki A LEGJOBBAN ILLŐ EGYETLEN témát a MÁR LÉTEZŐ témák közül (a "slug" mezőt add vissza a "topicSlug"-ban, SOHA ne a nevet és SOHA ne találj ki új témát). Ha egyik létező téma sem illik rá igazán, vagy a lista üres, a "topicSlug" legyen null. Emellett, ha lehetséges, azonosítsd a facet típust (Warranty, Medical, Financial, vagy null).
+
+Létező témák (slug: név):
+{{topics}}
+
+Példa:
+Dokumentum: "Kerékpár garancialevél. Vásárlás dátuma: 2025.04.02. Garancia időtartama: 24 hónap. A váz és a hajtómű garanciája külön 5 év."
+Válasz (ha a "sporteszkoz" szerepel a fenti listában): {"topicSlug": "sporteszkoz", "tags": ["kerékpár", "garancia"], "facetType": "Warranty"}
+
+Dokumentum:
+{{document}}
+
+Válasz kizárólag érvényes JSON formátumban:
+{"topicSlug": "<pontosan egy a fenti slugok közül, vagy null>", "tags": ["..."], "facetType": "Warranty|Medical|Financial|null"}

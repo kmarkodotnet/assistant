@@ -17,12 +17,22 @@ import { Subscription } from 'rxjs';
 import { SearchFacade } from './services/search.facade';
 import { ChatUserMessageComponent } from './components/chat-user-message.component';
 import { ChatAnswerMessageComponent } from './components/chat-answer-message.component';
-import type { SearchMode, SearchRequest } from './models/search.dto';
+import { ToolCallProposalCardComponent } from './components/tool-call-proposal-card.component';
+import { ToolCallBatchProposalCardComponent } from './components/tool-call-batch-proposal-card.component';
+import { ClarifyCardComponent } from './components/clarify-card.component';
+import type { SearchMode, SearchRequest, ToolCallBatchProposal } from './models/search.dto';
 
 @Component({
   selector: 'app-search-page',
   standalone: true,
-  imports: [FormsModule, ChatUserMessageComponent, ChatAnswerMessageComponent],
+  imports: [
+    FormsModule,
+    ChatUserMessageComponent,
+    ChatAnswerMessageComponent,
+    ToolCallProposalCardComponent,
+    ToolCallBatchProposalCardComponent,
+    ClarifyCardComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col h-full max-h-[calc(100vh-4rem)]">
@@ -39,6 +49,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
             >Előzmények törlése</button>
           }
           <button
+            data-testid="search-saved-toggle"
             class="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] transition-colors"
             [class.bg-primary-50]="showSaved()"
             [class.text-primary-700]="showSaved()"
@@ -60,7 +71,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
           >
             @if (facade.history().length === 0 && !facade.loading()) {
               <!-- Empty state -->
-              <div class="flex flex-col items-center justify-center h-full text-center py-16">
+              <div class="flex flex-col items-center justify-center h-full text-center py-16" data-testid="search-empty-state">
                 <svg class="w-12 h-12 text-[var(--color-text-muted)] mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                   <path stroke-linecap="round" stroke-linejoin="round"
                     d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z" />
@@ -71,7 +82,33 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
             } @else {
               @for (entry of facade.history(); track entry.timestamp) {
                 <app-chat-user-message [query]="entry.query" />
-                <app-chat-answer-message [response]="entry.response" />
+                <app-chat-answer-message [response]="entry.response" [streaming]="!!entry.streaming" />
+                @if (entry.response.toolCallProposal; as proposal) {
+                  <app-tool-call-proposal-card
+                    [proposal]="proposal"
+                    [status]="entry.toolCallStatus ?? 'pending'"
+                    [result]="entry.toolCallResult ?? null"
+                    (confirm)="facade.confirmToolCall(proposal.proposalToken)"
+                    (reject)="facade.rejectToolCall(proposal.proposalToken)"
+                  />
+                }
+                @if (entry.response.toolCallProposalBatch; as batchProposal) {
+                  <app-tool-call-batch-proposal-card
+                    [proposal]="batchProposal"
+                    [status]="entry.toolCallBatchStatus ?? 'pending'"
+                    [results]="entry.toolCallBatchResults ?? null"
+                    (confirm)="facade.confirmToolCallBatch(batchTokens(batchProposal))"
+                    (reject)="facade.rejectToolCallBatch(batchTokens(batchProposal))"
+                  />
+                }
+                @if (entry.response.clarifyQuestion; as question) {
+                  <app-clarify-card
+                    [question]="question"
+                    [options]="entry.response.clarifyOptions ?? []"
+                    [answered]="!!entry.clarifyAnswered"
+                    (optionChosen)="facade.chooseClarifyOption(entry, $event)"
+                  />
+                }
               }
 
               <!-- Loading indicator (after last user message) -->
@@ -104,6 +141,8 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
                   <option value="Semantic">Szemantikus</option>
                   <option value="Qa">Q&A</option>
                   <option value="Filter">Szűrő</option>
+                  <option value="Command">Parancs</option>
+                  <option value="Agent">Kutató asszisztens</option>
                 </select>
               </div>
 
@@ -139,23 +178,25 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
 
         <!-- Saved searches sidebar -->
         @if (showSaved()) {
-          <div class="w-72 shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col overflow-hidden">
+          <div class="w-72 shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col overflow-hidden" data-testid="search-saved-sidebar">
             <div class="px-3 py-3 border-b border-[var(--color-border)]">
               <p class="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Mentett keresések</p>
             </div>
             <div class="flex-1 overflow-y-auto p-3 space-y-2">
               @if (facade.savedSearches().length === 0) {
-                <p class="text-xs text-[var(--color-text-muted)] text-center py-6">Még nincs mentett keresés</p>
+                <p class="text-xs text-[var(--color-text-muted)] text-center py-6" data-testid="search-saved-empty">Még nincs mentett keresés</p>
               } @else {
                 @for (saved of facade.savedSearches(); track saved.id) {
-                  <div class="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
+                  <div class="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3" data-testid="search-saved-item">
                     <p class="text-sm font-medium leading-snug mb-2 truncate">{{ saved.name }}</p>
                     <div class="flex items-center gap-1">
                       <button
+                        data-testid="search-saved-load-btn"
                         class="flex-1 px-2 py-1 text-xs rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 transition-colors"
                         (click)="loadSaved(saved.queryJson)"
                       >Betöltés</button>
                       <button
+                        data-testid="search-saved-delete-btn"
                         class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 hover:bg-danger-50 transition-colors"
                         (click)="facade.deleteSaved(saved.id)"
                       >Törlés</button>
@@ -169,6 +210,7 @@ import type { SearchMode, SearchRequest } from './models/search.dto';
             @if (queryText().trim()) {
               <div class="p-3 border-t border-[var(--color-border)]">
                 <button
+                  data-testid="search-save-current-btn"
                   class="w-full px-3 py-2 text-xs rounded-xl border border-dashed border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-primary-400 hover:text-primary-600 transition-colors"
                   (click)="promptSave()"
                 >+ Aktuális keresés mentése</button>
@@ -194,6 +236,10 @@ export class SearchPage implements OnInit, AfterViewInit, OnDestroy {
 
   canSubmit = computed(() => this.queryText().trim().length > 0 && !this.facade.loading());
 
+  batchTokens(batch: ToolCallBatchProposal): string[] {
+    return batch.items.map(i => i.proposalToken);
+  }
+
   private scrollEffect = effect(() => {
     // Re-run whenever history or loading changes
     const _h = this.facade.history();
@@ -202,11 +248,21 @@ export class SearchPage implements OnInit, AfterViewInit, OnDestroy {
     requestAnimationFrame(() => this.scrollToBottom());
   });
 
+  private static readonly validModes: readonly SearchMode[] =
+    ['Auto', 'Filter', 'Text', 'Semantic', 'Qa', 'Command', 'Agent'];
+
   ngOnInit(): void {
     this.facade.loadSaved();
     this.paramSub = this.route.queryParamMap.subscribe(params => {
       const q = params.get('q')?.trim();
       if (q) {
+        // Optional ?mode= (07-llm-melyebb-integracio C3 — a weekly-insight deep link forces
+        // Command mode, since Auto never classifies into Command on its own). Falls back to
+        // the current selectedMode (Auto by default) for any other/missing/invalid value.
+        const modeParam = params.get('mode');
+        if (modeParam && (SearchPage.validModes as string[]).includes(modeParam)) {
+          this.selectedMode = modeParam as SearchMode;
+        }
         this.queryText.set(q);
         void this.submit();
         void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });

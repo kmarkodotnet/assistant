@@ -20,7 +20,7 @@ public sealed class QueryEmbeddingCache : IQueryEmbeddingCache
         if (_cache.TryGetValue(key, out float[]? cached))
             return cached!;
 
-        var embedding = await _embedder.EmbedAsync(query, ct);
+        var embedding = await _embedder.EmbedAsync(query, EmbeddingPurpose.Query, ct);
         _cache.Set(key, embedding, TimeSpan.FromHours(1));
         return embedding;
     }

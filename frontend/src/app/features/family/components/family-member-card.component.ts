@@ -10,7 +10,7 @@ import type { FamilyMemberDto } from '../models/family-member.dto';
   imports: [TranslateModule, CardComponent, BadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-card>
+    <ui-card [attr.data-member-id]="member().id">
       <div class="flex items-start justify-between gap-4">
         <div>
           <p class="font-semibold" data-testid="family-card-name">{{ member().displayName }}</p>

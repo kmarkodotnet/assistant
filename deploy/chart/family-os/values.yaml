@@ -1,0 +1,229 @@
+# Family OS — Helm values
+# Titok SOHA nem kerül ide. Lásd docs/deploy-kubernetes.md a secret létrehozásához.
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+# - name: regcred
+
+image:
+  registry: ""           # pl. ghcr.io/sajat-szervezet — üresen hagyva helyi/registry nélküli image név
+  tag: ""                 # üresen hagyva .Chart.AppVersion-t használ; CI-ben a git SHA
+  pullPolicy: IfNotPresent
+
+# ---------------------------------------------------------------------------
+# API (.NET ASP.NET Core)
+# ---------------------------------------------------------------------------
+api:
+  replicaCount: 1
+  image:
+    repository: family-os-api
+  service:
+    port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 750m
+      memory: 768Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  probes:
+    livenessPath: /healthz/live
+    readinessPath: /healthz/ready
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 3
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1654
+    runAsGroup: 1654
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Workers (.NET Hangfire háttérfeldolgozó — nincs HTTP végpontja)
+# ---------------------------------------------------------------------------
+workers:
+  replicaCount: 1
+  image:
+    repository: family-os-workers
+  resources:
+    requests:
+      cpu: 200m
+      memory: 384Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  probes:
+    # Nincs HTTP szerver a Workers processben — exec-probe a dotnet process meglétére.
+    processMatch: FamilyOs.Workers.dll
+    initialDelaySeconds: 20
+    periodSeconds: 15
+    failureThreshold: 3
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1654
+    runAsGroup: 1654
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Web (Angular + nginx)
+# ---------------------------------------------------------------------------
+web:
+  replicaCount: 2
+  image:
+    repository: family-os-web
+  service:
+    port: 80
+    targetPort: 8080   # nginx a konténeren belül nem-privilegizált 8080-on fut (non-root)
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  probes:
+    path: /
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Ingress — opcionális. Alapértelmezésben kikapcsolva; a web Service ClusterIP-n belül
+# önmagában is elérhető (pl. port-forward-dal, vagy saját ingress-szel kézzel).
+ingress:
+  enabled: false
+  className: "nginx"
+  annotations: {}
+  host: family-os.example.com
+  tls:
+    enabled: false
+    secretName: ""   # meglévő kubernetes.io/tls Secret neve — SOHA ne generálj itt certet
+
+# ---------------------------------------------------------------------------
+# PostgreSQL — vagy egyszerű, bitnami-mentes StatefulSet (demóhoz/kisüzemhez),
+# vagy postgres.external=true esetén saját/managed Postgresre mutat a chart.
+# ---------------------------------------------------------------------------
+postgres:
+  external: false
+  image: pgvector/pgvector:pg16
+  database: family_os
+  migratorUser: family_migrator
+  appUser: family_app
+  # Csak postgres.external=true esetén használt — ekkor a connection stringek ezt a hostot
+  # célozzák a beépített StatefulSet helyett.
+  externalHost: ""
+  externalPort: 5432
+  port: 5432
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClassName: ""
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+
+# ---------------------------------------------------------------------------
+# Perzisztens tárolás — dokumentumok + ASP.NET Core Data Protection kulcsok.
+# FIGYELEM: api.replicaCount > 1 esetén ezeket minden API/Workers podnak egyszerre,
+# írásra kell tudnia csatolni → ReadWriteMany-t támogató StorageClass kell (NFS, CephFS,
+# Azure Files, EFS stb.). Ha nincs ilyen storageClass, állítsd api.replicaCount=1-re,
+# vagy accessMode=ReadWriteOnce mellett egyetlen node-ra kötött podAffinity-vel.
+# Részletek: docs/deploy-kubernetes.md
+# ---------------------------------------------------------------------------
+persistence:
+  documents:
+    enabled: true
+    size: 20Gi
+    accessMode: ReadWriteOnce
+    storageClassName: ""
+  dpKeys:
+    enabled: true
+    size: 1Gi
+    accessMode: ReadWriteOnce
+    storageClassName: ""
+
+# ---------------------------------------------------------------------------
+# Secret-referencia — a chart SOHA nem tartalmaz titkot. A nevezett Secret-et
+# előre létre kell hozni (lásd docs/deploy-kubernetes.md), a chart csak hivatkozik rá.
+# Kötelező kulcsok benne: POSTGRES_PASSWORD, APP_DB_PASSWORD.
+# Opcionális kulcsok (ha a megfelelő feature engedélyezve van):
+# GMAIL_CLIENT_SECRET, TOOLCALL_SIGNING_KEY, TEST_LOGIN_SECRET.
+# ---------------------------------------------------------------------------
+secrets:
+  existingSecretName: "family-os-secrets"
+
+# ---------------------------------------------------------------------------
+# Nem titkos alkalmazáskonfiguráció (ConfigMap-ba kerül).
+# ---------------------------------------------------------------------------
+config:
+  aspnetcoreEnvironment: Production
+  timeZone: "Europe/Budapest"
+  bootstrapAdminEmail: ""
+  allowedEmails: ""
+  googleClientId: ""
+  gmailClientId: ""
+  gmailRedirectUri: ""
+  featureNlCommands: false
+  toolcallProposalTtlSeconds: 600
+  rateLimiting:
+    enabled: true
+    globalPerMin: 100
+    aiPerMin: 10
+    loginMaxFailedAttempts: 5
+    loginWindowMinutes: 10
+    loginLockoutMinutes: 15
+  # DEV/teszt-only — lásd ADR-0020. Production-ben a test-login endpoint 404-et ad
+  # függetlenül ettől a flagtől.
+  testLogin:
+    enabled: false
+  ai:
+    # Ollama klaszteren kívüli/belüli elérése — kötelező kitölteni éles telepítésnél.
+    ollamaBaseUrl: "http://ollama.ollama.svc.cluster.local:11434"
+    ollamaDefaultModel: "qwen3-coder:30b"
+    ollamaSupportedLanguages: "hu"
+    visionEnabled: true
+    visionModel: "qwen3-vl:30b"
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}

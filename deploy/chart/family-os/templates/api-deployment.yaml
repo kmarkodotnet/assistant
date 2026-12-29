@@ -1,0 +1,133 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "family-os.fullname" . }}-api
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 4 }}
+spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "api") | nindent 8 }}
+      {{- with .Values.api.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "family-os.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: {{ .Values.api.securityContext.runAsNonRoot }}
+        runAsUser: {{ .Values.api.securityContext.runAsUser }}
+        runAsGroup: {{ .Values.api.securityContext.runAsGroup }}
+        fsGroup: {{ .Values.api.securityContext.runAsGroup }}
+      containers:
+        - name: api
+          image: {{ include "family-os.image" (dict "root" . "component" .Values.api) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.service.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "family-os.fullname" . }}-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: POSTGRES_PASSWORD
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: APP_DB_PASSWORD
+            - name: ConnectionStrings__DefaultConnection
+              value: "Host={{ include "family-os.postgresHost" . }};Port={{ include "family-os.postgresPort" . }};Database={{ .Values.postgres.database }};Username={{ .Values.postgres.appUser }};Password=$(APP_DB_PASSWORD)"
+            - name: ConnectionStrings__MigrationConnection
+              value: "Host={{ include "family-os.postgresHost" . }};Port={{ include "family-os.postgresPort" . }};Database={{ .Values.postgres.database }};Username={{ .Values.postgres.migratorUser }};Password=$(POSTGRES_PASSWORD)"
+            - name: Auth__TestLogin__Secret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: TEST_LOGIN_SECRET
+                  optional: true
+            - name: Gmail__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: GMAIL_CLIENT_SECRET
+                  optional: true
+            - name: TOOLCALL_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: TOOLCALL_SIGNING_KEY
+                  optional: true
+          volumeMounts:
+            - name: documents
+              mountPath: /data/documents
+            - name: dp-keys
+              mountPath: /var/lib/family-os/dp-keys
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.api.probes.livenessPath }}
+              port: http
+            initialDelaySeconds: {{ .Values.api.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.probes.periodSeconds }}
+            failureThreshold: {{ .Values.api.probes.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.api.probes.readinessPath }}
+              port: http
+            initialDelaySeconds: {{ .Values.api.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.probes.periodSeconds }}
+            failureThreshold: {{ .Values.api.probes.failureThreshold }}
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+      volumes:
+        - name: documents
+        {{- if .Values.persistence.documents.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "family-os.fullname" . }}-documents
+        {{- else }}
+          emptyDir: {}
+        {{- end }}
+        - name: dp-keys
+        {{- if .Values.persistence.dpKeys.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "family-os.fullname" . }}-dp-keys
+        {{- else }}
+          emptyDir: {}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.api.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

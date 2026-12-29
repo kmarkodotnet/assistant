@@ -56,7 +56,7 @@ import type { FamilyMemberDto, Relation } from '../models/family-member.dto';
     </div>
   `,
 })
-export class FamilyMemberFormDialog implements OnInit {
+export class FamilyMemberFormDialogComponent implements OnInit {
   member = input<FamilyMemberDto | null>(null);
   saved = output<{ displayName: string; fullName?: string; relation: Relation; birthDate?: string; rowVersion?: string }>();
   cancelled = output<void>();

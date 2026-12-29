@@ -2,19 +2,24 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using FamilyOs.Application.Abstractions.Ai;
+using FamilyOs.Infrastructure.Ai.Options;
 using FamilyOs.Infrastructure.Ai.Prompts;
 using FamilyOs.Infrastructure.Ai.Providers;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Infrastructure.Ai.Tasks;
 
 public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
 {
-    private const string FallbackAnswer =
+    // internal — reused by OllamaQuestionAnswererStreaming (A2), which parses the same
+    // {"answer","citedSourceIds","confidence"} JSON shape once its stream completes.
+    internal const string FallbackAnswer =
         "Nincs erre vonatkozó adat a rendelkezésre álló dokumentumokban.";
 
     private readonly IAiProviderFactory _providerFactory;
     private readonly ILogger<OllamaQuestionAnswerer> _logger;
+    private readonly int _snippetChars;
 
     private static readonly Action<ILogger, string, Exception?> LogQaComplete =
         LoggerMessage.Define<string>(
@@ -22,16 +27,20 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
             new EventId(1, nameof(LogQaComplete)),
             "OllamaQuestionAnswerer: Q&A complete for question={Question}");
 
-    private static readonly Action<ILogger, Exception?> LogQaParseError =
-        LoggerMessage.Define(
+    private static readonly Action<ILogger, string?, string, Exception?> LogQaParseError =
+        LoggerMessage.Define<string?, string>(
             LogLevel.Warning,
             new EventId(2, nameof(LogQaParseError)),
-            "OllamaQuestionAnswerer: failed to parse JSON answer, returning fallback.");
+            "OllamaQuestionAnswerer: parse_failed ({Error}), returning fallback. Response start: {Snippet}");
 
-    public OllamaQuestionAnswerer(IAiProviderFactory providerFactory, ILogger<OllamaQuestionAnswerer> logger)
+    public OllamaQuestionAnswerer(
+        IAiProviderFactory providerFactory,
+        ILogger<OllamaQuestionAnswerer> logger,
+        IOptions<AiQaOptions> qaOptions)
     {
         _providerFactory = providerFactory;
         _logger = logger;
+        _snippetChars = qaOptions.Value.SnippetChars;
     }
 
     public async Task<AnswerResult> AnswerAsync(
@@ -40,7 +49,7 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
         CancellationToken ct = default)
     {
         var template = PromptTemplate.Load(PromptCatalog.QaMagyar);
-        var sourcesText = FormatSources(sources);
+        var sourcesText = FormatSources(sources, _snippetChars);
 
         var userPrompt = PromptTemplate.Replace(template, new Dictionary<string, string>
         {
@@ -55,58 +64,49 @@ public sealed class OllamaQuestionAnswerer : IQuestionAnswerService
             PromptVersion: PromptCatalog.GetVersion(PromptCatalog.QaMagyar));
 
         var provider = _providerFactory.GetProvider();
-        var completion = await provider.CompleteAsync(prompt, ct);
+        var (doc, error, rawContent) = await AiJsonResponse.CompleteAndParseAsync(provider, prompt, ct);
 
         LogQaComplete(_logger, question[..Math.Min(80, question.Length)], null);
 
-        return ParseAnswer(completion.Content);
+        if (doc is null)
+        {
+            LogQaParseError(_logger, error, AiJsonResponse.Snippet(rawContent), null);
+            return new AnswerResult(FallbackAnswer, [], 0.0);
+        }
+
+        using (doc)
+        {
+            return ParseAnswer(doc.RootElement);
+        }
     }
 
-    private static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources)
+    internal static string FormatSources(IReadOnlyList<(string chunkId, string content)> sources, int snippetChars)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < sources.Count; i++)
         {
             var (chunkId, content) = sources[i];
             sb.AppendLine(CultureInfo.InvariantCulture, $"[{i + 1}] (ID: {chunkId})");
-            sb.AppendLine(content.Length > 500 ? content[..500] + "…" : content);
+            sb.AppendLine(content.Length > snippetChars ? content[..snippetChars] + "…" : content);
             sb.AppendLine();
         }
         return sb.ToString();
     }
 
-    private AnswerResult ParseAnswer(string json)
+    internal static AnswerResult ParseAnswer(JsonElement root)
     {
-        try
-        {
-            var trimmed = json.Trim();
-            // Extract JSON object if wrapped in markdown code block
-            var start = trimmed.IndexOf('{');
-            var end = trimmed.LastIndexOf('}');
-            if (start >= 0 && end > start)
-                trimmed = trimmed[start..(end + 1)];
+        var answer = root.TryGetProperty("answer", out var answerEl)
+            ? answerEl.GetString() ?? FallbackAnswer
+            : FallbackAnswer;
 
-            using var doc = JsonDocument.Parse(trimmed);
-            var root = doc.RootElement;
+        var citedIds = Array.Empty<string>();
+        if (root.TryGetProperty("citedSourceIds", out var citedEl) && citedEl.ValueKind == JsonValueKind.Array)
+            citedIds = citedEl.EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
 
-            var answer = root.TryGetProperty("answer", out var answerEl)
-                ? answerEl.GetString() ?? FallbackAnswer
-                : FallbackAnswer;
+        var confidence = root.TryGetProperty("confidence", out var confEl)
+            ? confEl.GetDouble()
+            : 0.5;
 
-            var citedIds = Array.Empty<string>();
-            if (root.TryGetProperty("citedSourceIds", out var citedEl) && citedEl.ValueKind == JsonValueKind.Array)
-                citedIds = citedEl.EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
-
-            var confidence = root.TryGetProperty("confidence", out var confEl)
-                ? confEl.GetDouble()
-                : 0.5;
-
-            return new AnswerResult(answer, citedIds, confidence);
-        }
-        catch (JsonException)
-        {
-            LogQaParseError(_logger, null);
-            return new AnswerResult(FallbackAnswer, [], 0.0);
-        }
+        return new AnswerResult(answer, citedIds, confidence);
     }
 }

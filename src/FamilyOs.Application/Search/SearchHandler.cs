@@ -1,6 +1,5 @@
 using FamilyOs.Application.Search.Dtos;
 using FamilyOs.Application.Search.Handlers;
-using FamilyOs.Application.Search.Intent;
 using MediatR;
 
 namespace FamilyOs.Application.Search;
@@ -12,19 +11,28 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
     private readonly SemanticSearchHandler _semanticHandler;
     private readonly HybridSearchHandler _hybridHandler;
     private readonly QaHandler _qaHandler;
+    private readonly CommandHandler _commandHandler;
+    private readonly AgentSearchHandler _agentHandler;
+    private readonly QueryModeRouter _modeRouter;
 
     public SearchHandler(
         FilterSearchHandler filterHandler,
         FtsSearchHandler ftsHandler,
         SemanticSearchHandler semanticHandler,
         HybridSearchHandler hybridHandler,
-        QaHandler qaHandler)
+        QaHandler qaHandler,
+        CommandHandler commandHandler,
+        AgentSearchHandler agentHandler,
+        QueryModeRouter modeRouter)
     {
         _filterHandler = filterHandler;
         _ftsHandler = ftsHandler;
         _semanticHandler = semanticHandler;
         _hybridHandler = hybridHandler;
         _qaHandler = qaHandler;
+        _commandHandler = commandHandler;
+        _agentHandler = agentHandler;
+        _modeRouter = modeRouter;
     }
 
     public async Task<SearchResponse> Handle(SearchCommand command, CancellationToken cancellationToken)
@@ -35,29 +43,21 @@ public sealed class SearchHandler : IRequestHandler<SearchCommand, SearchRespons
         var mode = req.Mode;
 
         if (mode == SearchMode.Auto)
-            mode = ClassifyMode(req.Query);
+            (mode, req) = await _modeRouter.ClassifyModeAsync(req, userId, cancellationToken);
 
         return mode switch
         {
-            SearchMode.Filter => await _filterHandler.SearchAsync(req, userId, cancellationToken),
-            SearchMode.Text => await _ftsHandler.SearchAsync(req, userId, cancellationToken),
-            SearchMode.Semantic => await _semanticHandler.SearchAsync(req, userId, cancellationToken),
-            SearchMode.Qa => await _qaHandler.SearchAsync(req, userId, cancellationToken),
-            _ => await _hybridHandler.SearchAsync(req, userId, cancellationToken),
-        };
-    }
-
-    private static SearchMode ClassifyMode(string query)
-    {
-        var (intent, confidence) = IntentClassifier.Classify(query);
-
-        return intent switch
-        {
-            SearchIntent.Filter => SearchMode.Filter,
-            SearchIntent.Lookup => SearchMode.Text,
-            SearchIntent.Summarize => SearchMode.Qa,
-            SearchIntent.Find when confidence >= 0.7 => SearchMode.Semantic,
-            _ => SearchMode.Semantic, // low confidence → semantic (hybrid internally)
+            SearchMode.Filter => await _filterHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
+            SearchMode.Text => await _ftsHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
+            SearchMode.Semantic => await _semanticHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
+            SearchMode.Qa => await (req.Stream
+                ? _qaHandler.SearchStreamAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken)
+                : _qaHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken)),
+            SearchMode.Command => await _commandHandler.SearchAsync(
+                req, userId, command.UserFamilyMemberId, command.UserRole, cancellationToken),
+            SearchMode.Agent => await _agentHandler.SearchAsync(
+                req, userId, command.UserFamilyMemberId, command.UserRole, cancellationToken),
+            _ => await _hybridHandler.SearchAsync(req, userId, command.UserRole, command.UserFamilyMemberId, cancellationToken),
         };
     }
 }

@@ -1,0 +1,11 @@
+Kategorizáld az alábbi dokumentumot. Azonosítsd a fő témákat, címkéket, és ha lehetséges, a facet típust (Warranty, Medical, Financial, vagy null).
+
+Példa:
+Dokumentum: "Kerékpár garancialevél. Vásárlás dátuma: 2025.04.02. Garancia időtartama: 24 hónap. A váz és a hajtómű garanciája külön 5 év."
+Válasz: {"topics": ["Sporteszköz", "Garancia"], "tags": ["kerékpár", "garancia"], "facetType": "Warranty"}
+
+Dokumentum:
+{{document}}
+
+Válasz kizárólag érvényes JSON formátumban:
+{"topics": ["..."], "tags": ["..."], "facetType": "Warranty|Medical|Financial|null"}

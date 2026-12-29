@@ -1,0 +1,354 @@
+{
+  "date": "2026-07-15",
+  "model": "qwen3-coder:30b",
+  "card": "07-llm-melyebb-integracio A1 (query condensation) \u2014 v2 prompt \u002B stem/synonym-tolerant matching",
+  "total": 20,
+  "passed": 20,
+  "passRate": 1,
+  "cases": [
+    {
+      "id": "fu-01",
+      "priorQuestion": "Mikor kell fizetni az aramszamlat?",
+      "followUp": "Es a gazszamlat?",
+      "condensed": "Mikor kell fizetni a g\u00E1zsz\u00E1ml\u00E1t?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "fizet",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-02",
+      "priorQuestion": "Mikor van Kovacs Anna kontroll vizsgalata?",
+      "followUp": "Mennyibe kerul?",
+      "condensed": "Mennyibe ker\u00FCl Kovacs Anna kontroll vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "kontroll"
+        ],
+        [
+          "Anna"
+        ],
+        [
+          "mennyi",
+          "ar",
+          "koltseg"
+        ]
+      ],
+      "matchedConcepts": 3,
+      "pass": true
+    },
+    {
+      "id": "fu-03",
+      "priorQuestion": "Mennyi a gazszamla fizetendo osszege?",
+      "followUp": "Az mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes a gazsz\u00E1mla fizet\u00E9se?",
+      "expectedConcepts": [
+        [
+          "gaz"
+        ],
+        [
+          "esedekes",
+          "hatarid",
+          "mikor kell fizet"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-04",
+      "priorQuestion": "Mennyi a mosogep garanciajanak idotartama?",
+      "followUp": "Es a hutoszekrenye?",
+      "condensed": "Mennyi a h\u0171t\u0151szekr\u00E9ny garanci\u00E1j\u00E1nak id\u0151tartama?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-05",
+      "priorQuestion": "Mikor kezdodik a 2026/2027-es tanev?",
+      "followUp": "Az elso szuloi ertekezlet mikor van?",
+      "condensed": "Mikor van az els\u0151 sz\u00FCl\u0151i \u00E9rtekelet a 2026/2027-es tan\u00E9vben?",
+      "expectedConcepts": [
+        [
+          "szuloi"
+        ],
+        [
+          "ertekez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-06",
+      "priorQuestion": "Mi a vizdij fizetesi hatarideje?",
+      "followUp": "Hat az internetszamlae?",
+      "condensed": "Mi az internetsz\u00E1mla fizet\u00E9si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "hatarid",
+          "mikor kell fizet",
+          "fizetesi"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-07",
+      "priorQuestion": "Mikor jar le a lakasbiztositas eves dija?",
+      "followUp": "Mennyi az osszege?",
+      "condensed": "Mennyi az ingatlanbiztos\u00EDt\u00E1s \u00E9ves d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "lakasbiztositas",
+          "ingatlanbiztositas"
+        ],
+        [
+          "osszeg",
+          "dij"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-08",
+      "priorQuestion": "Mikor van a casco felulvizsgalat hatarideje?",
+      "followUp": "Es ha elmulasztjuk?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmulasztjuk a casco fel\u00FClvizsg\u00E1lat hat\u00E1ridej\u00E9t?",
+      "expectedConcepts": [
+        [
+          "casco"
+        ],
+        [
+          "elmulaszt"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-09",
+      "priorQuestion": "Mennyi az egeszsegbiztositasi csomag havi dija?",
+      "followUp": "Mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes az eg\u00E9szs\u00E9gbiztos\u00EDt\u00E1si csomag havi d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "egeszsegbiztositas"
+        ],
+        [
+          "esedekes",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-10",
+      "priorQuestion": "Mikor jar le az utasbiztositas szerzodese?",
+      "followUp": "Meddig kell megujitani?",
+      "condensed": "Meddig kell meghosszabb\u00EDtani az utasbiztos\u00EDt\u00E1s szerz\u0151d\u00E9st?",
+      "expectedConcepts": [
+        [
+          "utasbiztositas"
+        ],
+        [
+          "megujit",
+          "meghosszabbit"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-11",
+      "priorQuestion": "Mikor van a laptop allapotfelmeres idopontja?",
+      "followUp": "Kell elore idopontot foglalni hozza?",
+      "condensed": "Kell el\u0151re id\u0151pontot foglalni a laptop \u00E1llapotfelm\u00E9r\u00E9shez?",
+      "expectedConcepts": [
+        [
+          "laptop"
+        ],
+        [
+          "idopont",
+          "foglal"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-12",
+      "priorQuestion": "Meddig kell regisztralni a hutoszekreny kiterjesztett garanciajat?",
+      "followUp": "Es ha elfelejtjuk regisztralni?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elfelejtj\u00FCk a hutoszekreny kiterjesztett garanci\u00E1j\u00E1nak regisztr\u00E1l\u00E1s\u00E1t?",
+      "expectedConcepts": [
+        [
+          "hutoszekreny"
+        ],
+        [
+          "garanci"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-13",
+      "priorQuestion": "Mikor van a klima eves kotelezo karbantartasa?",
+      "followUp": "Mi tortenik ha elmarad?",
+      "condensed": "Mi t\u00F6rt\u00E9nik, ha elmarad a klima \u00E9ves k\u00F6telez\u0151 karbantart\u00E1sa?",
+      "expectedConcepts": [
+        [
+          "klima"
+        ],
+        [
+          "karbantart"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-14",
+      "priorQuestion": "Mikor kezdodik a tanev?",
+      "followUp": "Es a beiratkozasi hatarido uj tanuloknak?",
+      "condensed": "Mikor j\u00E1r le az \u00FAj tanul\u00F3k beiratkoz\u00E1si hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "beiratkoz"
+        ],
+        [
+          "hatarid",
+          "mikor kell"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-15",
+      "priorQuestion": "Mi szukseges az uszastanfolyamra valo jelentkezeshez?",
+      "followUp": "Meddig kell jelentkezni ra?",
+      "condensed": "Meddig kell jelentkezni az uszastanfolyamra?",
+      "expectedConcepts": [
+        [
+          "uszastanfolyam"
+        ],
+        [
+          "jelentkez"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-16",
+      "priorQuestion": "Hol kell leadni a napkozis jelentkezesi lapot?",
+      "followUp": "Mi a hatarideje?",
+      "condensed": "Mikor van a napkozis jelentkez\u00E9si lap lead\u00E1s\u00E1nak hat\u00E1rideje?",
+      "expectedConcepts": [
+        [
+          "napkozis"
+        ],
+        [
+          "hatarid",
+          "mikor kell",
+          "meddig",
+          "leadni"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-17",
+      "priorQuestion": "Mikor van Nagy Peter fogszabalyozasi kontrollja?",
+      "followUp": "Kell valamit csinalni elotte?",
+      "condensed": "Mikor van Nagy Peter fogszab\u00E1lyoz\u00E1si kontrollja \u00E9s kell valamit csin\u00E1lni el\u0151tte?",
+      "expectedConcepts": [
+        [
+          "Peter"
+        ],
+        [
+          "fogszabalyoz",
+          "kontroll"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-18",
+      "priorQuestion": "Mikor van Szabo Eszter szemeszeti szurese?",
+      "followUp": "Mennyi ideig tart a vizsgalat?",
+      "condensed": "Mennyi ideig tart Szabo Eszter szemeszeti szures\u00E9nek vizsg\u00E1lata?",
+      "expectedConcepts": [
+        [
+          "Eszter"
+        ],
+        [
+          "szemeszet",
+          "vizsgalat",
+          "szures"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-19",
+      "priorQuestion": "Mikor van Toth Balazs emlekeztetooltasa?",
+      "followUp": "Mit kell hoznom az idopontra?",
+      "condensed": "Mit kell hozni Toth Balazs emlekeztet\u0151j\u00E9re?",
+      "expectedConcepts": [
+        [
+          "Balazs"
+        ],
+        [
+          "oltas",
+          "emlekezteto"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    },
+    {
+      "id": "fu-20",
+      "priorQuestion": "Mennyi az internet es telefon havidij?",
+      "followUp": "Az mikor esedekes?",
+      "condensed": "Mikor esed\u00E9kes az internet \u00E9s telefon havi d\u00EDja?",
+      "expectedConcepts": [
+        [
+          "internet"
+        ],
+        [
+          "esedekes",
+          "hatarid"
+        ]
+      ],
+      "matchedConcepts": 2,
+      "pass": true
+    }
+  ]
+}

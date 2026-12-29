@@ -1,0 +1,102 @@
+{{/*
+Egyszerű, bitnami-mentes Postgres StatefulSet — demó/kisüzemi telepítéshez. Éles, nagyobb
+rendelkezésre-állást igénylő környezetben állítsd postgres.external=true-ra, és mutass egy
+managed/HA Postgres-re (lásd docs/deploy-kubernetes.md).
+*/}}
+{{- if not .Values.postgres.external }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "family-os.fullname" . }}-postgres
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "postgres") | nindent 4 }}
+spec:
+  serviceName: {{ include "family-os.fullname" . }}-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "postgres") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: {{ .Values.postgres.securityContext.runAsNonRoot }}
+        runAsUser: {{ .Values.postgres.securityContext.runAsUser }}
+        runAsGroup: {{ .Values.postgres.securityContext.runAsGroup }}
+        fsGroup: {{ .Values.postgres.securityContext.runAsGroup }}
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.migratorUser | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.postgres.migratorUser | quote }}, "-d", {{ .Values.postgres.database | quote }}]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.postgres.migratorUser | quote }}, "-d", {{ .Values.postgres.database | quote }}]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+  {{- if .Values.postgres.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.postgres.persistence.storageClassName }}
+        storageClassName: {{ .Values.postgres.persistence.storageClassName }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.persistence.size }}
+  {{- else }}
+      volumes:
+        - name: data
+          emptyDir: {}
+  {{- end }}
+{{- end }}
+---
+{{- if not .Values.postgres.external }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "family-os.fullname" . }}-postgres
+  labels:
+    {{- include "family-os.componentLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "postgres") | nindent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - port: {{ .Values.postgres.port }}
+      targetPort: postgres
+      name: postgres
+  selector:
+    {{- include "family-os.componentSelectorLabels" (dict "Values" .Values "Chart" .Chart "Release" .Release "component" "postgres") | nindent 4 }}
+{{- end }}

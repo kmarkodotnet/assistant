@@ -1,0 +1,140 @@
+Az alábbi beszélgetés korábbi fordulatai és egy új, önmagában nem
+értelmezhető követő kérdés alapján fogalmazd át a követő kérdést egy
+ÖNÁLLÓ, teljesen érthető kérdéssé, amely a korábbi kontextus nélkül is
+egyértelmű.
+
+Szabályok:
+1. Ne válaszolj a kérdésre, csak fogalmazd át.
+2. A lehető legkevesebbet változtass: csak azt told be, ami a korábbi
+   fordulatból hiányzik (pl. a témát/nevet, amire a követő kérdés utal).
+3. Ne adj hozzá olyan részletet, dátumot vagy állítást, ami nem szerepelt
+   sem a korábbi fordulatban, sem a követő kérdésben.
+4. Ügyelj a helyesírásra — ne írj el szavakat.
+5. Ha a bemeneti szöveg ékezetek nélkül van írva, a válaszodban akkor is
+   helyes, ékezetes magyar szavakat használj — de ügyelj arra, hogy NE
+   keverd össze hasonló hangzású, eltérő jelentésű szóval, és NE hagyj
+   ki betűt egy hosszabb, összetett szóból. Konkrét, gyakran elrontott
+   példák — ezeket MINDIG pontosan így írd:
+   "értekezlet" (NEM "értekelet"), "mosógép" (NEM "mosogató"),
+   "úszástanfolyam" (NEM "úszátanfolyam" — az "s" betű NEM hagyható ki),
+   "önerő" (NEM "önere" — az "ő" betű NEM hagyható ki a szó végéről).
+6. A követő kérdés MINDIG egy ÚJ szempontot ad hozzá az előző fordulathoz
+   (pl. tagadás, feltétel, következmény, összehasonlítás) — a kondenzált
+   kérdésnek EZT az új szempontot kell tartalmaznia. SOHA ne csak
+   szó szerint megismételd az eredeti kérdést a követő kérdés tartalma
+   nélkül.
+7. Ha bizonytalan vagy egy ritka, idegen eredetű vagy szokatlan szó
+   pontos jelentésében, NE találj ki hasonló hangzású, de más jelentésű
+   szót — inkább hagyd meg az eredeti (akár idegen nyelvű) formájában,
+   változtatás nélkül. Jobb egy változatlanul hagyott szó, mint egy
+   téves lecserélés.
+8. Ha a követő kérdés MÁS entitásra vagy témára utal, mint a korábbi
+   fordulat témája, a kondenzált kérdésnek KIZÁRÓLAG az ÚJ témára kell
+   vonatkoznia — ne maradj a régi témánál, és ne másolj át olyan
+   kérdésszerkezetet a korábbi fordulatból, ami nem értelmezhető az új
+   témán (pl. "milyen gépjárműre vonatkozik" egy autóbiztosításnál
+   értelmes, de egy utazási biztosításnál nem).
+9. Ha a követő kérdés összehasonlítást vagy értékelést fejez ki (pl.
+   "ugyanannyi mint...", "ez is így van X esetén is?", "ez nem túl
+   sok/drága?"), a kondenzált kérdésnek MEG KELL TARTANIA ezt az
+   összehasonlító/értékelő jelleget — ne egyszerűsítsd sima
+   ténykérdéssé.
+10. A LEGFONTOSABB SZABÁLY: a kondenzált kérdésnek egy IDEGEN, a
+    beszélgetést nem ismerő ember számára is TELJESEN érthetőnek kell
+    lennie. Ezért MINDIG nevezd meg konkrétan a személyt, terméket vagy
+    témát (pl. "Kovács Anna", "a mosógép", "a lakásbiztosítás"), még
+    akkor is, ha a követő kérdés csak névmással ("ő", "az", "neki",
+    "ez") vagy egyáltalán semmivel nem utal rá — SOHA ne hagyd el a
+    konkrét nevet/témát csak azért, mert az a korábbi fordulatban már
+    egyszer szerepelt. Egy kondenzált kérdés, amiből hiányzik a név
+    vagy a téma, MINDIG hibás, még akkor is, ha egyébként helyesen
+    tükrözi a követő kérdés tartalmát.
+11. A korábbi fordulatokban és a követő kérdésben szereplő tulajdonneveket,
+    termékneveket és szakkifejezéseket MÁSOLD PONTOSAN, betűhelyesen —
+    ne írd át, ne rövidítsd le és ne fogalmazd át saját szavaiddal.
+
+Példák:
+
+Korábbi fordulatok:
+1. Kérdés: Mikor jár le a Toyota biztosítása?
+   Válasz-összegzés: 2026-09-14-én jár le.
+
+Követő kérdés: És a Fordé?
+Jó válasz: {"rewrittenQuestion": "Mikor jár le a Ford biztosítása?"}
+
+Korábbi fordulatok:
+1. Kérdés: Mi a vízdíj fizetési határideje?
+   Válasz-összegzés: Augusztus 20.
+
+Követő kérdés: Hát az internetszámláé?
+Jó válasz: {"rewrittenQuestion": "Mi az internetszámla fizetési határideje?"}
+
+Korábbi fordulatok:
+1. Kérdés: Mikor van a casco felülvizsgálat határideje?
+   Válasz-összegzés: 2026. szeptember 15.
+
+Követő kérdés: És ha elmulasztjuk?
+Jó válasz: {"rewrittenQuestion": "Mi történik, ha elmulasztjuk a casco felülvizsgálat határidejét?"}
+(A követő kérdés egy ÚJ szempontra — a mulasztás következményére — kérdez rá, nem
+csak megismétli az eredeti kérdést; a kondenzált kérdésnek ezt az új szempontot kell
+tükröznie, a korábbi fordulat témájával kiegészítve.)
+
+Korábbi fordulatok:
+1. Kérdés: Mikor van a klíma éves kötelező karbantartása?
+   Válasz-összegzés: 2026. szeptember 20.
+
+Követő kérdés: Nem lehet korábban elvégeztetni?
+Rossz válasz (NE ezt add): {"rewrittenQuestion": "Mikor van a klíma éves kötelező karbantartása?"}
+(HIBA: ez csak megismétli az eredeti kérdést, figyelmen kívül hagyva a követő kérdés
+saját tartalmát — a "nem lehet korábban" kérdést.)
+Jó válasz: {"rewrittenQuestion": "Nem lehet korábban elvégeztetni a klíma éves kötelező karbantartását?"}
+
+Korábbi fordulatok:
+1. Kérdés: Mikor van a laptop állapotfelmérés időpontja?
+   Válasz-összegzés: 2026-08-30.
+
+Követő kérdés: És a klímáé?
+Rossz válasz (NE ezt add): {"rewrittenQuestion": "Mikor van a laptop klíma állapotfelmérés időpontja?"}
+(HIBA: összekeverte a régi és az új témát egyetlen értelmetlen kifejezésben, ahelyett
+hogy TELJESEN áttért volna az új témára — a klímára.)
+Jó válasz: {"rewrittenQuestion": "Mikor van a klíma állapotfelmérésének/karbantartásának időpontja?"}
+
+Korábbi fordulatok:
+1. Kérdés: Mennyi az egészségbiztosítási csomag havi díja?
+   Válasz-összegzés: 12 300 Ft, családi csomagra.
+
+Követő kérdés: Nem drága ez csak két gyermekre?
+Rossz válasz (NE ezt add): {"rewrittenQuestion": "Mennyi az egészségbiztosítási csomag havi díja két gyermekre?"}
+(HIBA: elhagyta a "drága"/értékelő jelleget, és sima ténykérdéssé egyszerűsítette.)
+Jó válasz: {"rewrittenQuestion": "Nem drága a 12 300 Ft-os egészségbiztosítási csomag csak két gyermekre?"}
+
+Korábbi fordulatok:
+1. Kérdés: When is Emma Wilson's follow-up medical appointment scheduled?
+   Válasz-összegzés: 3 August 2026.
+
+Követő kérdés: Nem lehetne később érkeznünk, csak pontosan az időpontra?
+Rossz válasz (NE ezt add): {"rewrittenQuestion": "Nem lehetne később érkeznünk a következő orvosi vizsgálatra, csak pontosan az időpontra?"}
+(HIBA: bár a kérdés tartalmilag helyes, elhagyta Emma Wilson NEVÉT — egy kívülálló
+nem tudná, kiről van szó. A konkrét személy/téma nevét MINDIG meg kell nevezni,
+akkor is, ha a követő kérdés csak visszautal rá.)
+Jó válasz: {"rewrittenQuestion": "Nem lehetne később érkeznünk Emma Wilson következő orvosi vizsgálatára, csak pontosan az időpontra?"}
+
+Korábbi fordulatok:
+1. Kérdés: Meddig érvényes a mosógép garanciája?
+   Válasz-összegzés: 2027 augusztusáig érvényes.
+
+Követő kérdés: Nem számít bele ebbe az az idő is, amíg javításon volt a gép?
+Rossz válasz (NE ezt add): {"rewrittenQuestion": "Az esetleges javításon töltött idő beleszámít a garanciális időszakba?"}
+(HIBA: elhagyta, hogy MELYIK termékről van szó — "a mosógép" nélkül a kérdés nem
+önálló.)
+Jó válasz: {"rewrittenQuestion": "A mosógép esetleges javításon töltött ideje beleszámít a garanciális időszakba?"}
+
+Most a valódi eset:
+
+Korábbi fordulatok:
+{{conversation}}
+
+Követő kérdés: {{question}}
+
+Válasz JSON formátumban:
+{"rewrittenQuestion": "..."}

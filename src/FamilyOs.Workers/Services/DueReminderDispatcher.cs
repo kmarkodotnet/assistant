@@ -2,12 +2,14 @@ using FamilyOs.Application.Abstractions.Notifications;
 using FamilyOs.Domain.Entities;
 using FamilyOs.Domain.Enums;
 using FamilyOs.Domain.Services;
+using FamilyOs.Infrastructure.Notifications;
 using FamilyOs.Infrastructure.Persistence;
 using FamilyOs.Infrastructure.Recurrence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace FamilyOs.Workers.Services;
 
@@ -17,6 +19,7 @@ public sealed class DueReminderDispatcher : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<DueReminderDispatcher> _logger;
+    private readonly int _catchUpMaxAgeDays;
 
     private static readonly Action<ILogger, Exception?> LogStarted =
         LoggerMessage.Define(LogLevel.Information, new EventId(1, nameof(LogStarted)), "DueReminderDispatcher started.");
@@ -39,10 +42,14 @@ public sealed class DueReminderDispatcher : BackgroundService
         LoggerMessage.Define(LogLevel.Error, new EventId(6, nameof(LogDispatchError)),
             "Error during reminder dispatch.");
 
-    public DueReminderDispatcher(IServiceScopeFactory scopeFactory, ILogger<DueReminderDispatcher> logger)
+    public DueReminderDispatcher(
+        IServiceScopeFactory scopeFactory,
+        ILogger<DueReminderDispatcher> logger,
+        IOptions<ReminderOptions> options)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _catchUpMaxAgeDays = options.Value.CatchUpMaxAgeDays;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -103,10 +110,10 @@ public sealed class DueReminderDispatcher : BackgroundService
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == reminder.TargetUserAccountId, ct);
 
-            if (user is not null && IsQuietHour(user.QuietHoursStart, user.QuietHoursEnd, now))
+            if (user is not null && QuietHours.IsQuietHour(user.QuietHoursStart, user.QuietHoursEnd, now))
             {
                 // Reschedule to QuietHoursEnd
-                var rescheduleTime = GetQuietHoursEnd(user.QuietHoursEnd, now);
+                var rescheduleTime = QuietHours.GetQuietHoursEnd(user.QuietHoursEnd, now);
                 reminder.UpdateTrigger(rescheduleTime, reminder.Channel);
                 LogQuietHoursReschedule(_logger, reminder.Id, null);
                 continue;
@@ -180,7 +187,7 @@ public sealed class DueReminderDispatcher : BackgroundService
         var notificationService = scope.ServiceProvider.GetRequiredService<INotificationService>();
 
         var now = DateTime.UtcNow;
-        var cutoff = now.AddDays(-14);
+        var cutoff = now.AddDays(-_catchUpMaxAgeDays);
 
         var missedReminders = await db.Reminders
             .Where(r => r.Status == ReminderStatus.Scheduled
@@ -219,35 +226,6 @@ public sealed class DueReminderDispatcher : BackgroundService
         {
             await db.SaveChangesAsync(ct);
         }
-    }
-
-    private static bool IsQuietHour(string? start, string? end, DateTime now)
-    {
-        if (string.IsNullOrWhiteSpace(start) || string.IsNullOrWhiteSpace(end))
-            return false;
-
-        if (!TimeOnly.TryParse(start, out var quietStart) || !TimeOnly.TryParse(end, out var quietEnd))
-            return false;
-
-        var currentTime = TimeOnly.FromDateTime(now);
-
-        if (quietStart <= quietEnd)
-            return currentTime >= quietStart && currentTime < quietEnd;
-
-        // Wrap around midnight
-        return currentTime >= quietStart || currentTime < quietEnd;
-    }
-
-    private static DateTime GetQuietHoursEnd(string? end, DateTime now)
-    {
-        if (string.IsNullOrWhiteSpace(end) || !TimeOnly.TryParse(end, out var quietEnd))
-            return now.AddHours(8);
-
-        var candidate = now.Date + quietEnd.ToTimeSpan();
-        if (candidate <= now)
-            candidate = candidate.AddDays(1);
-
-        return candidate;
     }
 
     private static string GetReminderBody(Reminder reminder)

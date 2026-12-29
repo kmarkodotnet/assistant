@@ -40,12 +40,42 @@ jobs:
         run: dotnet build FamilyOs.sln --no-restore --configuration Release
 
       - name: Test (unit)
-        run: dotnet test FamilyOs.sln --no-build --configuration Release --filter "Category!=Integration&Category!=E2E"
+        run: >
+          dotnet test FamilyOs.sln --no-build --configuration Release
+          --filter "Category!=Integration&Category!=E2E&Category!=Eval"
+          --collect:"XPlat Code Coverage"
+          --results-directory ./coverage
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=family_os_test;Username=family_test;Password=test_password"
 
+      # Warning-first (03-doksik-vs-tesztek TD3): measurement + visibility only, no threshold
+      # enforcement. coding-standards.md §8.1's Domain>=85%/Application>=75%/Infrastructure>=50%
+      # targets stay aspirational until the numbers are stable enough to gate on.
+      - name: Code coverage report
+        continue-on-error: false
+        run: |
+          dotnet tool install -g dotnet-reportgenerator-globaltool
+          reportgenerator \
+            "-reports:coverage/**/coverage.cobertura.xml" \
+            "-targetdir:coverage-report" \
+            "-reporttypes:MarkdownSummaryGithub"
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check vulnerable packages
-        run: dotnet list package --vulnerable --include-transitive 2>&1 | grep -E "^(Project|   > )" || true
+        run: |
+          set +e
+          output=$(dotnet list package --vulnerable --include-transitive 2>&1)
+          rc=$?
+          echo "$output"
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::dotnet list package failed (exit $rc) — the vulnerability gate must not pass silently."
+            exit 1
+          fi
+          if echo "$output" | grep -qE "has the following vulnerable packages|^[[:space:]]*>"; then
+            echo "::error::Vulnerable package(s) found — see output above."
+            exit 1
+          fi
 
   frontend:
     name: Frontend Build & Test
@@ -61,23 +91,189 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        # --legacy-peer-deps: plain `npm ci` fails with ERESOLVE (a real peer-dependency
+        # conflict between @angular/animations and @angular/common in the committed
+        # package-lock.json, pre-existing and unrelated to this fix — pnpm's resolver
+        # tolerates it, npm's strict one doesn't). Verified locally; not a G3-scope fix.
+        run: npm ci --legacy-peer-deps
 
       - name: Lint
-        run: pnpm lint
+        run: npm run lint
 
       - name: Test
-        run: pnpm test -- --watch=false --browsers=ChromeHeadless
+        run: npm test
 
       - name: Build
-        run: pnpm build --configuration production
+        run: npm run build:prod
 
-      - name: Audit
-        run: pnpm audit --audit-level=high || true
+      # Fail-closed kapu a SZÁLLÍTOTT (production) függőségekre. A dev-tooling (Angular CLI,
+      # vitest, jsdom) magas súlyú advisory-i csak MAJOR verzióváltással (Angular 22, vitest 5)
+      # oldhatók — ezek build-idejű eszközök, nem kerülnek a bundle-be; külön, nem blokkoló
+      # lépésben láthatók maradnak, a frissítés tudatos, ütemezett feladat.
+      - name: Audit (production dependencies, fail-closed)
+        run: npm audit --audit-level=high --omit=dev
+
+      - name: Audit (all dependencies, informational)
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+  playwright-smoke:
+    name: Playwright @smoke (mocked layer)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci --legacy-peer-deps
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      # Mocked layer only — every backend call is intercepted client-side (playwright.config.ts
+      # webServer starts just the Angular dev server). A valódi, teljes-stack E2E réteget
+      # (full_tests/, docker compose + real Postgres/API/Workers ellen) a `playwright-fullstack`
+      # job futtatja ugyanebben a workflow-ban — ez a job itt csak a gyors, mockolt UI-smoke-ot adja.
+      - name: Run @smoke suite
+        run: npx playwright test --grep @smoke
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+  helm:
+    name: Helm lint & template
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'v3.16.4'
+
+      - name: helm lint
+        run: helm lint deploy/chart/family-os
+
+      - name: helm template (render-only sanity check)
+        run: helm template family-os deploy/chart/family-os > /dev/null
+
+  # Kötelező kapu (AGENTS.md "Playwright E2E zöld a fő user-flow-kra") — a playwright-smoke
+  # job fölött ez a réteg a valódi docker-compose stack (Postgres + API + Workers + nginx/web)
+  # ellen futtatja a full_tests/ Playwright suite-ot, valós cookie-auth-szal (test-login,
+  # ADR-0020) és valós adatbázissal/migrációkkal.
+  playwright-fullstack:
+    name: Playwright full-stack (real API/Postgres/Workers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate CI-only secrets
+        # Egyszer-használatos, kizárólag ebben a CI-futásban élő titkok — nem valódi
+        # production secretek, nem kerülnek commitba, a job végén a stack törlődik.
+        run: |
+          PG_PW=$(openssl rand -hex 24); APP_PW=$(openssl rand -hex 24); TL_SECRET=$(openssl rand -hex 32)
+          # Maszkolás: a hibánál kiírt api/workers logokban se jelenhessenek meg a titkok.
+          echo "::add-mask::$PG_PW"; echo "::add-mask::$APP_PW"; echo "::add-mask::$TL_SECRET"
+          {
+            echo "POSTGRES_PASSWORD=$PG_PW"
+            echo "APP_DB_PASSWORD=$APP_PW"
+            echo "TEST_LOGIN_SECRET=$TL_SECRET"
+          } >> "$GITHUB_ENV"
+
+      - name: Create .env for the compose stack
+        run: |
+          cat > .env <<EOF
+          POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+          APP_DB_PASSWORD=${APP_DB_PASSWORD}
+          BOOTSTRAP_ADMIN_EMAIL=e2e-admin@test.local
+          ALLOWED_EMAILS=e2e-admin@test.local,e2e-adult@test.local
+          ASPNETCORE_ENVIRONMENT=Development
+          TEST_LOGIN_ENABLED=true
+          TEST_LOGIN_SECRET=${TEST_LOGIN_SECRET}
+          AI_VISION_ENABLED=false
+          GOOGLE_CLIENT_ID=ci-dummy-web-client-id.apps.googleusercontent.com
+          RATE_LIMITING_ENABLED=false
+          EOF
+
+      - name: Generate self-signed TLS cert (web https-en fut)
+        run: |
+          chmod +x scripts/init-tls-ca.sh
+          ./scripts/init-tls-ca.sh localhost
+
+      - name: Build & start stack (postgres, api, workers, web)
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build postgres api workers web
+
+      - name: Wait for readiness (https://localhost/healthz/ready)
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -k -s -o /dev/null -w '%{http_code}' https://localhost/healthz/ready || true)
+            if [ "$code" = "200" ]; then
+              echo "Stack ready."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Stack did not become ready in time" >&2
+          docker compose logs api workers
+          exit 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: full_tests/package-lock.json
+      # A full_tests/ saját @playwright/test csomagot használ (full_tests/package.json): a frontend
+      # példányával keverve "two different versions of @playwright/test" hibát ad.
+      - name: Install full_tests deps
+        run: cd full_tests && npm ci
+
+      - name: Install Playwright browsers
+        run: cd full_tests && npx playwright install --with-deps chromium
+
+      # @ai tag kizárva: a 01-document-upload-pipeline és 07-document-reprocess specek
+      # valódi Ollama-modellt igényelnek (ExtractText → DetectLanguage → Summarize → Embed
+      # pipeline, waitForDocumentProcessed poll-lal) — CI-ben nincs Ollama (külső szolgáltatás,
+      # lásd docs/deploy-kubernetes.md / docker-compose.yml Ai__Ollama__BaseUrl), így ezek a
+      # specek itt determinisztikusan timeoutolnának. Indoklás a spec fájlokban is: lásd a
+      # "@ai:" kommenteket a full_tests/specs/01-* és 07-* elején.
+      - name: Run full-stack Playwright suite
+        env:
+          CI: "true"
+          TEST_LOGIN_SECRET: ${{ env.TEST_LOGIN_SECRET }}
+        run: cd full_tests && npx playwright test --grep-invert @ai
+
+      - name: Upload full-stack Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-tests-report
+          path: test-results/full-tests-report
+          retention-days: 7
+
+      - name: Dump api/workers logs on failure
+        if: failure()
+        run: docker compose logs api workers
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v

@@ -19,6 +19,8 @@ import type { TaskListItemDto } from '../models/task.dto';
       class="rounded-xl border p-3 bg-[var(--color-bg)] transition-shadow hover:shadow-md"
       [class.border-primary-400]="isAi()"
       [class.border-[var(--color-border)]]="!isAi()"
+      data-testid="task-card"
+      [attr.data-task-id]="task().id"
     >
       <!-- AI badge + Priority badge -->
       <div class="flex items-center gap-1.5 mb-2 flex-wrap">
@@ -31,7 +33,12 @@ import type { TaskListItemDto } from '../models/task.dto';
       </div>
 
       <!-- Title -->
-      <p class="text-sm font-medium leading-snug mb-1">{{ task().title }}</p>
+      <p class="text-sm font-medium leading-snug mb-1" data-testid="task-card-title">{{ task().title }}</p>
+
+      <!-- Card summary / description -->
+      @if (task().cardSummary) {
+        <p class="text-xs text-[var(--color-text-muted)] line-clamp-2 mb-1">{{ task().cardSummary }}</p>
+      }
 
       <!-- Due date -->
       @if (task().dueDateUtc) {
@@ -68,13 +75,13 @@ import type { TaskListItemDto } from '../models/task.dto';
               data-testid="task-start"
               class="px-2 py-1 text-xs rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
               [disabled]="acting()"
-              (click)="start.emit(task().id)"
+              (click)="started.emit(task().id)"
             >Indítás</button>
             <button
               data-testid="task-cancel"
               class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="acting()"
-              (click)="cancel.emit(task().id)"
+              (click)="cancelled.emit(task().id)"
             >Visszavon</button>
           }
           @case ('InProgress') {
@@ -88,13 +95,19 @@ import type { TaskListItemDto } from '../models/task.dto';
               data-testid="task-cancel"
               class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="acting()"
-              (click)="cancel.emit(task().id)"
+              (click)="cancelled.emit(task().id)"
             >Visszavon</button>
           }
         }
         <button
+          data-testid="task-view"
+          class="px-2 py-1 text-xs rounded-lg bg-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] disabled:opacity-50 ml-auto"
+          [disabled]="acting()"
+          (click)="view.emit(task())"
+        >👁 Megtekint</button>
+        <button
           data-testid="task-edit"
-          class="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50 ml-auto"
+          class="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface)] disabled:opacity-50"
           [disabled]="acting()"
           (click)="edit.emit(task())"
         >Szerkeszt</button>
@@ -108,10 +121,11 @@ export class TaskCardComponent {
 
   approve = output<string>();
   reject = output<string>();
-  start = output<string>();
+  started = output<string>();
   complete = output<string>();
-  cancel = output<string>();
+  cancelled = output<string>();
   edit = output<TaskListItemDto>();
+  view = output<TaskListItemDto>();
 
   isAi = computed(() => {
     const o = this.task().origin;

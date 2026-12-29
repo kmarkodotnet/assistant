@@ -2,7 +2,7 @@
  * UC05 — Határidő kezelése UI-on keresztül (CRUD)
  */
 import { test, expect } from '@playwright/test';
-import { apiDelete, apiGet } from '../helpers/api';
+import { apiDelete, apiGet, apiPost } from '../helpers/api';
 
 test.describe('UC05 — Deadlines CRUD UI', () => {
   let deadlineId: string;
@@ -145,6 +145,23 @@ test.describe('UC05 — Deadlines CRUD UI', () => {
   });
 
   test('UC05-6 Megoldva/Mellőzve szekció összecsukható', async ({ page }) => {
+    // A szekció csak akkor renderelődik, ha van megoldott/mellőzött határidő. Friss (CI)
+    // adatbázison ilyen nincs, ezért a teszt maga hoz létre és mellőz egyet — így nem függ
+    // korábbi futások leftover adataitól.
+    let dismissedId = '';
+    await test.step('Mellőzött határidő előkészítése API-n keresztül', async () => {
+      const due = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+      const created = await apiPost(page.request, '/deadlines', {
+        title: `E2E UC05-6 mellőzött ${Date.now()}`,
+        dueDateUtc: due,
+        category: 'Insurance',
+      });
+      expect(created.status()).toBe(201);
+      dismissedId = ((await created.json()) as { id: string }).id;
+      const dismissed = await apiPost(page.request, `/deadlines/${dismissedId}/dismiss`);
+      expect(dismissed.ok()).toBeTruthy();
+    });
+
     await test.step('Határidők oldal megnyitása', async () => {
       await page.goto('/deadlines');
       await expect(page.getByRole('heading', { name: 'Határidők' })).toBeVisible();

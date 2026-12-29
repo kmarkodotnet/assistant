@@ -69,19 +69,30 @@ Minden hibás válasz `application/problem+json`:
 - **Cookie alapú**, HttpOnly + Secure + SameSite=Lax (`__Host-family-os-session`).
 - Frontend a `GET /api/v1/auth/me`-re hivatkozik az inicializációkor.
 - 401-et a frontend `authInterceptor`-ja kezeli (`/login` redirect).
-- LAN-only architektúra → CORS allowlist a háztartási hálózatra
-  (lásd `security-privacy.md`).
+- **Same-origin architektúra miatt CORS-konfiguráció szándékosan nincs** —
+  a `web` konténer (nginx) reverse-proxyként szolgálja ki a frontendet ÉS
+  az API-t ugyanazon originről (nincs `AddCors`/`UseCors` a kódban). Ha
+  valaha külön originre kerül a frontend (pl. natív app, külön domain),
+  explicit CORS-allowlist bevezetése kötelező lesz.
 
 ### 1.5 Fejlécek
 
 | Header | Irány | Cél |
 |---|---|---|
 | `Idempotency-Key` | request | hosszú futású / kritikus POST-okra dedup-érvény |
-| `If-Match` | request | optimistic concurrency (`RowVersion` hex) |
-| `ETag` | response | rowversion + last update hash |
 | `traceparent` | request/response | W3C TraceContext |
 | `X-Request-Id` | response | backend trace ID (= ProblemDetails `traceId`) |
-| `X-Total-Count` | response | listázás teljes találatszám (estimate) |
+
+**Optimista konkurencia — NEM header-alapú.** A tényleges implementáció a
+`rowVersion` mezőt a PATCH request **body**-jában várja (pl.
+`PatchDocumentRequest.RowVersion`, `PatchFamilyMemberRequest.RowVersion`),
+nem `If-Match` header-ben; a válasz sem küld `ETag`-et. Az `If-Match`/`ETag`
+header-es forma **nem tervezett** — ha valaha bevezetésre kerül, ez a
+szakasz frissítendő.
+
+**Listázás teljes találatszáma — NEM header.** Nincs `X-Total-Count`
+response header; a teljes találatszám a body `totalCount` mezőjében utazik
+(lásd 1.6 Pagination).
 
 ### 1.6 Pagination
 
@@ -131,10 +142,17 @@ vissza. A tartalmi dedup-ot ettől függetlenül a sha256 (7.1) védi.
 
 ### 1.10 OpenAPI
 
-- A backend `/openapi/v1.json` és `/openapi/v1.yaml` végpontot szolgáltatja
-  (Swashbuckle vagy NSwag).
-- Az UI: `/swagger` (csak admin role).
-- A frontend `pnpm gen:api` ebből generálja a TS klienst.
+- A backend `/openapi/v1.json` végpontot szolgáltatja (Swashbuckle
+  `MapSwagger`), **minden környezetben** (nem csak Development-ben) —
+  **`RequireAdmin`**-hoz kötve. Nincs `/openapi/v1.yaml` (csak JSON).
+- Az UI (`/swagger`) **Development-only** marad (`UseSwaggerUI`); a UI
+  shell maga nem admin-gate-elt, de a JSON-t csak admin-munkamenetből tudja
+  lekérni ugyanazon böngésző-cookie-val.
+- A frontend `npm run gen:api` (`frontend/package.json`) ebből generálja a
+  TS klienst — mivel a JSON admin-gate mögött van, ehhez a hívónak
+  (`openapi-generator-cli`) admin-authentikált munkamenetre/cookie-ra van
+  szüksége; anonim/CI-futtatás automatikusan nem fog menni külön hitelesítés
+  nélkül.
 
 ---
 
@@ -156,7 +174,8 @@ admin-only, és ekkor a DTO `deletedUtc` mezőt is tartalmaz.
 ### 2.4 RowVersion
 
 Minden szerkeszthető rekord DTO-ja tartalmaz `rowVersion: string` (base64).
-PATCH-nél kötelezően `If-Match` header-ben vagy body-ban.
+PATCH-nél kötelezően a request **body** `rowVersion` mezőjében (lásd 1.5 —
+nincs header-alapú `If-Match` forma).
 
 ### 2.5 Origin és Approval mezők
 
@@ -200,8 +219,12 @@ GIS flow; login-redirect-URI nincs).
 - Válasz 200: `{ "ok": true, "serverTimeUtc": "..." }`. Auth NEM kell.
 
 ### 4.2 `GET /api/v1/system/version`
-- Válasz 200: `{ "version": "0.1.0", "gitSha": "...", "builtUtc": "..." }`.
-- **Policy:** anonim.
+- Válasz 200: `{ "version": "...", "commit": "..." | null }`. A `version` az
+  `AssemblyInformationalVersionAttribute`-ból jön; a `commit` az abban a
+  `+` jel utáni rész, ha van (különben `null`) — nincs külön `gitSha`/
+  `builtUtc` mező.
+- **Policy:** `RequireAuthenticated` (bejelentkezett felhasználó, bármely
+  szerep — NEM anonim, admin-kapu sem kell).
 
 ### 4.3 `GET /healthz/live` és `/healthz/ready`
 - Standard ASP.NET Core health endpointok (nem `/api/v1/` alatt).
@@ -225,7 +248,7 @@ GIS flow; login-redirect-URI nincs).
 - **Policy:** `RequireAdmin`.
 
 ### 5.4 `PATCH /api/v1/family-members/{id}`
-- `If-Match` header kötelező.
+- Body `rowVersion` mező kötelező (lásd 2.4/1.5 — nem header).
 - 200 / 409 (conflict).
 - **Policy:** `RequireAdmin`.
 
@@ -237,22 +260,22 @@ GIS flow; login-redirect-URI nincs).
 
 ## 6. User Accounts (admin)
 
-### 6.1 `GET /api/v1/user-accounts`
+### 6.1 `GET /api/v1/users`
 - Lista. `?role=Admin` szűrés.
 - **Policy:** `RequireAdmin`.
 
-### 6.2 `POST /api/v1/user-accounts/invite`
+### 6.2 `POST /api/v1/users/invite`
 - Body: `{ "email": "...", "familyMemberId": "...", "role": "Adult" }`.
 - A `email` allowlist-be kerül; az érintett személy a következő Google
   login-jakor automatikusan a megfelelő szerepet kapja.
 - 201 + `InviteDto`. **Policy:** `RequireAdmin`.
 
-### 6.3 `PATCH /api/v1/user-accounts/{id}`
+### 6.3 `PATCH /api/v1/users/{id}`
 - Csak `role` és `isActive` módosítható; minden más a UserAccount tulaja
   szerkesztheti a `/me`-n.
 - **Policy:** `RequireAdmin`.
 
-### 6.4 `DELETE /api/v1/user-accounts/{id}`
+### 6.4 `DELETE /api/v1/users/{id}`
 - Soft delete + revoked session list.
 - **Policy:** `RequireAdmin`.
 
@@ -283,11 +306,15 @@ GIS flow; login-redirect-URI nincs).
   `?sourceType=`, `?processingStatus=`.
 - **Policy:** `RequireAuthenticated`. **Row-level:** szigorú szűrés.
 
-### 7.3 `POST /api/v1/documents/search`
-- Body: `DocumentSearchRequest { query?, filters, sort, page, pageSize }`.
-- 200 + `DocumentSearchResponse { items, totalCount, facets }`.
-- A `query` `mode=text` (FTS) vagy `mode=hybrid` (search-strategy.md 3).
-- **Policy:** `RequireAuthenticated`.
+### 7.3 Keresés dokumentumok között
+
+Nincs dokumentum-specifikus per-modul keresési végpont — a keresés
+kizárólag a globális `POST /api/v1/search` végponton történik (lásd 16.
+szakasz és `search-strategy.md` 2–3), `entityTypes: ["documents"]`
+szűréssel. A korábbi per-modul leírás (`DocumentSearchRequest`/
+`DocumentSearchResponse`) sosem létezett a kódban; ez a szakaszszám
+szándékosan megmarad üres jelölésként, hogy a 7.4–7.12 hivatkozások ne
+csússzanak el.
 
 ### 7.4 `GET /api/v1/documents/{id}`
 - 200 + `DocumentDto` (inkluzív: summary, tags, topics, facet, suggestions).
@@ -310,8 +337,8 @@ GIS flow; login-redirect-URI nincs).
 - **Policy:** `RequireAdult` + row-level.
 
 ### 7.8 `PATCH /api/v1/documents/{id}`
-- `If-Match`. Módosítható: `title`, `documentDate`, `relatedFamilyMemberId`,
-  `isPrivate`.
+- Body `rowVersion` mező (lásd 1.5 — nem header). Módosítható: `title`,
+  `documentDate`, `relatedFamilyMemberId`, `isPrivate`.
 - **Policy:** `RequireAdult` + row-level.
 
 ### 7.9 `DELETE /api/v1/documents/{id}`
@@ -324,15 +351,28 @@ GIS flow; login-redirect-URI nincs).
 `PATCH /api/v1/documents/{id}/medical-record`
 `PATCH /api/v1/documents/{id}/financial-record`
 
+- **501 — v2-re halasztva.** Mindhárom végpont ma szándékos 501 stub
+  (`DocumentsModule.cs`); a facet-adat kinyerése/tárolása még nem MVP-kész.
+  Az alábbi body/policy leírás a **tervezett** (v2) viselkedést rögzíti.
 - Body: a megfelelő `*Dto`. Idempotens upsert.
 - **Policy:** `RequireAdult` + row-level (Medical: `MedicalRecord` szabályok).
 
 ### 7.11 Tag / Topic kapcsolás
 
-`POST /api/v1/documents/{id}/tags` Body: `{ tagIds: [...] }`
-`DELETE /api/v1/documents/{id}/tags/{tagId}`
-`POST /api/v1/documents/{id}/topics` Body: `{ topicIds: [...] }`
+`POST /api/v1/documents/{id}/tags` Body: `{ tagId }` (egyetlen tag) — 200.
+`DELETE /api/v1/documents/{id}/tags/{tagId}` — **501 — v2-re halasztva**
+(szándékos stub; a leírt viselkedés a tervezett v2-állapot).
+`POST /api/v1/documents/{id}/topics` Body: `{ topicId }`
 `DELETE /api/v1/documents/{id}/topics/{topicId}`
+
+- **Implementáció (CR260710-07):** a `POST .../tags` a korábbi 501 stub
+  (T-CBE-17) helyett az `AddDocumentTagCommand(DocumentId, TagId)`-t hívja,
+  az `AddDocumentTopicCommand` mintájára (auth `CanWriteDocument`,
+  tag-lét ellenőrzés `404`-gyel, dedup idempotensen, `DocumentTag
+  { Origin = Manual, IsApproved = true }`). A `tagId` **létező** tag-re
+  hivatkozik; nemlétező tag → `404`. Új tag létrehozása külön a `POST
+  /api/v1/tags` (9.2) végponton.
+- **Policy:** `RequireAdult` + row-level.
 
 ### 7.12 Re-process
 
@@ -341,6 +381,45 @@ GIS flow; login-redirect-URI nincs).
   kiválasztott AI lépéseket újrafuttatja.
 - 202 + queued job ID-k.
 - **Policy:** `RequireAdult` + row-level.
+
+### 7.13 `POST /api/v1/documents/{id}/ask` (07-llm-melyebb-integracio A3)
+
+Dokumentum-scope-olt Q&A a detail-oldalon — a retrieval KIZÁRÓLAG ennek az
+egy dokumentumnak a chunkjaira szűkül, nincs globális keresés/RRF.
+
+Request:
+```json
+{
+  "question": "Mennyi az önrész?",
+  "conversation": [
+    { "question": "Milyen típusú a biztosítás?", "answerSummary": "CASCO.", "referencedIds": [] }
+  ]
+}
+```
+- `conversation` (opcionális, 07-llm-melyebb-integracio A1 mintája): az utolsó
+  legfeljebb 6 fordulat a dokumentum-chatből — ugyanaz a kondenzálási
+  heurisztika fut (rövid/névmással kezdődő follow-up esetén), mint a
+  globális Q&A-nál.
+
+Response:
+```json
+{
+  "answer": "Az önrész 50 000 forint.",
+  "answerSources": ["7f3e...-chunk-id"],
+  "confidence": 0.9
+}
+```
+- **RBAC:** `CanReadDocument` a kérés elején — idegen privát dokumentumnál
+  `403`, nem létező `id`-nál `404`.
+- Legfeljebb 20 chunk megy a QA-promptba; ha a dokumentumnak ennél több
+  chunkja van, a kérdéshez legrelevánsabb 20-at választja ki koszinusz-
+  hasonlóság alapján (ugyanaz az elv, mint a globális szemantikus
+  keresésnél, csak erre az egy dokumentumra szűkítve).
+- A `HallucinationGuard` ugyanúgy fut, mint a globális Q&A-nál — nem
+  létező forrásra hivatkozó válasz elutasítva, fallback-szöveggel.
+- **Rate limit:** ugyanaz az `ai` policy, mint a `/search` `qa` módnál.
+- Nem streamelt (A2 SignalR-csatornáját ehhez a kártyához nem kötöttük
+  be — lásd backlog.md, arányossági döntés).
 
 ---
 
@@ -351,8 +430,11 @@ GIS flow; login-redirect-URI nincs).
 - `POST` body: `CreateNoteDto { title, body, relatedFamilyMemberId?, isPrivate?, tagIds?, topicIds? }`.
 - A `POST` és `PATCH` után az embedding job aszinkron újrafut.
 
-### 8.2 `POST /api/v1/notes/search`
-- Body / response analóg a `/documents/search`-csel.
+### 8.2 Keresés jegyzetek között
+
+Ugyanaz vonatkozik rá, mint a 7.3-ra: nincs jegyzet-specifikus per-modul
+keresési végpont, csak a globális `POST /api/v1/search` `entityTypes:
+["notes"]` szűréssel (16. szakasz, `search-strategy.md`).
 
 ---
 
@@ -366,7 +448,9 @@ GIS flow; login-redirect-URI nincs).
 - 201 / 409 (név ütközés).
 
 ### 9.3 `PATCH /api/v1/tags/{id}`
-- `If-Match`. Módosítható: `name`, `color`.
+- Nincs `rowVersion`/optimista konkurencia-ellenőrzés (`PatchTagRequest` a
+  kódban csak `name`+`color`-t tartalmaz) — last-write-wins. Módosítható:
+  `name`, `color`.
 
 ### 9.4 `DELETE /api/v1/tags/{id}`
 - Soft delete; ha `usageCount > 0`, csak `?force=true`.
@@ -468,6 +552,30 @@ Mindegyik 200 + frissített `TaskDto`. Audit log bejegyzés keletkezik.
 ### 14.3 `POST /api/v1/notifications/read-all`
 - 204.
 
+### 14.4 `"WeeklyInsight"` feed-bejegyzés-típus (07-llm-melyebb-integracio C3)
+Egy proaktív heti Hangfire-job (`FamilyOs.Workers.Services.WeeklyInsightsJob`, a dedikált "ai"
+queue-n, lásd F7) legfeljebb 3, forrás-hivatkozott, magyar nyelvű észrevételt ír a §14.1 feed-be
+felhasználónként, hetente egyszer — `Ai:Insights:Enabled` (default **false**) mögött, opt-in.
+**Szigorúan jelzés, sosem cselekvés:** a job maga SOHA nem hív ITool-t/ír adatot; ha egy
+észrevétel egy konkrét teendőt javasol, az `actionUrl` a MEGLÉVŐ Command-módú keresésre
+mutat, EGY friss, kattintáskor generált javaslattal (nem egy előre aláírt, előre lejáró
+tokennel — egy napok múlva olvasott értesítésnél egy ~10 perces token már régen lejárt volna):
+```json
+{
+  "type": "WeeklyInsight",
+  "title": "Heti észrevétel",
+  "body": "A gázszámla határideje 3 nap múlva jár le, és még nincs hozzá emlékeztető.",
+  "actionUrl": "/search?q=%C3%81ll%C3%ADts%20be%20eml%C3%A9keztet%C5%91t...&mode=Command"
+}
+```
+- A kattintás a meglévő `/search` oldalra navigál, ami a `q`/`mode` query-paramokat olvasva
+  automatikusan elindítja a Command-módú keresést — onnantól a §16.1/§16.3 megszokott
+  javaslat/jóváhagyás folyamata fut, változtatás nélkül.
+- Forrás-validálás (`WeeklyInsightsGuard`, a `HallucinationGuard` mintájára): egy olyan
+  észrevétel, ami akár egyetlen, a hét tényleges adatai között nem szereplő ID-t is hivatkozna,
+  TELJESEN eldobódik (nem részlegesen javítva) — minden megjelenő észrevétel forrás-ID-i
+  garantáltan valós tételekre mutatnak.
+
 ---
 
 ## 15. Suggestions inbox
@@ -499,17 +607,86 @@ Mindegyik 200 + frissített `TaskDto`. Audit log bejegyzés keletkezik.
 ## 16. Search
 
 ### 16.1 `POST /api/v1/search`
-**Cél:** univerzális keresés és Q&A. Lásd `search-strategy.md` 2–4.
+**Cél:** univerzális keresés, Q&A és **természetes nyelvű parancsok**
+(CR260710-07). Lásd `search-strategy.md` 2–4 és
+[ai-pipeline.md §11](ai-pipeline.md).
 
 Request:
 ```json
 {
   "query": "Mikor jár le az autó kötelező biztosítása?",
-  "mode":  "auto" | "filter" | "text" | "semantic" | "qa",
+  "mode":  "auto" | "filter" | "text" | "semantic" | "qa" | "command" | "agent",
   "filters": { ... },
-  "page":  1, "pageSize": 20
+  "page":  1, "pageSize": 20,
+  "conversation": [
+    { "question": "Mikor jár le a Toyota biztosítása?",
+      "answerSummary": "2026-09-14-én jár le.",
+      "referencedIds": ["chunk-1"] }
+  ]
 }
 ```
+
+**`mode: "auto"` — kétlépcsős útvonal-tervezés (07-llm-melyebb-integracio B1):**
+a heurisztikus `IntentClassifier` marad a gyorsút (nincs LLM-hívás); csak
+0.5 alatti heurisztikus konfidenciánál fut le egy LLM-alapú `QueryPlanner`,
+ami a szabad szöveget struktúrált `intent`/`filters`/`rewrittenQuery`
+hármassá fordítja (ő maga NEM keres). A `filters` (topics/familyMember/
+dateRange) a meglévő filter-keresésbe kerül feloldva (téma-név → slug,
+családtag-név → ID — mindkettő "soha nem tippel" elven, sikertelen
+feloldásnál csendben eldobva), a `rewrittenQuery` a szöveges/szemantikus/
+Q&A ágba megy tovább. Az LLM-hívás sikertelensége (letiltva `Ai:QueryPlanner:
+Enabled=false`-lal, provider elérhetetlen, parse-hiba) csendben, naplózva
+visszaesik a heurisztika saját (alacsony konfidenciájú) eredményére — a
+keresés emiatt soha nem bukhat el.
+
+**`conversation`** (07-llm-melyebb-integracio A1, opcionális): az utolsó
+legfeljebb 6 fordulat, régiről újra, kliens-oldalon tárolva — nincs
+szerveroldali beszélgetés-perzisztencia, a kontextus a kérésben utazik.
+Null/üres = a mai egyfordulós viselkedés, teljesen visszafele-kompatibilis.
+Csak `qa` módban kerül felhasználásra: ha jelen van ÉS a `query` rövid
+(<40 karakter) vagy névmással/kötőszóval kezdődik (pl. „És a Fordé?"), a
+backend egy `condense-question.v1.txt` prompttal önálló kérdéssé alakítja
+a `query`-t a meglévő retrieval-be adás ELŐTT — a keresési pipeline
+(FTS+szemantikus+RRF) maga nem változik.
+
+**`stream`/`connectionId`/`requestId`** (07-llm-melyebb-integracio A2,
+opcionális, csak `qa` módban van hatása): ha `stream: true` és a kliens
+csatlakozott a `/hubs/qa-stream` SignalR hubhoz, a backend a válasz
+szövegét fokozatosan, a `qaStreamChunk`/`qaStreamDone` eseményeken
+keresztül küldi a `connectionId`-nak megfelelő kapcsolatra — a
+`POST /api/v1/search` maga rögtön visszatér, mihelyt a retrieval
+elkészült (`hits`/`totalCount` kitöltve, `answer: null`). Hiányzó vagy
+hamis `stream` esetén a válasz pontosan úgy viselkedik, mint eddig
+(szinkron, teljes `answer`-rel) — teljesen visszafele-kompatibilis.
+`requestId`-t a kliens generálja, és minden kapcsolódó SignalR-esemény
+visszaadja, hogy egy kapcsolaton belül több egyidejű kérdés is
+szétválasztható legyen.
+
+**SignalR-események (`/hubs/qa-stream`, `[Authorize]`, cookie-alapú
+munkamenet-hitelesítés — nincs külön token szükséges azonos eredetű
+kapcsolatnál):**
+```json
+// qaStreamChunk — minden újonnan elkészült szövegdarabra
+{ "requestId": "…", "text": "Augusztus 5-" }
+
+// qaStreamDone — záró esemény, a strukturált mezőkkel
+{
+  "requestId": "…",
+  "answer": "Augusztus 5-én jár le.",
+  "citedSourceIds": ["chunk-1"],
+  "confidence": 0.9,
+  "fallback": false
+}
+```
+- `fallback: true` esetén (a `HallucinationGuard` elutasította a választ,
+  VAGY a záró JSON nem volt feldolgozható) a kliensnek EL KELL DOBNIA a
+  `qaStreamChunk`-okból addig összeépített szöveget, és az `answer`
+  mezőt kell megjelenítenie helyette — pontosan úgy, ahogy a nem-streamelt
+  út is mindig a guard utáni végleges szöveget adja vissza.
+- A guard maga NEM gyengült és NEM változott: a streamelt út is
+  ugyanazt a `HallucinationGuard.Validate`-et hívja, csak a stream
+  VÉGÉN, a teljes (már összerakott) válasz és a valódi `citedSourceIds`
+  ismeretében — soha nem fut részleges/köztes szövegen.
 
 Response (mode függő):
 ```json
@@ -524,10 +701,215 @@ Response (mode függő):
 }
 ```
 
-**Rate limit:** `qa` és `semantic` mode: 10 req/min/user.
+**Rate limit:** `qa`, `semantic` és `command` mode: 10 req/min/user.
+
+**Command mód (természetes nyelvű parancsok):** a `mode: "command"` a query-t
+utasításként értelmezi. A backend a `ToolCallPlanner`-en át egy whitelistelt
+tool-hívási **javaslatot** ad vissza (végrehajtás nélkül). A `SearchResponse`
+egy opcionális `toolCallProposal` mezővel bővül:
+
+```json
+{
+  "mode": "command",
+  "answer": null,
+  "hits": [],
+  "toolCallProposal": {
+    "proposalToken": "eyJ2Ijox...<HMAC-aláírt boríték>",
+    "toolName": "create_reminder",
+    "summary": "Létrehozzak egy emlékeztetőt a mosógép garanciájának lejárta előtt 3 nappal?",
+    "parameters": [
+      { "label": "Termék",        "value": "Mosógép (Bosch WAT28)" },
+      { "label": "Lejárat",       "value": "2027-03-01" },
+      { "label": "Emlékeztető",   "value": "2027-02-26 09:00 (3 nappal előbb)" },
+      { "label": "Csatorna",      "value": "Alkalmazáson belül" }
+    ],
+    "warnings": [],
+    "expiresUtc": "2026-07-11T12:40:00Z"
+  }
+}
+```
+
+- Ha az LLM `action: "none"`-t ad (nem utasítás) vagy nem sikerül parse-olni,
+  a `toolCallProposal` `null`, és a válasz visszaesik a Q&A/keresésre
+  (`answer` kitöltve vagy `hits`). A backend soha nem hajt végre semmit ebben
+  a lépésben.
+- Ha a feloldás (`ResolveAsync`) `Ok=false` (nem egyértelmű dokumentum,
+  hiányzó tag, stb.), a `toolCallProposal` `null`, de a `warnings` tömb a
+  `answer` mezőben magyar magyarázatként megjelenik.
+- A `proposalToken` állapotmentes, HMAC-aláírt, ~10 percig érvényes
+  (ADR-0011 D1) — **nem** tartalmaz szerveroldali rekordot.
+
+**Láncolt (batch) javaslat, legfeljebb 3 tétel (07-llm-melyebb-integracio
+C2):** ha az utasítás TÖBB, egymással összefüggő tool-hívást ír le (pl.
+"vegyél fel egy fogorvosi határidőt, és állíts be hozzá egy emlékeztetőt
+is"), a `toolCallProposal` helyett egy `toolCallProposalBatch` mező
+jelenik meg — a kettő SOSEM van együtt kitöltve:
+
+```json
+{
+  "mode": "command",
+  "answer": null,
+  "hits": [],
+  "toolCallProposalBatch": {
+    "items": [
+      { "proposalToken": "eyJ2Ijox...(1. tétel SAJÁT tokenje)",
+        "toolName": "create_deadline",
+        "summary": "Létrehozzak egy határidőt: fogorvos, 2027-03-01.",
+        "parameters": [ "..." ], "warnings": [], "expiresUtc": "..." },
+      { "proposalToken": "eyJ2Ijox...(2. tétel SAJÁT, KÜLÖN tokenje)",
+        "toolName": "create_reminder",
+        "summary": "Létrehozzak egy emlékeztetőt a fogorvosi határidő előtt 1 nappal?",
+        "parameters": [ "..." ], "warnings": [], "expiresUtc": "..." }
+    ]
+  }
+}
+```
+
+- **Nincs batch-szintű token:** minden tétel a MEGLÉVŐ, egytételes
+  `toolCallProposal` alakot használja, saját HMAC-aláírt tokennel,
+  saját replay-guard-érvényességgel (ADR-0011 D1) — a batch pusztán egy
+  megjelenítési/jóváhagyási csoportosítás, a §16.3.1 confirm-mechanizmus
+  változatlan minden egyes tételre.
+- **Max 3 tétel.** Ha a modell ennél többet javasolna, a planner az
+  első 3-ra vágja, illetve (parse-hiba esetén) a teljes válasz
+  `ParseFailed`-re esik vissza.
+- **Nincs batch-szintű clarify:** ha egy tétel feloldása (`ResolveAsync`)
+  a batch-en belül `Ok=false`, a TELJES válasz a sima egytételes
+  `ResolveFailed`-hez hasonló hiba-`answer`-re esik vissza (nincs félig
+  kiadott javaslat-lista) — a B3 tisztázó-visszakérdezés a batch-ágon
+  nem elérhető, csak az egytételes ágon.
+- Végrehajtás: lásd §16.3.3 `POST /tool-calls/confirm-batch`.
+
+**Tisztázó visszakérdezés (07-llm-melyebb-integracio B3):** ha a tool
+`ResolveAsync`-ja egy név-feloldásnál (`RefMatcher`) TÖBB találatot ad
+(pl. két azonos nevű családtag), a válasz — `toolCallProposal` helyett —
+egy harmadik alakot ölt:
+
+```json
+{
+  "mode": "command",
+  "answer": null,
+  "hits": [],
+  "clarifyQuestion": "Több családtag is illeszkedik erre: \"Kata\". Melyikre gondol?",
+  "clarifyOptions": [
+    { "label": "a", "ref": "Kis Kata" },
+    { "label": "b", "ref": "Nagy Kata" }
+  ]
+}
+```
+
+- **NEM műveletvégzés:** nincs `proposalToken`, a confirm-kapu (ADR-0011)
+  egyáltalán nem érintett ezen az ágon.
+- A kliens gombokat jelenít meg (`label`); a választott opció `ref`
+  szövege (sima szöveg, NEM végrehajtható hivatkozás) megy a KÖVETKEZŐ
+  kérés `query` mezőjébe, a `conversation` (07-llm-melyebb-integracio A1)
+  utolsó fordulataként az EREDETI utasítást (`question`) és ezt a
+  `clarifyQuestion`-t (`answerSummary`) tartalmazva — ez a kontextus teszi
+  lehetővé, hogy a második kör a TELJES tool-hívást újra összeállítsa, ne
+  csak a tisztázott mezőt.
+- **Max 1 tisztázó kör kérdésenként:** ha a második kör (tehát amikor a
+  kérésben már van `conversation`) is ambiguitásba fut, a válasz a
+  megszokott hiba-`answer`-re esik vissza (nincs második clarify).
+
+**`mode: "agent"` — read-only "kutató asszisztens" (07-llm-melyebb-integracio
+C1):** explicit opt-in mód, SOHA nem `auto`-ból klasszifikálva (lásd
+[ai-pipeline.md §11.4](ai-pipeline.md)). A backend egy natív Ollama
+tool-calling agent-loopot futtat egy read-only tool-készleten
+(dokumentumkeresés, dokumentum-összefoglaló, határidők/feladatok
+listázása, pénzügyi összesítés) — legfeljebb `Ai:Agent:MaxToolRounds`
+(alap 5) körig. A válasz ugyanazt az alakot ölti, mint a `qa` mód:
+
+```json
+{
+  "mode": "agent",
+  "answer": "Az autóval kapcsolatos kiadások összege idén 127 000 HUF.",
+  "citedSources": ["<pénzügyi tétel ID>", "<pénzügyi tétel ID>"],
+  "confidence": 0.8
+}
+```
+- **NEM műveletvégzés:** a tool-készlet kizárólag olvas, sosem ír — nincs
+  `toolCallProposal`, nincs confirm-kapu ezen az ágon.
+- Minden köztes tool-hívás (siker és hiba egyaránt) `AuditAction.AiCall`
+  bejegyzést kap.
+- Ugyanaz az `ai` rate-limit policy vonatkozik rá, mint a `qa`/`command`
+  módra. `Ai:Agent:Enabled=false` esetén (gyenge hardveren opcionálisan
+  kikapcsolható) egy udvarias magyar üzenetet ad `toolCallProposal`/
+  tool-hívás nélkül.
 
 ### 16.2 `GET /api/v1/search/saved`, `POST`, `DELETE`
 - Mentett keresések kezelése a dashboard widgethez.
+
+### 16.3 Tool-call megerősítés / elutasítás (CR260710-07)
+
+A 16.1 Command mód `toolCallProposal`-ját a felhasználó a UI-n explicit
+megerősíti vagy elveti. Minden végrehajtás auditált (ADR-0011 D4),
+a mögöttes üzleti command(ok) `AuditBehavior`-a is naplóz.
+
+#### 16.3.1 `POST /api/v1/tool-calls/confirm`
+**Cél:** a javaslat végrehajtása. A path szándékosan **nem** `/{id}`-alapú,
+mert a javaslat állapotmentes (a tokenben van).
+
+- Body: `{ "proposalToken": "eyJ2Ijox..." }`.
+- A backend: (1) HMAC-aláírás + `exp` (lejárat) + `uid` (== current user)
+  ellenőrzés; (2) a token toolját feloldja az `IToolRegistry`-ből;
+  (3) `ITool.ExecuteAsync` → a mögöttes MediatR command(ok) futnak.
+- Válasz **200**:
+  ```json
+  {
+    "executed": true,
+    "resultType": "Reminder",
+    "resultId": "01910a0c-...",
+    "summary": "Emlékeztető létrehozva 2027-02-26 09:00-ra."
+  }
+  ```
+- **401** lejárt/érvénytelen token; **403** ha a token nem a current
+  user-é vagy a mögöttes command jogosultságot sért;
+  **409** optimistic-concurrency (pl. `assign_document` közben módosult a
+  dokumentum); **422** ha a feloldott entitás időközben megszűnt.
+- Idempotencia: `Idempotency-Key` ajánlott (dupla-klikk védelem); ugyanaz a
+  token + kulcs ugyanazt a választ adja.
+- **Policy:** `RequireAdult` (a mögöttes command policy-je is érvényes,
+  row-level ellenőrzéssel).
+
+#### 16.3.2 `POST /api/v1/tool-calls/reject`
+**Cél:** a javaslat elvetése — **semmilyen** adatváltozás nem történik.
+
+- Body: `{ "proposalToken": "...", "reason?": "..." }`.
+- A backend csak egy `AuditAction.Reject` nyomot ír (`entityType =
+  "ToolCall:<toolName>"`), a §4.5 feedback-tanuláshoz (ai_features.md).
+- Válasz **204**.
+- **Policy:** `RequireAdult`. (A kliens akár hívás nélkül is eldobhatja a
+  tokent; ez az endpoint a szándékos, naplózott elutasításhoz van.)
+
+#### 16.3.3 `POST /api/v1/tool-calls/confirm-batch` (07-llm-melyebb-integracio C2)
+**Cél:** a §16.1 `toolCallProposalBatch` MINDEN tételének végrehajtása
+egyetlen jóváhagyással — de tételenként tokenizálva/auditálva, ahogy a
+§16.3.1 leírja.
+
+- Body: `{ "proposalTokens": ["eyJ2Ijox...", "eyJ2Ijox..."] }` (1–3 elem).
+- A backend tételenként, EGYMÁS UTÁN futtatja a §16.3.1-gyel pontosan
+  megegyező validálást/végrehajtást (token-ellenőrzés, replay-guard,
+  `ITool.ExecuteAsync`, `Approve` audit) — **nincs batch-szintű token,
+  nincs tranzakciós összevonás/rollback.** Egy tétel üzleti hibája (pl.
+  a token időközben lejárt, vagy már fel lett használva) NEM állítja
+  meg a KÖVETKEZŐ tételek végrehajtását, és NEM vonja vissza egy
+  korábbi tétel már megtörtént írását.
+- Válasz **200**, mindig, tételenkénti eredménnyel (soha nem "mind vagy
+  semmi" — egy tétel sikertelensége nem tesz a válaszból hibát):
+  ```json
+  [
+    { "proposalToken": "...", "executed": true,  "resultType": "Deadline", "resultId": "...", "summary": "Határidő létrehozva." },
+    { "proposalToken": "...", "executed": false, "error": "A javaslat lejárt vagy érvénytelen. Kérje újra a parancsot." }
+  ]
+  ```
+- **400** ha a `proposalTokens` mérete 0 vagy > 3 — ez a KÉRÉS maga
+  érvénytelen, egyetlen tétel sem fut le.
+- **Policy:** `RequireAdult`, ugyanaz az `ai` rate-limit partíció, mint
+  a §16.3.1/§16.3.2 végpontoknál.
+- A batch elutasítását (dismiss) a kliens a MEGLÉVŐ §16.3.2
+  `/tool-calls/reject` végponton át intézi, tételenként — nincs külön
+  `/reject-batch` végpont, mert minden tétel önmagában is egy teljesen
+  érvényes egytételes token.
 
 ---
 
@@ -626,9 +1008,24 @@ Response (mode függő):
   megjelenni; addig nem konfigurálható).
   > Megjegyzés: a `security-privacy.md` 8.2 leírja a `HybridAllowed` /
   > `AnyProvider` szándékot — az MVP-ben ezeket az API blokkolja.
+- **MVP: a hívás jelenleg NEM perzisztál semmit** (`Smtp`/
+  `AuditRetentionDays` env-változóból/`appsettings.json`-ból él). Válasz
+  200 + `{ "applied": false, "note": "restart szükséges — a beállítás
+  env-változóból él" }` — a régi „204 No Content, mintha sikerült volna"
+  válasz megtévesztő volt (code-review-teendok C-A10). A tényleges
+  DB-alapú perzisztencia a 09-es telepítő-terv D3 first-run wizardjával
+  érkezik majd; onnantól `applied: true`.
 
-### 21.3 `GET /api/v1/settings/preferences`
-- A current user prefereciái (rövidítés a 6.5-höz).
+### 21.3 Felhasználói preferenciák és integrációk — nincs külön settings-végpont
+
+Nincs `GET /api/v1/settings/preferences` végpont a kódban. A current user
+preferenciái a 6.5 szakasz `PATCH /api/v1/auth/me/preferences` végpontján
+(és a `GET /api/v1/auth/me` válaszában) érhetők el, nem itt.
+
+Az „Integrations" beállítás-oldal (Gmail-kapcsolat) a FE-n a
+`/settings/integrations` útvonal alatt fut, de a backend-végpontok a 17.
+szakasz (`Sources`) alatt vannak (`/api/v1/sources/...`) — nincs külön
+`settings/integrations` backend-útvonal.
 
 ---
 
@@ -747,3 +1144,6 @@ Content-Type: application/problem+json
   csak akkor, ha mérési alapon kell.
 - **Public API kulcs** — single-tenant + LAN-only → értelmetlen MVP-ben.
 - **Streaming válasz a Q&A-ban** — SSE, v2.
+- **Tool-calling bővítés** — a whitelist szűk marad (create_reminder,
+  assign_document, add_tag); új tool csak architect-review + ADR után.
+  Natív provider tool-use (Claude/OpenAI) v2 opció (ai-pipeline.md §8).

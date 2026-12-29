@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "family-os.fullname" . }}-config
+  labels:
+    {{- include "family-os.labels" . | nindent 4 }}
+data:
+  ASPNETCORE_ENVIRONMENT: {{ .Values.config.aspnetcoreEnvironment | quote }}
+  App__TimeZone: {{ .Values.config.timeZone | quote }}
+  FAMILYOS_DATA_DIR: "/data"
+  Storage__BasePath: "/data/documents"
+  Auth__BootstrapAdmin: {{ .Values.config.bootstrapAdminEmail | quote }}
+  Auth__AllowedEmails: {{ .Values.config.allowedEmails | quote }}
+  Auth__GoogleClientId: {{ .Values.config.googleClientId | quote }}
+  Auth__TestLogin__Enabled: {{ .Values.config.testLogin.enabled | quote }}
+  Gmail__ClientId: {{ .Values.config.gmailClientId | quote }}
+  Gmail__RedirectUri: {{ .Values.config.gmailRedirectUri | quote }}
+  FEATURE_NL_COMMANDS: {{ .Values.config.featureNlCommands | quote }}
+  TOOLCALL_PROPOSAL_TTL_SECONDS: {{ .Values.config.toolcallProposalTtlSeconds | quote }}
+  RateLimiting__Enabled: {{ .Values.config.rateLimiting.enabled | quote }}
+  RateLimiting__Global__PermitLimit: {{ .Values.config.rateLimiting.globalPerMin | quote }}
+  RateLimiting__Ai__PermitLimit: {{ .Values.config.rateLimiting.aiPerMin | quote }}
+  RateLimiting__Login__MaxFailedAttempts: {{ .Values.config.rateLimiting.loginMaxFailedAttempts | quote }}
+  RateLimiting__Login__WindowMinutes: {{ .Values.config.rateLimiting.loginWindowMinutes | quote }}
+  RateLimiting__Login__LockoutMinutes: {{ .Values.config.rateLimiting.loginLockoutMinutes | quote }}
+  Ai__PrivacyMode: "LocalOnly"
+  Ai__Ollama__BaseUrl: {{ .Values.config.ai.ollamaBaseUrl | quote }}
+  Ai__Ollama__DefaultModel: {{ .Values.config.ai.ollamaDefaultModel | quote }}
+  Ai__Ollama__SupportedLanguages: {{ .Values.config.ai.ollamaSupportedLanguages | quote }}
+  Ai__Vision__Enabled: {{ .Values.config.ai.visionEnabled | quote }}
+  Ai__Vision__Model: {{ .Values.config.ai.visionModel | quote }}

@@ -1,0 +1,10 @@
+CASCO BIZTOSITAS FELULVIZSGALATI ERTESITO
+Biztosito: Union Biztosito
+
+Szerzodo: Nagy Csalad
+Gepjarmu rendszam: ABC-123
+
+Eves felulvizsgalat es dijfizetes hatarideje: 2026. szeptember 15.
+Aktualis dij: 48 900 Ft
+
+A felulvizsgalat elmulasztasa eseten a kartéritesi fedezet szunetel.

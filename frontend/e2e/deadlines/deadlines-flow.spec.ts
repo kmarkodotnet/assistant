@@ -35,10 +35,13 @@ test.describe('Határidők (Deadlines) @smoke', () => {
 
     await page.goto('/deadlines');
 
-    // Three section headings must be visible in the 'all' filter view
-    await expect(page.getByText('Közelgő')).toBeVisible();
-    await expect(page.getByText('Lejárt')).toBeVisible();
-    await expect(page.getByText(/Megoldva/)).toBeVisible();
+    // Three section headings must be visible in the 'all' filter view (a <h2>
+    // egy darabszám-span-t is tartalmaz testvérelemként, ezért az accessible
+    // name "Közelgő 0" stb. — exact:true helyett substring-illesztés kell)
+    await expect(page.getByRole('heading', { name: 'Közelgő' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Lejárt' })).toBeVisible();
+    // The "Megoldva / Mellőzve" section header is a collapsible <button>, not a heading
+    await expect(page.getByRole('button', { name: /Megoldva/ })).toBeVisible();
   });
 
   // QA-D1-02: deadline-create-btn gombra kattintva megjelenik a dialog
@@ -50,7 +53,7 @@ test.describe('Határidők (Deadlines) @smoke', () => {
     await page.locator('[data-testid="deadline-create-btn"]').click();
 
     // Dialog heading visible
-    await expect(page.getByText('Új határidő')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Új határidő', exact: true })).toBeVisible();
     // Title input visible
     await expect(page.locator('[data-testid="deadline-form-title"]')).toBeVisible();
   });
@@ -70,7 +73,7 @@ test.describe('Határidők (Deadlines) @smoke', () => {
     // Dialog must be gone
     await expect(page.locator('[data-testid="deadline-form-title"]')).not.toBeVisible();
     // Remain on the deadlines page
-    await expect(page.getByText('Határidők')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Határidők', level: 1 })).toBeVisible();
   });
 
   // QA-D1-04: A dialog bezárható az overlay-re kattintva

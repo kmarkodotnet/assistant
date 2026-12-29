@@ -7,9 +7,10 @@ import path from 'path';
  * Auth is handled via a dev-only test-login endpoint; storage states are
  * written by global-setup.ts before any test runs.
  *
- * Note: @playwright/test is already installed in frontend/node_modules.
- * Run tests from the repo root with:
- *   npx --prefix frontend playwright test --config full_tests/playwright.config.ts
+ * A full_tests/ saját @playwright/test csomagot használ (package.json). Futtatás:
+ *   cd full_tests && npm ci && npx playwright test [--grep-invert @ai]
+ * (NE a frontend példányával: két eltérő @playwright/test példány "did not expect
+ * test.describe()" hibát ad.)
  */
 
 export const ADMIN_STORAGE = path.join(__dirname, '.auth', 'admin.json');

@@ -1,60 +1,52 @@
 # Raspberry Pi felülbírálás (arm64 VAGY 32-bit arm/v7 Pi-hez egyaránt).
 #
-# A docker/*.Dockerfile-ok natívan is buildelhetők a Pi-n (minden bázis-image
-# publikál a Pi architektúrájának megfelelő variánst — arm64-hez ÉS
-# arm/v7-hez is), de a `dotnet publish` + `npm run build` erős gépet igényel
-# — Pi 4/5-ön is 15-30 percig elhúzódhat buildenként. Ez a fájl arra szolgál,
-# hogy előre, egy erősebb gépen (buildx + QEMU) elkészített image-eket
-# használjunk a build: szakaszok helyett.
+# Ez a fájl KIZÁRÓLAG a gyenge hardverhez igazított erőforrás-korlátokat és
+# AI-finomhangolást tartalmazza. Az image-forrást (build vs. előre buildelt,
+# registry-ből húzott image) a docker-compose.images.yml adja — ld.
+# docs/deploy-docker-images.md (B) szcenárió. A kettő EGYÜTT használandó:
 #
-# Két topológia (lásd docs/deploy-raspberry-pi.md 5. szakasz):
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml \
+#     -f docker-compose.rpi.yml --env-file .env up -d --no-build --no-deps api workers web
+#   (= `make rpi-up`)
 #
-#   A) 32-bit Pi + külön "erős PC" (AJÁNLOTT, ha az Ollama amúgy is más
-#      gépen fut): a Pi CSAK az api/workers/web-et futtatja — ehhez a
-#      postgres és ollama service NEM indul el a Pi-n, a DB_HOST/OLLAMA_HOST
-#      env változók a másik gép LAN IP-jére mutatnak. Lásd `make rpi-up`
-#      (--no-deps-szel, hogy a postgres/ollama service ne induljon el
-#      helyben) és a docker-compose.strong-pc.yml-t a másik gépen.
+# Az OLLAMA_HOST/DB_HOST a docker-compose.yml (alap) env-defaultjain keresztül
+# működik, itt nem kell külön felülírni őket:
+#   DB_HOST=                                → üres = "postgres" (ha a Pi-n fut a DB is)
+#   OLLAMA_HOST=                             → üres = host.docker.internal (natív Ollama
+#                                               ugyanazon a gépen), vagy az erős PC LAN IP-je
 #
-#   B) 64-bit Pi, minden egy gépen: a postgres és ollama IS a Pi-n fut,
-#      DB_HOST/OLLAMA_HOST üresen hagyva (alapértelmezett: a compose-belső
-#      "postgres"/"ollama" service-név). Lásd `make rpi-up-all`.
-#
-# A --no-build minden esetben kötelező: enélkül Compose megpróbálná
-# lokálisan (is) buildelni a build: szakaszt, ha az image még nem létezik
-# pontosan a megadott tag alatt.
-#
-# Image-forrás kiválasztása .env-ben:
-#   RPI_IMAGE_PREFIX=                       → helyi `docker load`-dal betöltött image (lásd `make rpi-save`)
-#   RPI_IMAGE_PREFIX=docker.io/felhasznalo/ → registry-ből húzott image (lásd `make rpi-push`)
-#   RPI_TAG=arm64-latest / armv7-latest     → az image tag (Pi architektúrája szerint)
-#   DB_HOST=                                → üres = "postgres" (helyi), vagy az erős PC LAN IP-je (pl. 192.168.1.50)
-#   OLLAMA_HOST=                            → üres = "ollama" (helyi), vagy az erős PC LAN IP-je
+# Ollama SOHA nem fut konténerben ebben a stackben (sem itt, sem a
+# docker-compose.yml-ben) — mindig natívan telepített binárisként fut, akár
+# ugyanazon a Pi-n (64-bit kötelező hozzá), akár egy külön "erős PC"-n. Lásd
+# docs/deploy-raspberry-pi.md 5-6. szakasz és docs/deploy-docker-images.md.
 
 services:
   api:
-    image: ${RPI_IMAGE_PREFIX:-}family-os-api:${RPI_TAG:-arm64-latest}
     mem_limit: ${RPI_API_MEM_LIMIT:-512m}
     environment:
-      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
-      Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
+      # Pi memóriakorlát miatt kisebb kontextusablak (F1, 06-ai-minoseg-vegrehajtasi-terv) —
+      # a strong-pc default 8192 helyett.
+      Ai__Ollama__Defaults__NumCtx: "4096"
+      # Pi-n (gyenge CPU/GPU, egy Ollama-példány) 1 egyidejű kérés a biztonságos (F7).
+      Ai__Ollama__MaxConcurrentRequests: "1"
+      # Vision-fallback (07-llm-melyebb-integracio C4) KIFEJEZETTEN tiltva Pi-n — a kártya saját
+      # előírása szerint csak erős-gép profilon engedélyezhető. Explicit felülírás, NEM csak a
+      # base docker-compose.yml AI_VISION_ENABLED env-jére hagyatkozva.
+      Ai__Vision__Enabled: "false"
 
   workers:
-    image: ${RPI_IMAGE_PREFIX:-}family-os-workers:${RPI_TAG:-arm64-latest}
     mem_limit: ${RPI_WORKERS_MEM_LIMIT:-768m}
     environment:
-      ConnectionStrings__DefaultConnection: "Host=${DB_HOST:-postgres};Port=5432;Database=family_os;Username=family_app;Password=${APP_DB_PASSWORD:-changeme}"
-      Ollama__BaseUrl: "http://${OLLAMA_HOST:-ollama}:11434"
+      Ai__Ollama__Defaults__NumCtx: "4096"
+      Ai__Ollama__MaxConcurrentRequests: "1"
+      Ai__Vision__Enabled: "false"
+      Hangfire__AiQueueWorkerCount: "1"
 
   web:
-    image: ${RPI_IMAGE_PREFIX:-}family-os-web:${RPI_TAG:-arm64-latest}
     mem_limit: ${RPI_WEB_MEM_LIMIT:-128m}
 
-  # Csak a B) topológiánál (64-bit Pi, postgres/ollama IS helyben fut)
-  # releváns — A) topológia esetén a `make rpi-up` --no-deps miatt ezek a
-  # service-definíciók egyszerűen nem indulnak el a Pi-n.
+  # Csak akkor releváns, ha a postgres IS a Pi-n fut (B topológia,
+  # docs/deploy-raspberry-pi.md) — A) osztott topológiánál a `make rpi-up`
+  # --no-deps miatt ez a service-definíció egyszerűen nem indul el a Pi-n.
   postgres:
     mem_limit: ${RPI_POSTGRES_MEM_LIMIT:-512m}
-
-  ollama:
-    mem_limit: ${RPI_OLLAMA_MEM_LIMIT:-3g}

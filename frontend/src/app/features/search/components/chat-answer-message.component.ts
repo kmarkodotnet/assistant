@@ -8,7 +8,6 @@ import { RouterLink } from '@angular/router';
 import { BadgeComponent } from '../../../shared/ui/badge.component';
 import { AnswerSourcesComponent } from './answer-sources.component';
 import type { SearchResponse, SearchHit } from '../models/search.dto';
-import type { BadgeComponent as BadgeType } from '../../../shared/ui/badge.component';
 
 type BadgeVariant = 'default' | 'success' | 'warn' | 'danger' | 'info';
 
@@ -46,18 +45,29 @@ function truncate(text: string, max: number): string {
   imports: [BadgeComponent, AnswerSourcesComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (hasContent()) {
     <div class="flex justify-start mb-3">
       <div class="max-w-[90%] w-full">
         <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
 
-          <!-- Q&A answer block -->
-          @if (response().answer) {
-            <div class="mb-3 pb-3 border-b border-[var(--color-border)]">
+          <!-- Q&A answer block (07-llm-melyebb-integracio A2: also shown while streaming, even
+               before the first chunk arrives, so the bubble appears immediately) -->
+          @if (response().answer || streaming()) {
+            <div class="mb-3 pb-3 border-b border-[var(--color-border)]" data-testid="chat-answer-block">
               <p class="text-xs font-semibold text-primary-600 uppercase tracking-wide mb-1.5">Válasz</p>
-              <p class="text-sm leading-relaxed">{{ response().answer }}</p>
+              <p class="text-sm leading-relaxed" data-testid="chat-answer-text">
+                {{ response().answer }}
+                @if (streaming()) {
+                  <span class="inline-flex gap-0.5 align-middle ml-1" data-testid="chat-answer-streaming" aria-label="A válasz íródik...">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)] animate-bounce [animation-delay:-0.3s]"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)] animate-bounce [animation-delay:-0.15s]"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)] animate-bounce"></span>
+                  </span>
+                }
+              </p>
 
               <!-- Confidence bar -->
-              @if (response().confidence != null) {
+              @if (!streaming() && response().confidence != null) {
                 <div class="mt-2">
                   <div class="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1">
                     <span>Bizalom</span>
@@ -74,7 +84,7 @@ function truncate(text: string, max: number): string {
               }
 
               <!-- Sources -->
-              @if (response().answerSources?.length) {
+              @if (!streaming() && response().answerSources?.length) {
                 <div class="mt-2">
                   <app-answer-sources
                     [sources]="response().answerSources!"
@@ -123,12 +133,27 @@ function truncate(text: string, max: number): string {
         </div>
       </div>
     </div>
+    }
   `,
 })
 export class ChatAnswerMessageComponent {
   response = input.required<SearchResponse>();
+  /** 07-llm-melyebb-integracio A2 — igaz, amíg a válasz a qa-stream hubon keresztül épül. */
+  streaming = input(false);
 
   visibleHits = computed(() => this.response().hits.slice(0, 10));
+
+  // Ha Command módban csak a toolCallProposal vagy egy clarifyQuestion érkezett (answer=null,
+  // hits=[]), ne jelenjen meg üres/"Nem találtam eredményt" buborék — a proposal- ill.
+  // clarify-kártya külön, alatta jeleníti meg az üzenetet (07-llm-melyebb-integracio B3).
+  // Streameléskor a buborék a válasz-szöveg megérkezése előtt is megjelenik (streaming() önmagában elég).
+  hasContent = computed(
+    () =>
+      this.streaming() ||
+      !!this.response().answer ||
+      this.visibleHits().length > 0 ||
+      (!this.response().toolCallProposal && !this.response().clarifyQuestion),
+  );
 
   extraCount = computed(() => {
     const total = this.response().totalCount;

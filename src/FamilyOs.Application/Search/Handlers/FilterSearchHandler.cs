@@ -17,8 +17,11 @@ public sealed class FilterSearchHandler
     public async Task<SearchResponse> SearchAsync(
         SearchRequest req,
         Guid? userId,
+        string? role,
+        Guid? familyMemberId,
         CancellationToken ct)
     {
+        var isChild = role == "Child";
         var entityTypes = req.EntityTypes ?? ["documents", "tasks", "deadlines", "notes", "reminders", "suggestions"];
         var hits = new List<SearchHit>();
 
@@ -72,9 +75,10 @@ public sealed class FilterSearchHandler
 
         if (entityTypes.Contains("tasks", StringComparer.OrdinalIgnoreCase))
         {
-            var taskQuery = _db.Tasks
-                .AsNoTracking()
-                .Where(t => !t.IsPrivate || t.CreatedByUserAccountId == userId)
+            // RBAC (REQ-RBAC-03): Child csak a hozzá kötött, nem-privát feladatokat keresheti.
+            var taskQuery = (isChild
+                    ? _db.Tasks.AsNoTracking().Where(t => !t.IsPrivate && t.AssignedToFamilyMemberId == familyMemberId)
+                    : _db.Tasks.AsNoTracking().Where(t => !t.IsPrivate || t.CreatedByUserAccountId == userId))
                 .Where(t => t.Status != DomainTaskStatus.Suggested);
 
             if (req.RelatedFamilyMemberId.HasValue)
@@ -106,9 +110,10 @@ public sealed class FilterSearchHandler
 
         if (entityTypes.Contains("deadlines", StringComparer.OrdinalIgnoreCase))
         {
-            var dlQuery = _db.Deadlines
-                .AsNoTracking()
-                .Where(d => !d.IsPrivate || d.CreatedByUserAccountId == userId);
+            // RBAC (REQ-RBAC-03): Child csak a hozzá kötött, nem-privát határidőket keresheti.
+            var dlQuery = isChild
+                ? _db.Deadlines.AsNoTracking().Where(d => !d.IsPrivate && d.RelatedFamilyMemberId == familyMemberId)
+                : _db.Deadlines.AsNoTracking().Where(d => !d.IsPrivate || d.CreatedByUserAccountId == userId);
 
             if (req.From.HasValue)
                 dlQuery = dlQuery.Where(d => d.DueDateUtc >= req.From.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
@@ -219,10 +224,11 @@ public sealed class FilterSearchHandler
 
         if (entityTypes.Contains("suggestions", StringComparer.OrdinalIgnoreCase))
         {
-            var suggestionQuery = _db.Tasks
-                .AsNoTracking()
-                .Where(t => t.Status == DomainTaskStatus.Suggested)
-                .Where(t => !t.IsPrivate || t.CreatedByUserAccountId == userId);
+            // RBAC (REQ-RBAC-03): Child csak a hozzá kötött, nem-privát javaslatokat láthatja.
+            var suggestionQuery = (isChild
+                    ? _db.Tasks.AsNoTracking().Where(t => !t.IsPrivate && t.AssignedToFamilyMemberId == familyMemberId)
+                    : _db.Tasks.AsNoTracking().Where(t => !t.IsPrivate || t.CreatedByUserAccountId == userId))
+                .Where(t => t.Status == DomainTaskStatus.Suggested);
 
             if (!string.IsNullOrWhiteSpace(req.Query))
                 suggestionQuery = suggestionQuery.Where(t =>

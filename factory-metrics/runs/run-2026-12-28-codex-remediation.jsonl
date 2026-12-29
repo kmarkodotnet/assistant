@@ -1,0 +1,13 @@
+{"ts":"2026-12-28T12:22:27Z","run":"run-2026-12-28-codex-remediation","agent":"frontend-dev","model":"sonnet","task":"F8 Inter font lokalis asset","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T12:29:16Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"F1 test-login hardening","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T12:42:11Z","run":"run-2026-12-28-codex-remediation","agent":"devops","model":"sonnet","task":"F2-F4,F6,F7,F9 Helm+CI+Makefile+DELIVERY","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T12:42:11Z","run":"run-2026-12-28-codex-remediation","agent":"architect","model":"opus","task":"F5 kovetelmenyspec visszafejtese","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T14:36:56Z","run":"run-2026-12-28-codex-remediation","agent":"code-reviewer","model":"opus","task":"Codex-remediacio review: REJECT -> APPROVE WITH FIXES","outcome":"success","rounds":2,"note":""}
+{"ts":"2026-12-28T18:30:32Z","run":"run-2026-12-28-codex-remediation","agent":"architect","model":"opus","task":"Spec jovahagyas atvezetese (v1.0 ELFOGADVA, 5 uj REQ)","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T19:43:45Z","run":"run-2026-12-28-codex-remediation","agent":"devops","model":"sonnet","task":"Multi-arch image-ek, release.yml, compose images override, docs","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T20:20:12Z","run":"run-2026-12-28-codex-remediation","agent":"qa-playwright","model":"sonnet","task":"E2E tesztek 35 REQ-re, BUG-5..13","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T20:28:45Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"BUG-5/6/10 auth javitas","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T20:32:21Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"BUG-7/12 RBAC+dashboard javitas","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T20:33:01Z","run":"run-2026-12-28-codex-remediation","agent":"backend-dev","model":"sonnet","task":"BUG-8/9/11 reminders+tags+hangfire javitas","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-28T21:26:17Z","run":"run-2026-12-28-codex-remediation","agent":"qa-playwright","model":"sonnet","task":"Elavult UI-lokatorok javitasa (25+8 teszt), BUG-14","outcome":"success","rounds":2,"note":""}
+{"ts":"2026-12-29T10:13:50Z","run":"run-2026-12-28-codex-remediation","agent":"frontend-dev","model":"sonnet","task":"frontend lint-adossag rendezese","outcome":"success","rounds":1,"note":""}

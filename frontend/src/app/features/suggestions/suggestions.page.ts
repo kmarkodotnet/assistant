@@ -2,10 +2,6 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@ang
 import {
   SuggestionsService,
   SuggestionsAggregateDto,
-  DocumentTagSuggestionDto,
-  DocumentTopicSuggestionDto,
-  SuggestedTaskDto,
-  SuggestedDeadlineDto,
 } from '../../core/api/suggestions.service';
 import { SuggestionBlockComponent, SuggestionItem } from '../../shared/ui/suggestion-block.component';
 import { CardComponent } from '../../shared/ui/card.component';

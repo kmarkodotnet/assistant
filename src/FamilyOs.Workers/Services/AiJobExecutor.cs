@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using FamilyOs.Application.Common.Ai;
 using FamilyOs.Domain.Enums;
+using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -7,6 +9,9 @@ namespace FamilyOs.Workers.Services;
 
 /// <summary>
 /// Hangfire-activated job executor. Resolved as transient — Hangfire creates one per job invocation.
+/// Runs on the dedicated "ai" queue (06-ai-minoseg-vegrehajtasi-terv F7) — see Program.cs for the
+/// separate Hangfire server + worker-count listening to that queue, isolated from any future
+/// non-AI Hangfire job on the "default" queue.
 /// </summary>
 public sealed class AiJobExecutor
 {
@@ -24,6 +29,12 @@ public sealed class AiJobExecutor
     private static readonly Action<ILogger, Guid, AiJobType, int, Exception?> LogJobFailed =
         LoggerMessage.Define<Guid, AiJobType, int>(LogLevel.Error, new EventId(3, nameof(LogJobFailed)), "AiJobExecutor: job {Id} ({Type}) failed on attempt {Attempt}.");
 
+    // F7 — cold-latency measurement (keep_alive effect): logs how long each job actually took, so
+    // the first job after a worker restart / keep_alive expiry can be compared against later ones.
+    private static readonly Action<ILogger, Guid, AiJobType, long, Exception?> LogJobDuration =
+        LoggerMessage.Define<Guid, AiJobType, long>(LogLevel.Information, new EventId(4, nameof(LogJobDuration)),
+            "AiJobExecutor: job {Id} ({Type}) took {ElapsedMs}ms.");
+
     public AiJobExecutor(
         IAiProcessingJobRepository jobRepository,
         IServiceProvider serviceProvider,
@@ -34,6 +45,7 @@ public sealed class AiJobExecutor
         _logger = logger;
     }
 
+    [Queue("ai")]
     public async Task ExecuteAsync(Guid jobId, CancellationToken ct)
     {
         var job = await _jobRepository.GetByIdAsync(jobId, ct);
@@ -52,6 +64,7 @@ public sealed class AiJobExecutor
         job.MarkRunning();
         await _jobRepository.SaveChangesAsync(ct);
 
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             await DispatchAsync(job, ct);
@@ -61,6 +74,11 @@ public sealed class AiJobExecutor
         {
             LogJobFailed(_logger, jobId, job.JobType, job.Attempt, ex);
             job.MarkFailed(ex.Message);
+        }
+        finally
+        {
+            stopwatch.Stop();
+            LogJobDuration(_logger, jobId, job.JobType, stopwatch.ElapsedMilliseconds, null);
         }
 
         await _jobRepository.SaveChangesAsync(ct);
@@ -126,6 +144,11 @@ public sealed class AiJobExecutor
 
             case AiJobType.ExtractEntities:
                 // Post-MVP: entity extraction not yet implemented
+                break;
+
+            case AiJobType.ClassifyEmail:
+                var classifyEmailRunner = _serviceProvider.GetRequiredService<ClassifyEmailJobRunner>();
+                await classifyEmailRunner.RunAsync(job, ct);
                 break;
 
             default:

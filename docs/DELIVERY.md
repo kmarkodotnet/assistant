@@ -8,6 +8,16 @@
 > [deploy-raspberry-pi.md](deploy-raspberry-pi.md) (arch-kompatibilitás,
 > osztott topológia külön Ollama-géppel, cross-build workflow) — ez a
 > dokumentum a kiegészítője, nem helyettesíti.
+>
+> Build nélkül, előre buildelt (publikált) image-ekből futtatnád — Windows
+> Docker Desktopon, Raspberry Pi-n, vagy egy Linux/Windows szerveren? Lásd
+> [deploy-docker-images.md](deploy-docker-images.md): a
+> `.github/workflows/release.yml` multi-arch (linux/amd64, linux/arm64,
+> linux/arm/v7) image-eket publikál a `ghcr.io/kmarkodotnet/` registrybe, a
+> `docker-compose.images.yml` felülbírálással pedig egyetlen `docker compose
+> up` paranccsal indítható a teljes stack bármelyik platformon — a
+> GPU-s/GPU nélküli gép közötti Ollama-split topológia (`OLLAMA_HOST`/
+> `DB_HOST`) build-es és image-es módban is ugyanúgy működik.
 
 ---
 
@@ -278,7 +288,7 @@ Ez azonnal lefuttatja a backup scriptet. A kimenet megmutatja a fájl elérési 
 
 **1. lépés — Hash ellenőrzés:**
 ```bash
-make restore /data/backups/db/family-os-20241215_020001.dump
+make restore FILE=/data/backups/db/family-os-20241215_020001.dump
 ```
 
 A script automatikusan ellenőrzi a hash-t a manifest fájl alapján. Ha a hash nem egyezik, a restore leáll.
@@ -542,7 +552,7 @@ docker volume rm family-os_pgdata
 
 # Friss start + restore:
 docker compose up -d postgres
-make restore /data/backups/db/<legfrissebb-clean-backup>.dump
+make restore FILE=/data/backups/db/<legfrissebb-clean-backup>.dump
 docker compose up -d
 ```
 
@@ -592,14 +602,45 @@ Várható válasz (healthy):
 }
 ```
 
-### 9c. Hangfire dashboard
+### 9c. Hangfire dashboard (REQ-ADMIN-06)
 
-A háttérfeladatok monitorozásához: `https://family-os.lan/hangfire`
+> **2026-12-28 frissítés (BUG-11, docs/qa/bugs-2026-12-28.md):** a dashboard újra
+> létezik és be van kötve az API-ba. A korábbi állapot (nincs mapelve, `/hangfire`
+> az Angular SPA-fallbackon keresztül hamis 200-at adott) javítva.
 
-Admin bejelentkezés szükséges. A dashboard mutatja:
-- Feldolgozás alatt álló jobokat
-- Sikeres/sikertelen futásokat
-- Ütemezett feladatokat (email indexelés, dokumentum OCR)
+Admin-bejelentkezéssel elérhető a `https://family-os.lan/hangfire` címen. A backend
+(`FamilyOs.Api/Program.cs` → `app.UseFamilyOsHangfireDashboard()`,
+`src/FamilyOs.Infrastructure/Hangfire/HangfireSetup.cs`) egy, az `UseHangfireDashboard`
+elé illesztett middleware-rel gátolja a hozzáférést: csak hitelesített, `Admin`
+szerepkörű cookie-s principal kap 200-at — minden más eset (anonim, vagy
+hitelesített, de nem Admin) **404**-et kap, szándékosan nem 401/403-at, hogy a route
+léte se szivárogjon ki. A nginx `/hangfire` location (`docker/nginx/family-os.conf`)
+az `/api/` mintájára proxyzik az `api:8080`-ra; a tényleges jogosultság-ellenőrzés a
+backenden történik, nem nginx-szinten.
+
+Az API ugyanazt a PostgreSQL-alapú `JobStorage`-ot használja, mint a Workers
+(`AddFamilyOsHangfire`), de **nem** indít Hangfire szervert (`AddHangfireServer`) —
+csak a dashboard megjelenítéséhez olvassa a job/queue állapotot; a tényleges
+feldolgozás továbbra is kizárólag a `workers` konténerben fut.
+
+A háttérfeladatok (email indexelés, dokumentum OCR/AI-pipeline, reminderek) emellett
+továbbra is figyelhetők a korábbi módokon:
+
+**1. Workers konténer logjai:**
+```bash
+docker compose logs -f workers --tail 200
+```
+
+**2. Közvetlen Postgres lekérdezés a `hangfire` séma tábláiból:**
+```bash
+# Aktuálisan futó/várakozó jobok:
+docker compose exec postgres psql -U family_migrator -d family_os -c \
+  "SELECT id, statename, createdat FROM hangfire.job ORDER BY createdat DESC LIMIT 20;"
+
+# Egy adott job state-története (sikeres/sikertelen futások):
+docker compose exec postgres psql -U family_migrator -d family_os -c \
+  "SELECT jobid, name, reason, createdat FROM hangfire.state WHERE jobid = '<job-id>' ORDER BY createdat;"
+```
 
 ### 9d. Docker resource monitoring
 
@@ -622,6 +663,14 @@ docker compose exec postgres psql -U family_migrator -d family_os \
 docker compose exec postgres psql -U family_migrator -d family_os \
   -c "SELECT schemaname, tablename, pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) FROM pg_tables ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC LIMIT 10;"
 ```
+
+### 9f. Kubernetes (Helm) telepítés
+
+A fenti `docker compose`-alapú telepítés mellett a termék Kubernetes/Helm-ből is
+telepíthető (`deploy/chart/family-os/`): API/Workers/Web Deployment, opcionális Postgres
+StatefulSet vagy külső DB, HPA, PodDisruptionBudget, opcionális Ingress, `helm lint`/
+`helm template` kapu CI-ben. Részletes lépések (secret létrehozása, perzisztencia/RWX
+figyelmeztetés, `make deploy` / `make helm-lint`): **[docs/deploy-kubernetes.md](./deploy-kubernetes.md)**.
 
 ---
 
@@ -738,9 +787,10 @@ docker compose logs ollama | tail -30
 # Teszteld kézzel:
 curl http://localhost:11434/api/tags
 
-# Ha a modell nem töltődött le (default: llama3.2:3b — ADR-0006;
-# erős hardveren opcionálisan gpt-oss:20b, Ai-konfig átállítással):
-docker compose exec ollama ollama pull llama3.2:3b
+# Fő Compose-profil, erős gép (ADR-0006 v2):
+docker compose exec ollama ollama pull qwen3-coder:30b
+# Gyenge hardveren a konfigurált llama3.2:3b modellt töltsd le:
+# docker compose exec ollama ollama pull llama3.2:3b
 docker compose exec ollama ollama pull nomic-embed-text
 ```
 
@@ -758,9 +808,9 @@ docker compose logs workers | tail -20
 
 Ha a workers service folyamatosan magas CPU-n van:
 ```bash
-# Függő Hangfire jobbok:
-# → Nyisd meg a Hangfire dashboardot: https://family-os.lan/hangfire
-# → Ellenőrizd az "Enqueued" és "Processing" jobokat
+# Függő Hangfire jobok (vagy Admin-ként: https://family-os.lan/hangfire — lásd 9c. szakasz):
+docker compose exec postgres psql -U family_migrator -d family_os -c \
+  "SELECT id, statename, createdat FROM hangfire.job WHERE statename IN ('Enqueued','Processing') ORDER BY createdat;"
 ```
 
 ---

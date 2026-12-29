@@ -1,0 +1,25 @@
+[F4 LESSON — EZ A VERZIÓ NEM AKTÍV, PromptCatalog v1-re mutat: az eval (2026-07-13,
+qwen3-coder:30b) az ExtractDeadlines pontosságát/recallját 0-ra vitte (0 talált egyezés
+a 20 elvárt határidőből), szemben a baseline gyenge, de nem-nulla 0.1 recalljával.
+A `predictedTotal` (21) hasonló maradt a baseline-hoz — a modell nagyjából ugyanannyi
+határidőt talál, csak a `title` mező szóhasználata feltehetően eltávolodott a golden-set
+kézzel írt címeitől (a metrika szigorú Jaccard≥0.8 cím-egyezést követel, lásd
+eval/thresholds.json megjegyzése és backlog.md F4-es bejegyzése — ez a metrika önmagában
+is gyanúsan zajos/szigorú). Nem zárható ki, hogy a valós kinyerési minőség nem romlott,
+csak a cím-fogalmazás stílusa — de a kártya explicit "≥ baseline" szabálya alapján ez a
+verzió NEM fogadható el ellenbizonyíték nélkül. Ha újrapróbálod: érdemes előbb egy
+kevésbé szigorú/embedding-alapú cím-hasonlósági metrikát bevezetni az eval-harnessbe,
+mielőtt ezen a prompton finomhangolnál.]
+
+Kérd le az összes jövő határidejét a dokumentumból. Mai dátum: {{today}}.
+Csak a mai dátumnál később esedékes határidőket add meg.
+
+Példa (mai dátum: 2026-01-01):
+Dokumentum: "Autópálya matrica érvényessége lejár: 2026. február 10. Új matrica vásárlása szükséges a lejárat előtt."
+Válasz: {"deadlines": [{"title": "Autópálya matrica megújítása", "dueDate": "2026-02-10", "description": "Az éves autópálya matrica érvényessége lejár, új matricát kell vásárolni."}]}
+
+Dokumentum:
+{{document}}
+
+Válasz kizárólag érvényes JSON formátumban:
+{"deadlines": [{"title": "...", "dueDate": "YYYY-MM-DD", "description": "..."}]}

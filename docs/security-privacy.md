@@ -244,6 +244,12 @@ oldal-aggregátumok és relevancia-ranking szivárogtatást engednének.
   → `Audit.RetentionDays`); ha beállított, egy napi takarító törli a régi
   rekordokat — de **csak** ha a `Audit.Immutable = false` (alapból
   `true`, ezzel a takarító inaktív).
+  > **POST-MVP** — a napi audit-takarító worker (`Audit.RetentionDays`
+  > tényleges felhasználása) még nincs implementálva; a `PATCH
+  > /api/v1/settings/system` elfogadja és naplózza az értéket, de nincs
+  > `Workers`-oldali job, ami törölné a régi rekordokat. Backlog-tétel
+  > (`docs/backlog.md`). A szakasz többi része (immutability, titkosítás)
+  > a tervezett v2-állapotot írja le, NE töröld.
 - **Titkosítás:** ugyanaz a DB-szintű volume-titkosítás, mint a többi
   táblára (7.5).
 
@@ -577,11 +583,21 @@ csak dokumentálja.
   hozzáférési kísérlet más userrel → 403, audit log bejegyzés.
 
 ### 13.3 Privacy assertions
-- xUnit teszt: `LocalOnly` módban semmilyen `HttpClient` hívás nem mehet
-  az `ollama` és `localhost` kívülre. Mocked `HttpMessageHandler` panaszt
-  emel, ha igen.
-- xUnit teszt: a prompt-szöveg sosem jelenik meg az `audit_log.details_json`
-  mezőben.
+
+CI red gate: `dotnet test tests/FamilyOs.Infrastructure.Tests --filter
+"Category=PrivacyAssertion"` (`make test-privacy`, `.github/workflows/
+security.yml`) — jelenleg 3 tesztet futtat, mind
+`AiProviderPrivacyGuardTests`-ben:
+- `LocalOnly` módban a factory az Ollama-providert adja vissza.
+- `HybridAllowed` mód (nincs implementálva) `NotImplementedException`-t dob.
+- Az Ollama-provider minden HTTP-hívása kizárólag az `ollama` hostra megy
+  (mocked `HttpMessageHandler` rögzíti az URI-kat).
+
+> **Talált, de itt nem javított hiány (G1 kártya, nem bővíthető tesztlogika):**
+> a korábbi szöveg egy negyedik tesztet is ígért — hogy a prompt-szöveg
+> sosem jelenik meg az `audit_log.details_json` mezőben —, de ilyen teszt
+> jelenleg nem létezik a kódban. Ez tesztadósság, nem doksi-hiba; külön
+> kártyaként érdemes felvenni (TD1-hez hasonló mintára).
 
 ---
 

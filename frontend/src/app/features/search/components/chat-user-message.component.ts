@@ -12,6 +12,8 @@ const MODE_LABELS: Record<SearchMode, string> = {
   Text: 'Szoveges',
   Semantic: 'Szemantikus',
   Qa: 'Q&A',
+  Command: 'Parancs',
+  Agent: 'Kutató asszisztens',
 };
 
 @Component({
@@ -22,7 +24,7 @@ const MODE_LABELS: Record<SearchMode, string> = {
     <div class="flex justify-end mb-3">
       <div class="max-w-[80%]">
         <div class="bg-primary-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 shadow-sm">
-          <p class="text-sm leading-relaxed whitespace-pre-wrap">{{ query().query }}</p>
+          <p class="text-sm leading-relaxed whitespace-pre-wrap" data-testid="chat-user-message">{{ query().query }}</p>
         </div>
         <p class="text-xs text-[var(--color-text-muted)] text-right mt-1 pr-1">{{ modeLabel() }}</p>
       </div>

@@ -1,18 +1,33 @@
-# "Erős PC" felülbírálás — a postgres + ollama service-eket futtatja egy
+# "Erős PC" felülbírálás — a postgres service-t futtatja (konténerben) egy
 # külön, teljesítményesebb gépen, amikor a Raspberry Pi 32-bit OS-en fut és
-# ezért nem tudja futtatni a pgvector/ollama image-eket (nincs 32-bit
-# variánsuk). Lásd docs/deploy-raspberry-pi.md 5. szakasz.
+# ezért nem tudja futtatni a pgvector image-et (nincs 32-bit variánsa).
+# Lásd docs/deploy-raspberry-pi.md 5. szakasz és docs/deploy-docker-images.md.
 #
-# Az alap docker-compose.yml-ben a postgres/ollama nem publikál portot a
-# hosztra (csak a compose-belső Docker hálózaton érhető el más
-# konténerekből) — ez a fájl felnyitja őket a LAN-ra, hogy a Pi-n futó
-# api/workers elérje őket a hálózaton keresztül.
+# Az Ollamát ez a fájl NEM indítja — Ollama ebben a stackben soha nem fut
+# konténerben, mindig NATÍVAN telepített binárisként (GPU-driver/passthrough
+# miatt egyszerűbb így, lásd a repo "ollama runs on pc, easy to manual
+# setup" döntését). Ezen az erős gépen tehát:
+#   1. telepítsd az Ollamát natívan (https://ollama.com/download),
+#   2. állítsd úgy, hogy a LAN-ra is figyeljen (ne csak 127.0.0.1-re):
+#        Linux (systemd):  Environment="OLLAMA_HOST=0.0.0.0:11434" az
+#                           ollama.service drop-in fájljában, majd
+#                           `sudo systemctl daemon-reload && sudo systemctl restart ollama`
+#        Windows:          OLLAMA_HOST=0.0.0.0:11434 felhasználói/rendszer
+#                           env-változó, majd jelentkezz ki/be (vagy indítsd
+#                           újra az Ollama appot/service-t)
+#   3. engedélyezd a tűzfalon az 5432 (postgres) és 11434 (ollama) portot a
+#      LAN alhálózat felől (NE a teljes internet felé — ADR-0003 LAN-only).
+#
+# Az alap docker-compose.yml-ben a postgres NEM publikál portot a hosztra
+# (csak a compose-belső Docker hálózaton érhető el más konténerekből) — ez a
+# fájl nyitja fel a LAN-ra, hogy a Pi-n (vagy máshol) futó api/workers elérje.
 #
 # Használat ezen a gépen:
-#   docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres ollama
+#   docker compose -f docker-compose.yml -f docker-compose.strong-pc.yml up -d --no-deps postgres
 #   (vagy: make strong-pc-up)
 #
-# A Pi oldalon a .env-ben állítsd be ennek a gépnek a LAN IP-jét:
+# A Pi (vagy más kliens-gép) oldalán a .env-ben állítsd be ennek a gépnek a
+# LAN IP-jét:
 #   DB_HOST=192.168.1.50
 #   OLLAMA_HOST=192.168.1.50
 
@@ -20,7 +35,3 @@ services:
   postgres:
     ports:
       - "5432:5432"
-
-  ollama:
-    ports:
-      - "11434:11434"
