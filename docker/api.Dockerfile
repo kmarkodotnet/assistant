@@ -12,6 +12,9 @@ COPY ["src/FamilyOs.Infrastructure/FamilyOs.Infrastructure.csproj", "src/FamilyO
 COPY ["src/FamilyOs.Infrastructure.Ai/FamilyOs.Infrastructure.Ai.csproj", "src/FamilyOs.Infrastructure.Ai/"]
 COPY ["Directory.Build.props", "."]
 COPY ["Directory.Packages.props", "."]
+# sharing=locked a cache-mountokon: a multi-arch buildnel a harom platform (amd64/arm64/arm/v7)
+# PARHUZAMOSAN restore-ol ugyanabba a NuGet-cache-be, es a NuGet temp-fajljai egymast torlik
+# ("Could not find file .../rfqesiy4.1ir", v1.0.0-rc.1 release-futas). A locked mod sorosit.
 # TARGETARCH -> .NET RID (buildx adja: amd64/arm64/arm+TARGETVARIANT=v7).
 # KRITIKUS: enélkül a publikált binárisok mindig linux-x64-re készültek
 # volna, függetlenül a cél image architektúrájától ("exec format error"
@@ -22,12 +25,12 @@ RUN case "$TARGETARCH" in \
       arm)   echo linux-arm > /tmp/dotnet_rid ;; \
       *) echo "Ismeretlen TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac
-RUN --mount=type=cache,id=nuget-api,target=/root/.nuget/packages \
-    --mount=type=cache,id=dotnet-sdk-api,target=/root/.dotnet \
+RUN --mount=type=cache,id=nuget-api,sharing=locked,target=/root/.nuget/packages \
+    --mount=type=cache,id=dotnet-sdk-api,sharing=locked,target=/root/.dotnet \
     dotnet restore src/FamilyOs.Api/FamilyOs.Api.csproj -r $(cat /tmp/dotnet_rid)
 COPY . .
-RUN --mount=type=cache,id=nuget-api,target=/root/.nuget/packages \
-    --mount=type=cache,id=dotnet-sdk-api,target=/root/.dotnet \
+RUN --mount=type=cache,id=nuget-api,sharing=locked,target=/root/.nuget/packages \
+    --mount=type=cache,id=dotnet-sdk-api,sharing=locked,target=/root/.dotnet \
     dotnet publish src/FamilyOs.Api/FamilyOs.Api.csproj \
       -c Release -o /app/publish --no-restore \
       -r $(cat /tmp/dotnet_rid) --no-self-contained \
