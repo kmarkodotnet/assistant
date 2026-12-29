@@ -12,7 +12,7 @@ buildscript {
         // M3.3 (08-android-port-terv-full.md): a family-os mDNS-felderítő modul (NsdManager)
         // Kotlinban készül — a projekt eddig tisztán Java (MainActivity.java), ez a plugin
         // vezeti be a Kotlin-toolchaint (JDK 21 / AGP 8.7.2-kompatibilis verzió; jvmTarget 21).
-        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
