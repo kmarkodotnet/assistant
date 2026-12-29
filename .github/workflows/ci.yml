@@ -110,7 +110,15 @@ jobs:
       - name: Build
         run: npm run build:prod
 
-      - name: Audit
+      # Fail-closed kapu a SZÁLLÍTOTT (production) függőségekre. A dev-tooling (Angular CLI,
+      # vitest, jsdom) magas súlyú advisory-i csak MAJOR verzióváltással (Angular 22, vitest 5)
+      # oldhatók — ezek build-idejű eszközök, nem kerülnek a bundle-be; külön, nem blokkoló
+      # lépésben láthatók maradnak, a frissítés tudatos, ütemezett feladat.
+      - name: Audit (production dependencies, fail-closed)
+        run: npm audit --audit-level=high --omit=dev
+
+      - name: Audit (all dependencies, informational)
+        continue-on-error: true
         run: npm audit --audit-level=high
 
   playwright-smoke:
