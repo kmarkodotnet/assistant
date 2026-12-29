@@ -11,7 +11,7 @@ embert (fizikai eszköz, Google Cloud Console, keystore).
 
 ## 1. Mi készült el eddig (M1, kódszinten kész)
 
-- `frontend/android/` — Capacitor 7.6.8 Android-projekt, `appId: hu.familyos.app`,
+- `frontend/android/` — Capacitor 7.6.11 Android-projekt, `appId: hu.familyos.app`,
   `appName: "Family OS"`, `minSdk 29 / target+compileSdk 35`.
 - `frontend/src/app/core/platform/platform.service.ts` — az egyetlen hely a
   web/natív platform-elágazásra (`isNative()`, `getApiBaseUrl()`,
@@ -57,7 +57,7 @@ futtat Gradle-t, tehát APK-t sem ad. Ehhez Android SDK + JDK 21 kell (lásd 3.)
 
 1. Telepítsd az **Android Studio Ladybug (2024.2)+**-t (tartalmazza a
    szükséges SDK-platformokat és a parancssori eszközöket is).
-2. JDK: **Temurin 21** (a Capacitor 7.6.8 auto-generált
+2. JDK: **Temurin 21** (a Capacitor 7.6.11 auto-generált
    `capacitor.build.gradle`-je ezt írja elő — ne tegyél fel másikat
    elsődlegesnek, a `JAVA_HOME`-nak erre kell mutatnia).
 3. Gradle/AGP verziót NE módosítsd kézzel — pinnelve:
