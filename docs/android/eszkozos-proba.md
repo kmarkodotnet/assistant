@@ -71,14 +71,25 @@
   jelenik meg (nem böngésző-lap) → válaszd a fiókot.
 - ✓ PASS: az app az irányítópultra lép, a fejlécben a neved látszik; a szerver
   logjában (`docker compose logs api | grep -i login`) egy sikeres Login audit sor.
-- ✗ FAIL-típusok (írd le, melyik):
-  - "access blocked" / 403 a Google-től → a fiók nincs a consent screen
-    teszt-userei között (K2 7. lépés).
-  - Fiókválasztó megjelenik, majd az app hibát ír és visszadob → nézd a szerver
-    logot: `InvalidJwtException`/`audience` → **ÁLLJ MEG**, ez tervezési döntést
-    igényel (nem backend-javítást). `Forbidden`/allowlist → `ALLOWED_EMAILS`.
-  - Fiókválasztó meg sem jelenik → a SHA-1 vagy a csomagnév nem egyezik a
-    Console-ban regisztrálttal (K2).
+- ✗ FAIL-típusok (írd le, melyik — az app konkrét magyar üzenetet ad, lásd
+  docs/android/README.md "1/c. M2" hibatáblázata):
+  - **"A megadott e-mail cím nincs az engedélyezési listán."** (app-üzenet,
+    backend 403) → a fiók nincs a consent screen teszt-userei között (K2 7.
+    lépés) VAGY nincs az `ALLOWED_EMAILS`-ben.
+  - **"A szerver nem fogadta el a bejelentkezést. Ellenőrizd a Google Console
+    web kliens-ID-t."** (app-üzenet, backend 401) → nézd a szerver logot:
+    `InvalidJwtException`/`audience` → **ÁLLJ MEG**, ez tervezési/Console-
+    konfigurációs döntést igényel, NEM backend-javítást és NEM a plugin hibája
+    (A4).
+  - **"Nincs Google-fiók beállítva ezen az eszközön…"** → az eszközön nincs
+    Google-fiók, vagy a felhasználó a fiókválasztóban elutasította a kérést.
+  - **"Ez az eszköz nem támogatja a Google-bejelentkezést…"** → emulátoron:
+    nem Google Play Services image fut; fizikai eszközön: elavult Play
+    szolgáltatások.
+  - Fiókválasztó meg sem jelenik (semmilyen üzenet nélkül) → a SHA-1 vagy a
+    csomagnév nem egyezik a Console-ban regisztrálttal (K2).
+  - A fiókválasztó bezárása (megszakítás) → ez SZÁNDÉKOSAN csendes, nincs
+    hibaüzenet — próbáld újra a gombbal.
 - **Session-teszt:** zárd be az appot teljesen, nyisd újra → ✓ ha bejelentkezve
   maradsz (a natív cookie-jar tartja a 30 napos sessiont).
 
@@ -102,7 +113,7 @@ Chrome https-teszt: lakat OK / figyelmeztetés (szöveg: ...)
 
 M0.1 TLS az appból:        PASS / FAIL   megjegyzés:
 M0.2 Tartalom betölt:      PASS / FAIL   megjegyzés:
-M0.3 Google-bejelentkezés: PASS / FAIL   hibatípus (ha FAIL): access blocked / audience / allowlist / nincs fiókválasztó / egyéb:
+M0.3 Google-bejelentkezés: PASS / FAIL   hibatípus (ha FAIL): allowlist(403) / audience(401) / no_credentials / unsupported / nincs fiókválasztó / egyéb:
      újraindítás után bejelentkezve marad: igen / nem
 M0.4 Q&A:                  PASS stream / PASS fallback / FAIL   megjegyzés:
 

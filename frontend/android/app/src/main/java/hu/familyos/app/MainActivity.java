@@ -11,6 +11,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NetworkDiscoveryPlugin.class);
+        // M2.2 (08-android-port-terv-full.md): natív Google-bejelentkezés Credential
+        // Manager-rel, a NetworkDiscoveryPlugin mintájára.
+        registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

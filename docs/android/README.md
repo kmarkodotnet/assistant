@@ -37,10 +37,10 @@ eszköz, Google Cloud Console, keystore).
   tartalmazza a `family-os.local` ÉS `family-os.lan` neveket, `localhost`-ot,
   `127.0.0.1`-et, és opcionálisan (`LAN_IP` env) a szerver LAN-IP-jét.
 
-**Mi NEM készült el / nem M1-scope:** natív Google Sign-In (M2),
-kamera-feltöltés (M4), értesítések (M5) — ezek külön mérföldkő-kártyák, külön
-worktree-ben. (A hálózat-felderítés/"Szerver címe" beállító oldal az M3
-kártyán elkészült, lásd lent.)
+**Mi NEM készült el / nem M1-scope:** kamera-feltöltés (M4), értesítések
+(M5) — ezek külön mérföldkő-kártyák, külön worktree-ben. (A
+hálózat-felderítés/"Szerver címe" beállító oldal az M3 kártyán, a natív
+Google-bejelentkezés az M2 kártyán elkészült, lásd lent.)
 
 ## 1/b. M3 — Hálózat: felderítés, TLS, offline (kész)
 
@@ -92,6 +92,80 @@ kártyán elkészült, lásd lent.)
   compose-service a `family-os.local` névre (review-köteles, lásd a fájl
   fejlécét).
 
+## 1/c. M2 — Autentikáció: natív Google-bejelentkezés (kódszinten kész)
+
+**Backend-hatás: NULLA** (A4 kötöttség, lásd 08-android-port-terv-full.md §1) —
+a `src/FamilyOs.Api/Endpoints/AuthModule.cs`, a `GoogleTokenValidator` és a
+`LoginGoogleCommandHandler` egyetlen sora sem változott.
+
+### Web client ID ↔ Android-kliens — mit miért
+
+A Google Console-ban **két különböző "kliens" létezik**, és csak az egyiknek
+van köze a kódhoz:
+
+| | Web client ID (`Auth:GoogleClientId`) | Android OAuth-kliens (K2) |
+|---|---|---|
+| Mire való | Ez validálja a backend `GoogleTokenValidator`-a az `aud` (audience) claim ellen — ez az EGYETLEN elfogadott audience. | Kizárólag a Google felé igazolja, hogy a natív kérés a valódi `hu.familyos.app` csomagból, a megfelelő aláírókulccsal érkezik (csomagnév + SHA-1 párosítás). |
+| Hol jelenik meg a kódban | A natív `GoogleAuthPlugin.signIn({ serverClientId })` hívás paramétereként — de **futásidőben**, a `GET /api/v1/auth/config` válaszából (`NativeGoogleAuthService.fetchWebClientId()`), SOHA nem beégetve. | **Sehol.** Az Android-kliens ID-ját nem kell (és nem is szabad) beírni semmilyen forrásfájlba — a Credential Manager a Google Play Services-en keresztül automatikusan a telepített APK aláírókulcsa alapján azonosítja magát. |
+| Miért nem kell az Android client ID a kódba | A `GetGoogleIdOption.setServerClientId(...)` paramétere a kapott ID-token **audience**-ét (`aud`) határozza meg — ennek a web client ID-vel kell egyeznie, mert a backend ezt validálja. Ha ide az Android client ID kerülne, a token `aud`-ja az Android-kliens lenne, és a backend `InvalidJwtException`-nel (401) utasítaná el. |
+| Regisztráció | Nincs új teendő — ez már létezik a webes loginhoz. | `docs/android/K2-google-console.md` (⛔ K2 emberi kapu) — **a regisztráció a felhasználónál folyamatban van**, csomagnév `hu.familyos.app`. |
+
+### Hibatípusok ↔ okok
+
+| Hiba (JS/felhasználói üzenet) | Forrás | Ok | Teendő |
+|---|---|---|---|
+| Csendes (nincs üzenet) | Natív, `GoogleAuthPlugin` → `cancelled` | A felhasználó bezárta a fiókválasztót. | Nincs — szándékos, nem hiba. |
+| "Nincs Google-fiók beállítva ezen az eszközön…" | Natív → `no_credentials` | Az eszközön nincs Google-fiók, vagy a felhasználó elutasította a kérést. | A felhasználó adjon hozzá Google-fiókot az Android beállításokban. |
+| "Ez az eszköz nem támogatja a Google-bejelentkezést…" | Natív → `unsupported` | Nincs (vagy elavult) Google Play szolgáltatás az eszközön — Credential Manager csak Play Services image-en/eszközön működik. | Emulátoron: Google Play Services system image kell (nem AOSP). Fizikai eszközön: Play Services frissítése. |
+| "A megadott e-mail cím nincs az engedélyezési listán." | Backend, 403 (`ForbiddenException`) | A Google-fiók e-mailje nincs az `ALLOWED_EMAILS` listában. | A `.env` `ALLOWED_EMAILS`-hez add hozzá az e-mailt (ugyanez a webes loginnál is kell). |
+| "A szerver nem fogadta el a bejelentkezést. Ellenőrizd a Google Console web kliens-ID-t." | Backend, 401 (`GoogleTokenValidator` → `InvalidJwtException`) | A `serverClientId` NEM a web client ID — konfigurációs hiba a Google Console-ban vagy a futásidejű `/auth/config`-ban, **NEM backend-hiba és NEM a plugin hibája** (A4). | Ellenőrizd a `GET /api/v1/auth/config` válaszát és hogy ugyanaz a projekt van-e a Console-ban, mint ahol az Android-kliens regisztrálva lett. |
+| "Bejelentkezés sikertelen. Kérjük, próbálj újra." | Bármi más (natív `unknown` / váratlan backend-hiba) | Nem kategorizált hiba. | Lásd a natív logcatot / szerver logot a pontos okért. |
+
+### Mit szállít ez a kártya kódszinten
+
+- `frontend/android/app/src/main/java/hu/familyos/app/GoogleAuthPlugin.kt` —
+  Credential Manager (`GetGoogleIdOption`) Kotlin-plugin, a
+  `NetworkDiscoveryPlugin.kt` mintájára, `MainActivity`-ben regisztrálva.
+- `frontend/src/app/core/platform/google-auth.plugin.ts` — TS bridge
+  (`registerPlugin('GoogleAuth')`).
+- `frontend/src/app/core/auth/native-google-auth.service.ts` — a
+  `/auth/config`-hívás + plugin-hívás + hibaklasszifikáció.
+- `frontend/src/app/features/auth/login.page.ts` — platform-elágazás
+  KIZÁRÓLAG a `PlatformService` mögött: natívon saját gomb
+  (`data-testid="login-google-native-btn"`) → `signInNative()`; weben a GIS-
+  gomb VÁLTOZATLAN. Mindkét ág ugyanazt az `AuthService.loginWithGoogleToken()`-t
+  hívja a kapott idTokennel.
+- `frontend/src/app/core/auth/auth.service.ts` `logout()` — natívon a
+  szerver-oldali `/auth/logout` UTÁN törli a Credential Manager állapotát
+  (`NativeGoogleAuthService.signOut()`) és üríti a `CapacitorHttp` natív
+  cookie-jarját (`CapacitorCookies.clearAllCookies()`) — mindkettő
+  best-effort, a session tényleges megszüntetését nem blokkolhatja.
+- `frontend/capacitor.config.ts` — `plugins.CapacitorHttp.enabled = true`:
+  natívon az Angular `HttpClient` hívásait a natív Android HTTP-réteg
+  szolgálja ki, saját, WebView-tól független cookie-jarral (ADR-0016 "A
+  opció"). A `withCredentialsInterceptor` + `baseUrlInterceptor` lánc ezzel
+  együtt is helyesen működik, mert a prefix-ellenőrzések a relatív URL-en
+  futnak, a `baseUrlInterceptor` csak a lánc VÉGÉN abszolutizál (X5-döntés,
+  M1.3) — a natív HTTP-réteg ezt az abszolút URL-t kapja, a cookie-kezelést
+  viszont a saját jarja végzi, függetlenül a `withCredentials` jelzőtől.
+- **401-kezelés natívon:** a `http-error.interceptor.ts` a session-401-et
+  MINDIG `/login`-ra irányítja (SOHA nem `/setup/server`-re) — ez platform-
+  független logika, nincs natív-specifikus elágazás benne, tehát a
+  `RevokedSessionChecker` (backend) által kiváltott 401 natívon is helyesen a
+  bejelentkező oldalra visz, nem a hálózat-beállító varázslóba. (A
+  `nativeSetupGuard` a `/login` route-on csak azt nézi, van-e elmentett
+  base-URL — ezt a 401 nem törli, tehát nem lép közbe.)
+
+**Kockázat (dokumentálandó, nem javítandó ebben a kártyában):** a
+`CapacitorHttp` natív HTTP-réteg és a `qa-stream` SignalR-kapcsolat
+(LongPolling/SSE-transport, lásd 08-android-port-terv-full.md §5) együtt
+NEM lett fizikai eszközön igazolva — a SignalR-JS kliens saját XHR/fetch-
+hívásokat indít a LongPolling pollingjához, és nem világos eszköz nélkül,
+hogy ezeket is lefedi-e a `CapacitorHttp`-patch (ha nem, a `qa-stream`
+cookie nélkül hívna, és a meglévő REST-fallback aktiválódna — ami az
+ADR-0016 szerint elfogadott best-effort végállapot, tehát NEM blokkoló, de
+az M0.4 spike-nak erre is ki kell térnie).
+
 ## 2. Lokális build — SDK/eszköz NÉLKÜL (amit egy fejlesztő gép mindig tud)
 
 ```bash
@@ -99,7 +173,10 @@ cd frontend
 npm ci --legacy-peer-deps
 npm test                 # vitest — PlatformService, base-url interceptor, "Szerver címe"
                           # képernyő (native-setup.service, native-setup/native-only guard,
-                          # first-run-wizard), back-button.service, heartbeat.service
+                          # first-run-wizard), back-button.service, heartbeat.service,
+                          # natív Google-login (NativeGoogleAuthService, login.page
+                          # signInNative — siker/cancelled/403/401), AuthService.logout
+                          # natív ága
 npm run build:prod
 npx cap sync android      # Android SDK nélkül is fut (csak fájlokat másol/generál)
 ```
@@ -158,7 +235,7 @@ telepíteni minden eszközre:
 | Kapu | Mikor | Mi a teendő | Státusz |
 |---|---|---|---|
 | **K1** | M0 után | [ADR-0016](../decisions/ADR-0016-android-capacitor-port.md) elfogadása — a spike-jegyzőkönyvek (M0.1–M0.4) fizikai eszközön futtatandók, utána ember dönt. | ⛔ **DRAFT, elfogadásra vár** |
-| **K2** | M0.3 előtt | Google Cloud Console — Android OAuth-kliens regisztrálása `hu.familyos.app` csomagnévvel + a debug-keystore SHA-1-gyel (`./gradlew signingReport`).  **Útmutató: [K2-google-console.md](K2-google-console.md), debug SHA-1 benne.** | ⛔ nem indult (M2 scope) |
+| **K2** | M0.3 előtt | Google Cloud Console — Android OAuth-kliens regisztrálása `hu.familyos.app` csomagnévvel + a debug-keystore SHA-1-gyel (`./gradlew signingReport`).  **Útmutató: [K2-google-console.md](K2-google-console.md), debug SHA-1 benne.** | ⛔ **folyamatban a felhasználónál** (a kódoldal, M2, kódszinten kész — lásd 1/c. szakasz) |
 | **K3** | M8.1 | Release-keystore létrehozása + CI-secretbe töltése. **Keystore-t SOHA ne tegyél repóba.** | ⛔ nem indult (M8 scope) |
 | **K4** | M8.1 után | A release-keystore SHA-1-jének regisztrálása ugyanabban az OAuth-kliensben (különben a release-build logina rejtélyesen bukik). | ⛔ nem indult (M8 scope) |
 
