@@ -16,6 +16,9 @@ jobs:
   android-debug-apk:
     name: Build debug APK
     runs-on: ubuntu-latest
+    env:
+      # A secrets kontextus lepes-szintu if-ben nem hasznalhato -> job-szintu env-be forditjuk
+      HAS_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 != '' }}
     defaults:
       run:
         working-directory: frontend
@@ -72,7 +75,7 @@ jobs:
       # (ANDROID_DEBUG_KEYSTORE_B64, jelszo/alias a szabvanyos android/androiddebugkey).
       # Ez debug-kulcs, nem release-titok - a release-keystore az M8.1 (K3) feladata.
       - name: Restore stable debug keystore
-        if: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 != '' }}
+        if: env.HAS_DEBUG_KEYSTORE == 'true'
         env:
           ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
