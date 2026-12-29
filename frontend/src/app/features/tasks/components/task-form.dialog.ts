@@ -23,7 +23,7 @@ import type { TaskListItemDto, CreateTaskRequest, PatchTaskRequest } from '../mo
   template: `
     <div
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      (click)="cancel.emit()"
+      (click)="cancelled.emit()"
     >
       <div
         class="bg-[var(--color-bg)] rounded-xl p-6 max-w-lg w-full shadow-xl mx-4 max-h-[90vh] overflow-y-auto"
@@ -136,7 +136,7 @@ import type { TaskListItemDto, CreateTaskRequest, PatchTaskRequest } from '../mo
                 data-testid="task-view-close"
                 variant="ghost"
                 type="button"
-                (click)="cancel.emit()"
+                (click)="cancelled.emit()"
               >
                 Bezár
               </ui-button>
@@ -146,7 +146,7 @@ import type { TaskListItemDto, CreateTaskRequest, PatchTaskRequest } from '../mo
                 meaningful actions are approve/reject (same as the card buttons). Mégse
                 only closes, same as above; it must NOT fall through to onSubmit()/save.
               -->
-              <ui-button data-testid="task-cancel" variant="ghost" type="button" (click)="cancel.emit()">
+              <ui-button data-testid="task-cancel" variant="ghost" type="button" (click)="cancelled.emit()">
                 Mégse
               </ui-button>
               <ui-button
@@ -168,7 +168,7 @@ import type { TaskListItemDto, CreateTaskRequest, PatchTaskRequest } from '../mo
                 Elfogad
               </ui-button>
             } @else {
-              <ui-button data-testid="task-cancel" variant="ghost" type="button" (click)="cancel.emit()">
+              <ui-button data-testid="task-cancel" variant="ghost" type="button" (click)="cancelled.emit()">
                 Mégse
               </ui-button>
               <ui-button
@@ -194,7 +194,7 @@ export class TaskFormDialogComponent implements OnInit {
   save = output<CreateTaskRequest | PatchTaskRequest>();
   approve = output<string>();
   reject = output<string>();
-  cancel = output<void>();
+  cancelled = output<void>();
 
   isSuggested = computed(() => this.task()?.status === 'Suggested');
 

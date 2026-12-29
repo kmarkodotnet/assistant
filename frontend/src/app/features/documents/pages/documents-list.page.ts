@@ -43,7 +43,7 @@ import { ConfirmDialogComponent } from '../../../shared/ui/confirm-dialog.compon
         message="Biztosan törlöd ezt a dokumentumot?"
         confirmLabel="Törlés"
         (confirm)="onDeleteConfirmed()"
-        (cancel)="deleteId.set(null)"
+        (cancelled)="deleteId.set(null)"
       />
     }
   `,

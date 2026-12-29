@@ -75,13 +75,13 @@ import type { TaskListItemDto } from '../models/task.dto';
               data-testid="task-start"
               class="px-2 py-1 text-xs rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
               [disabled]="acting()"
-              (click)="start.emit(task().id)"
+              (click)="started.emit(task().id)"
             >Indítás</button>
             <button
               data-testid="task-cancel"
               class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="acting()"
-              (click)="cancel.emit(task().id)"
+              (click)="cancelled.emit(task().id)"
             >Visszavon</button>
           }
           @case ('InProgress') {
@@ -95,7 +95,7 @@ import type { TaskListItemDto } from '../models/task.dto';
               data-testid="task-cancel"
               class="px-2 py-1 text-xs rounded-lg text-[var(--color-text-muted)] hover:text-danger-600 disabled:opacity-50"
               [disabled]="acting()"
-              (click)="cancel.emit(task().id)"
+              (click)="cancelled.emit(task().id)"
             >Visszavon</button>
           }
         }
@@ -121,9 +121,9 @@ export class TaskCardComponent {
 
   approve = output<string>();
   reject = output<string>();
-  start = output<string>();
+  started = output<string>();
   complete = output<string>();
-  cancel = output<string>();
+  cancelled = output<string>();
   edit = output<TaskListItemDto>();
   view = output<TaskListItemDto>();
 

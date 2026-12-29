@@ -42,7 +42,7 @@ jobs:
       - name: Test (unit)
         run: >
           dotnet test FamilyOs.sln --no-build --configuration Release
-          --filter "Category!=Integration&Category!=E2E"
+          --filter "Category!=Integration&Category!=E2E&Category!=Eval"
           --collect:"XPlat Code Coverage"
           --results-directory ./coverage
         env:
@@ -202,6 +202,8 @@ jobs:
           TEST_LOGIN_ENABLED=true
           TEST_LOGIN_SECRET=${TEST_LOGIN_SECRET}
           AI_VISION_ENABLED=false
+          GOOGLE_CLIENT_ID=ci-dummy-web-client-id.apps.googleusercontent.com
+          RATE_LIMITING_ENABLED=false
           EOF
 
       - name: Generate self-signed TLS cert (web https-en fut)

@@ -13,7 +13,7 @@ import { ButtonComponent } from './button.component';
         <h3 class="font-semibold text-lg mb-2">{{ title() }}</h3>
         <p class="text-[var(--color-text-muted)] text-sm mb-6">{{ message() }}</p>
         <div class="flex gap-3 justify-end">
-          <ui-button variant="ghost" (click)="cancel.emit()" data-testid="confirm-cancel">
+          <ui-button variant="ghost" (click)="cancelled.emit()" data-testid="confirm-cancel">
             {{ cancelLabel() }}
           </ui-button>
           <ui-button [variant]="confirmVariant()" (click)="confirm.emit()" data-testid="confirm-ok">
@@ -32,5 +32,5 @@ export class ConfirmDialogComponent {
   confirmVariant = input<'primary' | 'danger'>('danger');
 
   confirm = output<void>();
-  cancel = output<void>();
+  cancelled = output<void>();
 }

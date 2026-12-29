@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { FamilyFacade } from '../services/family.facade';
-import { FamilyMemberFormDialog } from '../components/family-member-form.dialog';
+import { FamilyMemberFormDialogComponent } from '../components/family-member-form.dialog';
 import { FamilyMemberCardComponent } from '../components/family-member-card.component';
 import { ConfirmDialogComponent } from '../../../shared/ui/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
@@ -12,7 +12,7 @@ import type { FamilyMemberDto, Relation } from '../models/family-member.dto';
 @Component({
   selector: 'app-family-list-page',
   standalone: true,
-  imports: [TranslateModule, FamilyMemberFormDialog, FamilyMemberCardComponent, ConfirmDialogComponent, EmptyStateComponent, SkeletonComponent, ButtonComponent],
+  imports: [TranslateModule, FamilyMemberFormDialogComponent, FamilyMemberCardComponent, ConfirmDialogComponent, EmptyStateComponent, SkeletonComponent, ButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="max-w-4xl mx-auto">
@@ -54,7 +54,7 @@ import type { FamilyMemberDto, Relation } from '../models/family-member.dto';
         message="Biztosan törlöd ezt a családtagot? A törlés visszavonható."
         confirmLabel="Törlés"
         (confirm)="onDeleteConfirmed()"
-        (cancel)="deleteId.set(null)"
+        (cancelled)="deleteId.set(null)"
       />
     }
   `,

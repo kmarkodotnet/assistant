@@ -14,7 +14,6 @@ import { QaStreamService } from '../../core/realtime/qa-stream.service';
 import type {
   QaStreamDoneEvent,
   SearchMode,
-  SearchHit,
   SearchRequest,
   SearchResponse,
   ToolCallProposal,

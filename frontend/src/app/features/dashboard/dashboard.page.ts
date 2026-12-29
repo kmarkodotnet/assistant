@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DashboardService, DashboardDto } from '../../core/api/dashboard.service';
 import { CardComponent } from '../../shared/ui/card.component';

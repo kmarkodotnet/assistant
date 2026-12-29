@@ -90,9 +90,9 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                   [acting]="facade.actingId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
-                  (start)="facade.start($event)"
+                  (started)="facade.start($event)"
                   (complete)="facade.complete($event)"
-                  (cancel)="facade.cancel($event)"
+                  (cancelled)="facade.cancel($event)"
                   (edit)="openEdit($event)"
                   (view)="openView($event)"
                 />
@@ -117,9 +117,9 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                   [acting]="facade.actingId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
-                  (start)="facade.start($event)"
+                  (started)="facade.start($event)"
                   (complete)="facade.complete($event)"
-                  (cancel)="facade.cancel($event)"
+                  (cancelled)="facade.cancel($event)"
                   (edit)="openEdit($event)"
                   (view)="openView($event)"
                 />
@@ -144,9 +144,9 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                   [acting]="facade.actingId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
-                  (start)="facade.start($event)"
+                  (started)="facade.start($event)"
                   (complete)="facade.complete($event)"
-                  (cancel)="facade.cancel($event)"
+                  (cancelled)="facade.cancel($event)"
                   (edit)="openEdit($event)"
                   (view)="openView($event)"
                 />
@@ -171,9 +171,9 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                   [acting]="facade.actingId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
-                  (start)="facade.start($event)"
+                  (started)="facade.start($event)"
                   (complete)="facade.complete($event)"
-                  (cancel)="facade.cancel($event)"
+                  (cancelled)="facade.cancel($event)"
                   (edit)="openEdit($event)"
                   (view)="openView($event)"
                 />
@@ -207,7 +207,7 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
         (save)="onDialogSave($event)"
         (approve)="onDialogApprove($event)"
         (reject)="onDialogReject($event)"
-        (cancel)="closeDialog()"
+        (cancelled)="closeDialog()"
       />
     }
   `,

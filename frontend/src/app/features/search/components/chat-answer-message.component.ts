@@ -8,7 +8,6 @@ import { RouterLink } from '@angular/router';
 import { BadgeComponent } from '../../../shared/ui/badge.component';
 import { AnswerSourcesComponent } from './answer-sources.component';
 import type { SearchResponse, SearchHit } from '../models/search.dto';
-import type { BadgeComponent as BadgeType } from '../../../shared/ui/badge.component';
 
 type BadgeVariant = 'default' | 'success' | 'warn' | 'danger' | 'info';
 

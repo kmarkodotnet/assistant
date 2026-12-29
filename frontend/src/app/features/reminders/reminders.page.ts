@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
-import { RemindersApiService, ReminderDto, ReminderGroupDto } from './reminders.api';
+import { RemindersApiService, ReminderGroupDto } from './reminders.api';
 import { NotificationService } from '../../core/notifications/notification.service';
 
 @Component({

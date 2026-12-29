@@ -25,6 +25,9 @@ services:
 
   api:
     environment:
+      # E2E: a rate limiter kikapcsolva — a tesztsorozat kérésrohama 429-et váltana ki, amire a
+      # frontend kijelentkeztet (CI-ben ez okozott bejelentkező-oldalra eső, flaky teszteket).
+      RateLimiting__Enabled: "false"
       Auth__AllowedEmails__0: e2e-admin@test.local
       Auth__AllowedEmails__1: e2e-adult@test.local
       Auth__AllowedEmails__2: e2e-child@test.local

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { FamilyMemberFormDialog } from '../components/family-member-form.dialog';
+import { FamilyMemberFormDialogComponent } from '../components/family-member-form.dialog';
 import { FamilyMemberCardComponent } from '../components/family-member-card.component';
 
 describe('Family feature components', () => {
-  it('FamilyMemberFormDialog class is defined', () => {
-    expect(FamilyMemberFormDialog).toBeDefined();
-    expect(typeof FamilyMemberFormDialog).toBe('function');
+  it('FamilyMemberFormDialogComponent class is defined', () => {
+    expect(FamilyMemberFormDialogComponent).toBeDefined();
+    expect(typeof FamilyMemberFormDialogComponent).toBe('function');
   });
 
   it('FamilyMemberCardComponent class is defined', () => {
