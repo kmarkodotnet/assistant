@@ -18,6 +18,11 @@
 > up` paranccsal indítható a teljes stack bármelyik platformon — a
 > GPU-s/GPU nélküli gép közötti Ollama-split topológia (`OLLAMA_HOST`/
 > `DB_HOST`) build-es és image-es módban is ugyanúgy működik.
+>
+> Android-kliens (natív mobil app, Capacitor)? Lásd
+> [android/README.md](android/README.md) — build, CA-telepítés a telefonra,
+> és a K1–K4 emberi kapuk állapota. Az [ADR-0016](decisions/ADR-0016-android-capacitor-port.md)
+> jelenleg DRAFT (⛔ K1, emberi elfogadásra vár).
 
 ---
 

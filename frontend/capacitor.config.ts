@@ -22,6 +22,9 @@ const config: CapacitorConfig = {
   webDir: 'dist/family-os/browser',
   server: {
     androidScheme: 'https',
+    // Explicit (a Capacitor-alapértelmezés is false): tiltott a sima HTTP-forgalom a
+    // WebView natív rétegén — a belső CA HTTPS-t ad, cleartextre nincs szükség/indok.
+    cleartext: false,
   },
   android: {
     // minSdk 29 / targetSdk 35 / compileSdk 35 — lásd android/variables.gradle (M1.1, 4. szakasz).
