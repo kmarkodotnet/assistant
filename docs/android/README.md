@@ -103,11 +103,13 @@ telepíteni minden eszközre:
 | Kapu | Mikor | Mi a teendő | Státusz |
 |---|---|---|---|
 | **K1** | M0 után | [ADR-0016](../decisions/ADR-0016-android-capacitor-port.md) elfogadása — a spike-jegyzőkönyvek (M0.1–M0.4) fizikai eszközön futtatandók, utána ember dönt. | ⛔ **DRAFT, elfogadásra vár** |
-| **K2** | M0.3 előtt | Google Cloud Console — Android OAuth-kliens regisztrálása `hu.familyos.app` csomagnévvel + a debug-keystore SHA-1-gyel (`./gradlew signingReport`). | ⛔ nem indult (M2 scope) |
+| **K2** | M0.3 előtt | Google Cloud Console — Android OAuth-kliens regisztrálása `hu.familyos.app` csomagnévvel + a debug-keystore SHA-1-gyel (`./gradlew signingReport`).  **Útmutató: [K2-google-console.md](K2-google-console.md), debug SHA-1 benne.** | ⛔ nem indult (M2 scope) |
 | **K3** | M8.1 | Release-keystore létrehozása + CI-secretbe töltése. **Keystore-t SOHA ne tegyél repóba.** | ⛔ nem indult (M8 scope) |
 | **K4** | M8.1 után | A release-keystore SHA-1-jének regisztrálása ugyanabban az OAuth-kliensben (különben a release-build logina rejtélyesen bukik). | ⛔ nem indult (M8 scope) |
 
 ## 6. Mi marad eszközre az M0-ból
+
+> Lépésről lépésre próba-útmutató és jegyzőkönyv: [eszkozos-proba.md](eszkozos-proba.md).
 
 Az M0.1–M0.4 spike-ok (névfeloldás+CA fizikai eszközön, Capacitor
 hello-world, natív Google Sign-In, qa-stream SignalR-spike) **fizikai Android-

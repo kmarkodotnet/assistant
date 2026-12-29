@@ -2,8 +2,8 @@ name: Android (debug APK)
 
 # M1.4 (08-android-port-terv-full.md): CI-ból letölthető DEBUG-aláírt APK.
 # A release-aláírás (K3/K4 emberi kapu) ennek a workflow-nak NEM feladata —
-# lásd M8.1. Keystore-t ide SOHA nem teszünk; a gradle debug build a saját,
-# auto-generált debug-keystore-t használja (nem titok, nem CI-secret).
+# lásd M8.1. Keystore-t a REPÓBA soha nem teszünk; a debug-aláírókulcs GitHub secretből
+# (ANDROID_DEBUG_KEYSTORE_B64) áll vissza, hogy a CI-APK SHA-1-e stabil legyen (K2 kapu).
 
 on:
   push:
@@ -65,6 +65,20 @@ jobs:
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew
+
+      # Stabil debug-alairokulcs: a Gradle alapertelmezett debug keystore-ja runnerenkent ujra-
+      # generalodna, igy a Google Cloud Console-ban regisztralt SHA-1 (K2 kapu) sosem egyezne a
+      # CI-bol letoltott APK alairasaval. A kulcs NEM a repoban van: GitHub secretbol all vissza
+      # (ANDROID_DEBUG_KEYSTORE_B64, jelszo/alias a szabvanyos android/androiddebugkey).
+      # Ez debug-kulcs, nem release-titok - a release-keystore az M8.1 (K3) feladata.
+      - name: Restore stable debug keystore
+        if: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 != '' }}
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -i sha1 || true
 
       - name: Assemble debug APK
         working-directory: frontend/android

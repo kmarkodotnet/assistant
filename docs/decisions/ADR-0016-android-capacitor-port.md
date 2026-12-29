@@ -1,7 +1,11 @@
 # ADR-0016 — Android-port: Capacitor, session-stratégia, hálózat/TLS
 
-- Státusz: **DRAFT** — ⛔ emberi elfogadás (K1 kapu, lásd
-  [08-android-port-terv-full.md §3](../fable_review_sonnet_implement/08-android-port-terv-full.md#3-emberi-kapuk-négy-kapu))
+- Státusz: **ELFOGADVA** — K1 kapu teljesítve: jóváhagyta a termékgazda
+  (kmarko.net@gmail.com), 2026-12-29. Hatókör: Capacitor, csak Android, sideload
+  (QR), poll-alapú értesítés, LAN-only. A fizikai eszközös spike-ok (M0.1–M0.4)
+  jegyzőkönyve ettől függetlenül kitöltendő; eredményük az ADR-t pontosíthatja
+  (pl. qa-stream transport), de a technológiai döntést nem nyitja újra.
+  (Kapuk: [08-android-port-terv-full.md §3](../fable_review_sonnet_implement/08-android-port-terv-full.md#3-emberi-kapuk-négy-kapu))
 - Dátum: 2026-12-29
 - Döntéshozó (javaslattevő): frontend-dev agent (M0/M1 kártya,
   `feature/android-m1-scaffold`) — **az elfogadás kmarko.net@gmail.com dolga**
@@ -24,8 +28,9 @@ rögzített választásokat dokumentálja formálisan, az M0 spike-eredményekke
 együtt. **A spike-ok (M0.1–M0.4) fizikai Android-eszközön, emberi
 közreműködéssel futtatandók** — ez a DRAFT a döntéseket és azok indoklását
 rögzíti előre, hogy a spike-ok futtatói pontosan tudják, mit kell igazolniuk.
-Az ADR **Elfogadva** státuszba csak a spike-jegyzőkönyvek kitöltése és emberi
-jóváhagyás (K1) után kerülhet.
+Az ADR-t a termékgazda 2026-12-29-én a spike-ok előtt fogadta el (K1), azzal,
+hogy a spike-jegyzőkönyvek utólag kerülnek be, és csak a részleteket (transport,
+névfeloldás) pontosíthatják.
 
 ## Döntés
 
