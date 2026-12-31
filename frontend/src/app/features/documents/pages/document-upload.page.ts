@@ -1,10 +1,14 @@
-import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { DocumentsFacade } from '../services/documents.facade';
+import { UploadQueueService } from '../services/upload-queue.service';
 import { DropzoneComponent } from '../components/dropzone.component';
 import { ButtonComponent } from '../../../shared/ui/button.component';
 import { BadgeComponent } from '../../../shared/ui/badge.component';
+import { PlatformService } from '../../../core/platform/platform.service';
+import { CameraCaptureService } from '../../../core/platform/camera-capture.service';
+import { ShareIntentService } from '../../../core/platform/share-intent.service';
 
 @Component({
   selector: 'app-document-upload-page',
@@ -18,7 +22,40 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
         <h1 class="text-xl font-bold">Dokumentum feltöltése</h1>
       </div>
 
+      @if (sharedFiles().length > 0) {
+        <div class="mb-4 border border-[var(--color-border)] rounded-lg p-4 bg-gray-50 dark:bg-gray-800" data-testid="share-intent-panel">
+          <p class="text-sm font-medium mb-2">Megosztott fájlok várnak feltöltésre:</p>
+          <ul class="text-sm mb-3 list-disc list-inside">
+            @for (f of sharedFiles(); track f.name) { <li>{{ f.name }}</li> }
+          </ul>
+          <div class="flex gap-2">
+            <ui-button (click)="confirmSharedUpload()" data-testid="share-intent-confirm-btn">Feltöltés</ui-button>
+            <ui-button variant="ghost" (click)="dismissSharedFiles()" data-testid="share-intent-dismiss-btn">Elvetés</ui-button>
+          </div>
+        </div>
+      }
+
+      @if (platform.isNative()) {
+        <ui-button variant="ghost" (click)="capturePhoto()" data-testid="documents-camera-btn" class="mb-4 inline-block">
+          📷 Fotózás
+        </ui-button>
+      }
+
       <app-dropzone (filesSelected)="onFiles($event)" />
+
+      @if (uploadQueue.queue().length > 0) {
+        <div class="mt-4 flex items-center justify-between rounded-lg border border-warn-200 bg-warn-50 px-4 py-2" data-testid="upload-queue-banner">
+          <span class="text-sm text-warn-800">{{ uploadQueue.queue().length }} feltöltés vár (offline)</span>
+        </div>
+        <div class="mt-3 flex flex-col gap-2">
+          @for (q of uploadQueue.queue(); track q.id) {
+            <div class="flex items-center justify-between border border-[var(--color-border)] rounded-lg px-4 py-2" data-testid="upload-queue-item">
+              <span class="text-sm truncate">{{ q.fileName }}</span>
+              <button class="text-xs text-danger-600 underline" (click)="removeQueued(q.id)" data-testid="upload-queue-remove-btn">Törlés</button>
+            </div>
+          }
+        </div>
+      }
 
       @if (facade.uploads().length > 0) {
         <div class="mt-6 flex flex-col gap-3">
@@ -26,7 +63,7 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
             <div class="border border-[var(--color-border)] rounded-lg p-4">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-sm font-medium truncate">{{ item.file.name }}</span>
-                <ui-badge [variant]="item.status === 'done' ? 'success' : item.status === 'error' || item.status === 'duplicate' ? 'danger' : 'info'">
+                <ui-badge [variant]="item.status === 'done' ? 'success' : item.status === 'error' || item.status === 'duplicate' ? 'danger' : item.status === 'queued' ? 'warn' : 'info'">
                   {{ uploadLabel(item.status) }}
                 </ui-badge>
               </div>
@@ -42,6 +79,9 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
                   }
                 </p>
               }
+              @if (item.status === 'queued') {
+                <p class="text-xs text-warn-700 mt-1">Nincs hálózat — automatikusan felmegy, amint visszatér a kapcsolat.</p>
+              }
               @if (item.error) {
                 <p class="text-xs text-danger-600 mt-1">{{ item.error }}</p>
               }
@@ -55,11 +95,46 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
 })
 export class DocumentUploadPage {
   facade = inject(DocumentsFacade);
+  uploadQueue = inject(UploadQueueService);
+  platform = inject(PlatformService);
   private router = inject(Router);
+  private camera = inject(CameraCaptureService);
+  private shareIntent = inject(ShareIntentService);
+
+  /** M4.2 — a megosztásból érkezett, még meg nem erősített fájlok (a felhasználó dönt a
+   * "Feltöltés"/"Elvetés" gombon). */
+  sharedFiles = signal<File[]>(this.shareIntent.consume());
 
   onFiles(files: File[]): void { void this.facade.uploadFiles(files); }
   back(): void { void this.router.navigate(['/documents']); }
   clearAndBack(): void { this.facade.clearUploads(); void this.router.navigate(['/documents']); }
+
+  /** M4.1 — natív "Fotózás" gomb; a kész fotót a meglévő upload-úton küldi tovább. A
+   * felhasználó általi megszakítás (Camera plugin reject) csendes no-op. */
+  async capturePhoto(): Promise<void> {
+    try {
+      const file = await this.camera.capturePhoto();
+      if (file) {
+        void this.facade.uploadFiles([file]);
+      }
+    } catch {
+      // Megszakított fotózás / natív hiba — nincs teendő (a felhasználó újra próbálhatja).
+    }
+  }
+
+  confirmSharedUpload(): void {
+    const files = this.sharedFiles();
+    this.sharedFiles.set([]);
+    void this.facade.uploadFiles(files);
+  }
+
+  dismissSharedFiles(): void {
+    this.sharedFiles.set([]);
+  }
+
+  removeQueued(id: string): void {
+    void this.uploadQueue.removeFromQueue(id);
+  }
 
   uploadLabel(status: string): string {
     switch (status) {
@@ -67,6 +142,7 @@ export class DocumentUploadPage {
       case 'uploading': return 'Feltöltés...';
       case 'done': return 'Kész';
       case 'duplicate': return 'Már létezik';
+      case 'queued': return 'Sorba állítva (offline)';
       case 'error': return 'Hiba';
       default: return status;
     }

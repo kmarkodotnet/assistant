@@ -248,6 +248,134 @@ mellett).
 `POST_NOTIFICATIONS` és `SCHEDULE_EXACT_ALARM` explicit `<uses-permission>`
 sor (a `RECEIVE_BOOT_COMPLETED`/`WAKE_LOCK`-ot a plugin saját manifestje
 amúgy is hozzá-merge-eli a saját `LocalNotificationRestoreReceiver`-éhez).
+## 1/e. M4 — Natív dokumentum-bevitel (kódszinten kész)
+
+**Backend-hatás: NULLA.** A natív feltöltés a MEGLÉVŐ `POST /api/v1/documents`
+útra megy, `Idempotency-Key`-jel — a `src/FamilyOs.Api/Endpoints/DocumentsModule.cs`
+egyetlen sora sem változott.
+
+### M4.1 — Kamera-feltöltés
+
+- `frontend/src/app/core/platform/camera-capture.service.ts` — `@capacitor/camera`
+  (pinnelt `^7.0.5`). A natív "📷 Fotózás" gomb a feltöltő oldalon
+  (`document-upload.page.ts`), KIZÁRÓLAG `PlatformService.isNative()` mögött.
+- **⚠️ TERMÉK-PARAMÉTER (NE módosítsd csendben):**
+  `CAMERA_MAX_LONG_EDGE_PX = 3000`, `CAMERA_JPEG_QUALITY = 85`
+  (`camera-capture.service.ts`). Konzervatívabb, mint a v1.0-terv eredeti
+  2500px-je, mert az agresszív átméretezés rontja az OCR-pontosságot (F8
+  munka tapasztalata). A `Camera.getPhoto({ width: 3000, height: 3000, ... })`
+  bounding-box paraméter natívon méretezi át a fotót úgy, hogy az arány
+  megmaradjon és a HOSSZABB él kerüljön 3000 px alá/fölé.
+  **A/B-próba terve (még NEM futtatva — eszköz kell hozzá):** néhány valós
+  (eszközről fotózott) számlát/dokumentumot kell feldolgoztatni a meglévő OCR
+  (`Tesseract`) pipeline-on két változatban — (a) a jelenlegi 3000px/q85
+  kimenet, (b) az eredeti, tömörítés nélküli fotó —, és összevetni a kinyert
+  szöveg pontosságát (pl. kézi referencia-szöveggel diff). Ha a 3000px/q85
+  mérhetően rontja az OCR-t, a paramétert itt, ÚJ A/B-eredménnyel dokumentálva
+  szabad csak emelni (pl. 3500px-re) — nem csendben.
+- **HEIC/bármi → JPEG:** a kamera-forrás gyakorlatban szinte mindig JPEG-et ad
+  (`photo.format === 'jpeg'`) — ekkor nincs extra lépés. Ha mégsem (pl.
+  eszköz-specifikus eltérés, galéria-eredetű HEIC), egy canvas-alapú
+  újrakódolás fut (`image-reencode.util.ts`, `createImageBitmap` + `canvas.
+  toBlob('image/jpeg', …)`). **Korlát:** a Chromium-alapú Android WebView
+  HEIC-dekódolása NEM garantált — ha az újrakódolás elbukik, az EREDETI blob
+  megy tovább (a backend MIME-whitelist-je HEIC-et is enged, A5/A6), tehát ez
+  nem hiba, csak a JPEG-konzisztencia marad el ritka esetben.
+- Fájlnév: `foto-YYYYMMDD-HHmmss.jpg` (`buildFileName()`).
+- A kész `File` a MEGLÉVŐ `DocumentsFacade.uploadFiles()` úton megy tovább —
+  nincs külön upload-kód a kamera-ághoz.
+
+### M4.2 — Share-target (megosztás más appokból)
+
+- `frontend/android/app/src/main/java/hu/familyos/app/ShareIntentPlugin.kt` —
+  egyedi Kotlin-plugin (a `NetworkDiscoveryPlugin.kt` mintájára), MERT a
+  `@capacitor/app` `appUrlOpen` eseménye NEM elég `ACTION_SEND`/
+  `SEND_MULTIPLE`-höz (csak deep-link URL-eket ad át). A `MainActivity.
+  onCreate`/`onNewIntent` fogja be a bejövő intenteket, a `content://`
+  forrásokat az app cache-mappájába másolja (`getPendingShares()`/`clear()`).
+- `AndroidManifest.xml` — két új `<intent-filter>` a `MainActivity`-n:
+  `android.intent.action.SEND` és `SEND_MULTIPLE`, MIME `application/pdf` és
+  `image/*` (lásd lent a pontos sorokat).
+- `frontend/src/app/core/platform/share-intent.service.ts` — app-indításkor
+  ÉS minden `resume`-nál (`@capacitor/app`) lekérdezi a pending megosztásokat,
+  `File`-lá alakítja (`@capacitor/filesystem` `readFile`, pinnelt `^7.1.9`).
+  `AppComponent` egy `effect()`-tel az upload-oldalra navigál, ha van
+  várakozó megosztás.
+- **A felhasználó MEGERŐSÍTI a feltöltést** — a megosztott fájlok egy
+  "Megosztott fájlok várnak feltöltésre" panelen jelennek meg
+  (`document-upload.page.ts`, `data-testid="share-intent-panel"`) "Feltöltés"/
+  "Elvetés" gombbal; NINCS automatikus feltöltés.
+- **Korlát (jelentve, nem ez a kártya oldja meg):** a `content://` URI-k
+  olvasásához az Android 13+ `READ_MEDIA_IMAGES`/Android 14+
+  `READ_MEDIA_VISUAL_USER_SELECTED` jogosultság NEM garantált
+  minden forrás-appnál a `Intent.EXTRA_STREAM` URI önmagában (a legtöbb
+  "Megosztás" flow `grantUriPermissions`-t ad a célalkalmazásnak a konkrét
+  URI-ra, tehát a mi esetünkben jellemzően NEM kell extra permission) — ha az
+  eszközös próbán mégis `SecurityException`-t tapasztalsz, az M5/koordinátor
+  feladata eldönteni, kell-e a fenti két `<uses-permission>` sort hozzáadni
+  (ezeket szándékosan NEM ez a kártya adta hozzá, lásd a feladatkiosztás
+  korlátait).
+
+### M4.3 — Fájlválasztó (SAF) a WebView alatt
+
+A meglévő `<input type="file" multiple>` (`dropzone.component.ts`) a
+Capacitor `BridgeActivity` alapértelmezett `WebChromeClient`-jén keresztül
+működik — ez beépített Capacitor-viselkedés, nem igényelt kódváltoztatást.
+**Eszközön ellenőrizendő:** a multiple-select ténylegesen több fájlt ad-e
+vissza egy SAF-választásból (ez csak fizikai eszközön/emulátoron
+igazolható, lásd `eszkozos-proba.md` "E" próbája).
+
+### M4.4 — Offline feltöltési sor
+
+- `frontend/src/app/features/documents/services/upload-queue.service.ts` —
+  sikertelen (hálózati, `AppError.code === 'http_0'`) feltöltés a
+  `DocumentsFacade.uploadFiles()`-ből idekerül: a fájl tartalma
+  `@capacitor/filesystem` cache-ébe (`Directory.Cache/upload-queue/…`), a
+  metaadat (sha256, Idempotency-Key, próbálkozás-számláló)
+  `@capacitor/preferences`-be.
+- **Döntés (A5 — FONTOS, ne értsd félre):** a hosszú offline-retry
+  duplikáció elleni VALÓDI védelme a szerver `Sha256`-dedupja
+  (`DuplicateDocumentChecker`, `Document.Sha256` unique index) — az
+  `Idempotency-Key` az `IdempotencyMiddleware` `IMemoryCache`-ében él
+  (per-process, órák múlva kiürül), tehát CSAK a rövid távú (retry-vihar)
+  védelem. Emiatt a **409 Conflict ("már feltöltve") választ ez a service
+  SIKERKÉNT kezeli** és kiveszi a sorból — nem hibaként, és NEM azért, mert
+  az Idempotency-Key önmagában elég lenne.
+- Automatikus retry: `@capacitor/network` `networkStatusChange('connected')`
+  → `drainQueue()`. (Saját listener, NEM nyúl a `HeartbeatService`-hez —
+  `core/realtime/**` más mérföldkő (M5) területe.)
+- UI: "N feltöltés vár (offline)" banner + listaelemenkénti "Törlés" gomb
+  (`data-testid="upload-queue-banner"`/`"upload-queue-item"`/
+  `"upload-queue-remove-btn"`) a feltöltő oldalon.
+
+### Natív függőségek (M4, pinnelve)
+
+| Csomag | Verzió |
+|---|---|
+| `@capacitor/camera` | `^7.0.5` |
+| `@capacitor/filesystem` | `^7.1.9` |
+
+### AndroidManifest — M4 változások (amit EZ a kártya adott hozzá)
+
+```xml
+<intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="application/pdf" />
+    <data android:mimeType="image/*" />
+</intent-filter>
+<intent-filter>
+    <action android:name="android.intent.action.SEND_MULTIPLE" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="application/pdf" />
+    <data android:mimeType="image/*" />
+</intent-filter>
+```
+
+**Amit ez a kártya SZÁNDÉKOSAN NEM adott hozzá** (más mérföldkő/koordinátor
+területe): semmilyen `<uses-permission>` sort (lásd M4.2 korlát fent) — a
+meglévő `CAMERA` jogosultság (M3.3, QR-hoz) elég az `@capacitor/camera`
+híváshoz, extra médiajogosultságra az M4.1/M4.2 kódja nem támaszkodik.
 
 ## 2. Lokális build — SDK/eszköz NÉLKÜL (amit egy fejlesztő gép mindig tud)
 

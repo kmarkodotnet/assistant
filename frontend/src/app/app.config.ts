@@ -13,6 +13,8 @@ import { BackButtonService } from './core/platform/back-button.service';
 import { StatusBarService } from './core/platform/status-bar.service';
 import { NotificationPollService } from './core/notifications/notification-poll.service';
 import { ReminderSyncService } from './core/notifications/reminder-sync.service';
+import { ShareIntentService } from './core/platform/share-intent.service';
+import { UploadQueueService } from './features/documents/services/upload-queue.service';
 
 export function createTranslateLoader(http: HttpClient) {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
@@ -74,6 +76,13 @@ export const appConfig: ApplicationConfig = {
     // fire-and-forget, weben no-op.
     provideAppInitializer(() => {
       void inject(ReminderSyncService).init();
+    }),
+
+    // M4.2/M4.4 (08-android-port-terv-full.md): share-target előtöltés + offline
+    // feltöltési sor indítása — fire-and-forget, weben mindkettő no-op.
+    provideAppInitializer(() => {
+      void inject(ShareIntentService).init();
+      void inject(UploadQueueService).init();
     }),
   ],
 };

@@ -152,6 +152,65 @@ Előfeltétel: bejelentkezve vagy, az app előtérben fut.
      docs/android/README.md M5.3 szakasza). Ez elvárt, dokumentált
      viselkedés ebben a körben, NEM a próba FAIL-je — csak jegyezd fel,
      hogy ténylegesen a kezdőlapra navigált-e (és nem pl. összeomlott).
+## E. Fotó és megosztás (M4 — natív dokumentum-bevitel)
+
+> Előfeltétel: az M0.3 natív bejelentkezés sikeres volt ezen az eszközön (a
+> feltöltéshez bejelentkezett session kell).
+
+### E.1 — Kamera-feltöltés
+
+1. *Dokumentumok → Feltöltés* → koppints a **"📷 Fotózás"** gombra (csak
+   natívon jelenik meg — ha weben nyitod meg ugyanezt az oldalt, a gomb
+   hiányzik, ez a VÁRT viselkedés).
+2. Fényképezz le egy papír-dokumentumot (pl. egy számlát).
+3. ✓ PASS: a fotó megjelenik a feltöltési listában, néhány másodpercen belül
+   **"Kész"** állapotba kerül; a *Dokumentumok* listában megjelenik az új
+   tétel `foto-ÉÉÉÉHHNN-óóppmm.jpg` néven.
+4. ✗ FAIL: ha a kamera-gomb nem jelenik meg → ellenőrizd, hogy natívon vagy-e
+   (nem a böngészőben nyitottad-e meg a szerver URL-jét). Ha a fotózás után
+   hibaüzenet jön → írd le a pontos szöveget.
+
+### E.2 — Ugyanaz a fotó kétszer (Sha256-dedup)
+
+1. Fényképezd le ÚJRA pontosan ugyanazt a dokumentumot (vagy válaszd ki
+   fájlválasztóval ugyanazt a képfájlt, amit E.1-ben már feltöltöttél).
+2. ✓ PASS: a második feltöltésnél a tétel **"Már létezik"** jelzést kap, és
+   egy link a meglévő dokumentumra mutat (NEM jön létre új `Document`).
+3. Ez a szerver-oldali `Sha256`-dedup (`DuplicateDocumentChecker`) — a
+   kliens csak megjeleníti a 409-választ, nem ő dönt.
+
+### E.3 — Megosztás más appból (share-target)
+
+1. Nyiss meg egy PDF-et vagy képet egy MÁSIK appban (pl. Fájlok, Galéria,
+   e-mail melléklet).
+2. Koppints a *Megosztás* ikonra → a listában keresd a **"Family OS"**-t →
+   válaszd ki. (Ha több fájlt is ki tudsz jelölni a forrás-appban, próbáld
+   meg több fájllal is — `SEND_MULTIPLE`.)
+3. ✓ PASS: a Family OS app előtérbe kerül, a Feltöltés oldalon megjelenik egy
+   **"Megosztott fájlok várnak feltöltésre"** panel a fájlnév(ek)kel, és
+   "Feltöltés"/"Elvetés" gombbal. A feltöltés NEM indul el automatikusan —
+   koppints a **"Feltöltés"**-re a megerősítéshez.
+4. ✗ FAIL: ha a Family OS nem jelenik meg a megosztási listában → ellenőrizd,
+   hogy a fájl típusa PDF vagy kép-e (más MIME-típusra a share-target nem
+   regisztrált). Ha megjelenik, de koppintás után üres/hibás képernyő jön →
+   írd le a pontos hibát és a megosztott fájl típusát/méretét.
+5. **Appon belüli megosztás is:** ismételd meg úgy, hogy a Family OS már
+   NYITVA van a háttérben (ne zárd be) — ✓ PASS, ha ugyanúgy megjelenik a
+   panel (ez az `onNewIntent` ágat teszteli, nem csak a hidegindítást).
+
+### E.4 — Offline feltöltési sor
+
+1. Kapcsold **repülő üzemmódra** a telefont (vagy lépj ki az otthoni Wi-Fi-ről).
+2. Fényképezz le egy dokumentumot (E.1 lépései).
+3. ✓ PASS: a tétel **"Sorba állítva (offline)"** jelzést kap (NEM hiba-piros),
+   és egy **"1 feltöltés vár (offline)"** sáv jelenik meg az oldal tetején.
+4. Kapcsold vissza a Wi-Fi-t/hálózatot.
+5. ✓ PASS: néhány másodpercen belül a tétel automatikusan eltűnik a sorból,
+   és megjelenik a *Dokumentumok* listában (sikeres utólagos feltöltés) —
+   nincs szükség az oldal újranyitására vagy kézi gombnyomásra.
+6. **Törlés a sorból:** ismételd meg az 1–3. lépést, majd a sorban lévő
+   tételen koppints a **"Törlés"**-re — ✓ PASS, ha a tétel eltűnik ÉS
+   hálózat-visszatéréskor NEM próbálja újra feltölteni.
 
 ## 4. Jegyzőkönyv (másold ki, töltsd ki, küldd vissza)
 
@@ -172,6 +231,13 @@ F.1 Új értesítés 60mp-en belül: PASS / FAIL   engedély megadva: igen / nem
 F.2 Háttér→előtér azonnali poll: PASS / FAIL
 F.3 Zárt app + ütemezett emlékeztető: PASS / FAIL   exact-alarm engedélyezve: igen / nem
 F.4 Koppintás → helyes oldal (dashboard/search): PASS / FAIL   crash: igen / nem
+E.1 Kamera-feltöltés:       PASS / FAIL   megjegyzés:
+E.2 Sha256-dedup:           PASS / FAIL   megjegyzés:
+E.3 Share-target (SEND):    PASS / FAIL   megjegyzés:
+    több-fájlos (SEND_MULTIPLE): PASS / FAIL / nem próbáltam
+    appon belüli (onNewIntent):  PASS / FAIL
+E.4 Offline feltöltési sor: PASS / FAIL   megjegyzés:
+    törlés a sorból:             PASS / FAIL
 
 Egyéb észrevétel (UX, lassúság, hibás megjelenés):
 ```
