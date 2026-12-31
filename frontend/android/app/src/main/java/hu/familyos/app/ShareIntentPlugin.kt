@@ -41,6 +41,7 @@ class ShareIntentPlugin : Plugin() {
         /** A MainActivity onCreate()-je (a kezdő intenttel) és onNewIntent()-je (a
          * singleTask Activity újra-aktiválásakor kapott intenttel) hívja. Csendben no-op,
          * ha az intent nem SEND/SEND_MULTIPLE, vagy nincs MIME-típusa. */
+        @JvmStatic
         fun handleIntent(context: Context, intent: Intent?) {
             if (intent == null || intent.type == null) {
                 return
