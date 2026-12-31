@@ -25,7 +25,11 @@ function blobToArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
  * feltöltéseknél, NEM helyettesíti a szerver-oldali ellenőrzést. */
 export async function computeSha256Hex(blob: Blob): Promise<string> {
   const buffer = await blobToArrayBuffer(blob);
-  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  // Másolat az aktuális realm-be: jsdom/Node 20 alatt a Blob-ból származó ArrayBuffer idegen
+  // realm-ből jön, és a WebCrypto "2nd argument is not instance of ArrayBuffer" hibával
+  // elutasítja (CI, Node 20); Node 24 elnézőbb volt, ezért helyben nem látszott.
+  const bytes = Uint8Array.from(new Uint8Array(buffer));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest))
     .map(b => b.toString(16).padStart(2, '0'))
     .join('');
