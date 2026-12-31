@@ -1,9 +1,11 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, effect, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { AuthService } from '../core/auth/auth.service';
 import { NotificationsApiService } from '../features/notifications/notifications.api';
+import { PlatformService } from '../core/platform/platform.service';
+import { NotificationPollService } from '../core/notifications/notification-poll.service';
 
 @Component({
   selector: 'app-navbar',
@@ -72,9 +74,26 @@ export class NavbarComponent implements OnInit {
   auth = inject(AuthService);
   private router = inject(Router);
   private notificationsApi = inject(NotificationsApiService);
+  private platform = inject(PlatformService);
+  private notificationPoll = inject(NotificationPollService);
 
   unreadCount = signal(0);
   searchQuery = signal('');
+
+  constructor() {
+    // Android-port M5.1 (08-android-port-terv-full.md): natívon a badge a 60s-es
+    // előtér-poll eredményét tükrözi (NotificationPollService.unreadCount), NEM csak az
+    // induláskori lekérdezést — weben a poll sosem fut, a signal `null` marad, tehát ez az
+    // effect webes viselkedést nem változtat (a lenti `ngOnInit`-es init-kori fetch marad
+    // az egyetlen forrás).
+    effect(() => {
+      if (!this.platform.isNative()) return;
+      const polled = this.notificationPoll.unreadCount();
+      if (polled !== null) {
+        this.unreadCount.set(polled);
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.refreshUnread();

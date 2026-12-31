@@ -102,6 +102,57 @@
 - ✗ FAIL: egyáltalán nincs válasz / hibaüzenet → írd le a pontos szöveget és a
   szerver log releváns sorát.
 
+## F. Értesítések (M5 próba, ~10 perc)
+
+Előfeltétel: bejelentkezve vagy, az app előtérben fut.
+
+1. **Új értesítés 60 mp-en belül.** A szerveren váltsd ki egy új
+   feed-bejegyzés keletkezését (pl. futtasd le a napi összefoglalót, vagy
+   várd meg a következő automatikus futást), MIALATT az app nyitva van és
+   előtérben. Android 13+ eszközön az ELSŐ ilyen alkalommal egy
+   engedély-kérő dialógus jelenik meg ("Family OS szeretne értesítéseket
+   küldeni") — engedélyezd.
+   - ✓ PASS: legfeljebb ~60 másodpercen belül megjelenik egy rendszer-
+     értesítés "Family OS" csatorna-névvel, a feed-elem címével.
+   - Ha elutasítod az engedélyt: a badge (navbar harang-ikon piros száma)
+     ettől még frissül, csak rendszer-értesítés nem jön — ez a várt
+     viselkedés, NEM hiba. Az app nem kérdez rá újra minden pollnál.
+2. **Háttérbe/előtérbe váltás.** Küldd háttérbe az appot (Home gomb) → várj
+   legalább 2 percet → hozz létre újra egy feed-bejegyzést → hozd vissza az
+   appot előtérbe.
+   - ✓ PASS: az előtérbe kerülés UTÁN azonnal (nem kell újabb 60 mp-et
+     várni) megjön/frissül az értesítés.
+3. **Zárt app + ütemezett emlékeztető.** Hozz létre (vagy nézd meg, van-e
+   már) egy a következő pár percben/órában esedékes emlékeztetőt
+   (Feladatok/Határidők oldal → emlékeztető hozzáadása). Nyisd meg egyszer
+   az appot LAN-on (hogy a tükrözés lefusson), utána **zárd be teljesen**
+   az appot (ne csak háttérbe — swipe-old ki a legutóbbi alkalmazások
+   közül).
+   - ✓ PASS: a beállított időpontban az emlékeztető megszólal/megjelenik
+     rendszer-értesítésként, ANNAK ELLENÉRE, hogy az app be van zárva.
+   - Android 12+ eszközön előtte ellenőrizd: *Beállítások (Family OS app) →
+     Személyes beállítások* alján van egy "Pontos idejű
+     emlékeztető-értesítések" blokk — ha az állapot "nincs engedélyezve",
+     nyomd meg az "Engedély megadása" gombot, és a megnyíló rendszer-
+     képernyőn engedélyezd a Family OS-nek a "Pontos riasztásokat". Enélkül
+     az értesítés később is megjöhet, csak nem a pontos másodpercben (ez a
+     dokumentált, elfogadott natív fallback, nem hiba).
+   - Ha otthoni LAN nem volt elérhető az app utolsó megnyitásakor, az
+     emlékeztető-tükrözés NEM futott le — ez a dokumentált, opportunista
+     korlát (lásd docs/android/README.md M5.2 szakasza), NEM FAIL.
+4. **Koppintás → helyes oldal.** Koppints az 1. vagy 3. pontban kapott
+   rendszer-értesítésre.
+   - ✓ PASS: az app megnyílik/előtérbe kerül, és a megfelelő oldalra navigál
+     (napi összefoglaló → irányítópult; heti észrevétel → keresés; feladat/
+     határidő-emlékeztető → **lásd figyelmeztetés alább**).
+   - ⚠️ **Ismert korlát:** a feladat/határidő-emlékeztető értesítésének
+     koppintása JELENLEG a kezdőlapra (irányítópult) navigál, NEM a konkrét
+     feladatra/határidőre — a backend `ActionUrl`-je (`/tasks/{id}`,
+     `/deadlines/{id}`) nem létező Angular-route-ra mutat (lásd
+     docs/android/README.md M5.3 szakasza). Ez elvárt, dokumentált
+     viselkedés ebben a körben, NEM a próba FAIL-je — csak jegyezd fel,
+     hogy ténylegesen a kezdőlapra navigált-e (és nem pl. összeomlott).
+
 ## 4. Jegyzőkönyv (másold ki, töltsd ki, küldd vissza)
 
 ```
@@ -116,6 +167,11 @@ M0.2 Tartalom betölt:      PASS / FAIL   megjegyzés:
 M0.3 Google-bejelentkezés: PASS / FAIL   hibatípus (ha FAIL): allowlist(403) / audience(401) / no_credentials / unsupported / nincs fiókválasztó / egyéb:
      újraindítás után bejelentkezve marad: igen / nem
 M0.4 Q&A:                  PASS stream / PASS fallback / FAIL   megjegyzés:
+
+F.1 Új értesítés 60mp-en belül: PASS / FAIL   engedély megadva: igen / nem
+F.2 Háttér→előtér azonnali poll: PASS / FAIL
+F.3 Zárt app + ütemezett emlékeztető: PASS / FAIL   exact-alarm engedélyezve: igen / nem
+F.4 Koppintás → helyes oldal (dashboard/search): PASS / FAIL   crash: igen / nem
 
 Egyéb észrevétel (UX, lassúság, hibás megjelenés):
 ```

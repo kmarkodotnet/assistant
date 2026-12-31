@@ -11,6 +11,8 @@ import { baseUrlInterceptor } from './core/api/base-url.interceptor';
 import { NativeSetupService } from './core/platform/native-setup.service';
 import { BackButtonService } from './core/platform/back-button.service';
 import { StatusBarService } from './core/platform/status-bar.service';
+import { NotificationPollService } from './core/notifications/notification-poll.service';
+import { ReminderSyncService } from './core/notifications/reminder-sync.service';
 
 export function createTranslateLoader(http: HttpClient) {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
@@ -62,6 +64,16 @@ export const appConfig: ApplicationConfig = {
     // fire-and-forget, weben no-op.
     provideAppInitializer(() => {
       void inject(StatusBarService).init();
+    }),
+    // M5.1 (08-android-port-terv-full.md): előtér-poll a NotificationsHub helyett (A2) —
+    // fire-and-forget, weben no-op.
+    provideAppInitializer(() => {
+      void inject(NotificationPollService).init();
+    }),
+    // M5.2: emlékeztető-tükrözés app-nyitáskor + előtérbe kerüléskor, csak LAN-on —
+    // fire-and-forget, weben no-op.
+    provideAppInitializer(() => {
+      void inject(ReminderSyncService).init();
     }),
   ],
 };

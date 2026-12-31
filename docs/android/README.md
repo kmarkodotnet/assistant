@@ -37,10 +37,10 @@ eszköz, Google Cloud Console, keystore).
   tartalmazza a `family-os.local` ÉS `family-os.lan` neveket, `localhost`-ot,
   `127.0.0.1`-et, és opcionálisan (`LAN_IP` env) a szerver LAN-IP-jét.
 
-**Mi NEM készült el / nem M1-scope:** kamera-feltöltés (M4), értesítések
-(M5) — ezek külön mérföldkő-kártyák, külön worktree-ben. (A
-hálózat-felderítés/"Szerver címe" beállító oldal az M3 kártyán, a natív
-Google-bejelentkezés az M2 kártyán elkészült, lásd lent.)
+**Mi NEM készült el / nem M1-scope:** kamera-feltöltés (M4) — külön
+mérföldkő-kártya, külön worktree-ben. (A hálózat-felderítés/"Szerver címe"
+beállító oldal az M3 kártyán, a natív Google-bejelentkezés az M2 kártyán, az
+értesítések az M5 kártyán elkészültek, lásd lent.)
 
 ## 1/b. M3 — Hálózat: felderítés, TLS, offline (kész)
 
@@ -166,6 +166,89 @@ cookie nélkül hívna, és a meglévő REST-fallback aktiválódna — ami az
 ADR-0016 szerint elfogadott best-effort végállapot, tehát NEM blokkoló, de
 az M0.4 spike-nak erre is ki kell térnie).
 
+## 1/d. M5 — Értesítések (kódszinten kész)
+
+**Miért nincs hub-fogyasztó:** a backenden a `NotificationsHub` nincs a
+fronton bekötve (A2, lásd az 5. szakaszt a port-tervben) — ezt az M5 kártya
+szándékosan NEM oldja meg (WebSocket/SignalR natív transport-kérdés külön
+spike, M0.4), hanem egy explicit, backend-változás-mentes **előtér-poll-
+loopot** épít a meglévő `GET /api/v1/notifications` (`getUnreadCount`) fölé.
+
+- **M5.1 — előtér-poll + rendszer-értesítés**
+  (`frontend/src/app/core/notifications/notification-poll.service.ts`):
+  natívon (`PlatformService` mögé zárva) **60 másodpercenként** lekérdezi az
+  olvasatlan számot. **Intervallum-döntés (zárt, ne módosítsd eseti kérés
+  nélkül):** 60s előtérben — akku/frissesség kompromisszum; az
+  `@capacitor/app` `appStateChange` eseménye háttérben leállítja, előtérbe
+  kerüléskor AZONNAL pollol és újraindítja a loopot. Ha az olvasatlan szám
+  nőtt, a legújabb feed-elem(ek) címét/törzsét rendszer-értesítésként mutatja
+  (`@capacitor/local-notifications@7.0.7`, csatorna: **"Family OS"**, magyar
+  leírással). Android 13+ (API 33) óta a megjelenítéshez futásidejű
+  `POST_NOTIFICATIONS` engedély kell — a service csak akkor kér (`prompt`
+  státusz esetén), és egy elutasítás után NEM kérdez újra minden pollnál (a
+  `checkPermissions()` onnantól `denied`-ot ad, amit a service tiszteletben
+  tart). A navbar unread-badge-e (`layout/navbar.component.ts`) natívon a
+  poll eredményét tükrözi egy `effect()`-en keresztül; weben változatlanul az
+  induláskori egyszeri lekérdezés marad az egyetlen forrás (nulla
+  web-regresszió).
+- **M5.2 — emlékeztető-tükrözés**
+  (`frontend/src/app/core/notifications/reminder-sync.service.ts`):
+  app-nyitáskor és előtérbe kerüléskor, **CSAK ha a `HeartbeatService`
+  szerint online/LAN-on vagyunk** (ADR-0003: a `GET /api/v1/reminders` csak
+  LAN-on érhető el), lekéri a saját felhasználó következő 7 napos
+  emlékeztetőit (`now` + `week` csoport, `status === 'Scheduled'`), és
+  `LocalNotifications.schedule`-lal natív `AlarmManager`-alarmot állít be
+  mindegyikre a `triggerUtc` időpontjára. **Dedup:** a notification-id a
+  reminder GUID-jából generált stabil hash (`local-notification-id.util.ts`
+  — külön névtér az M5.1 feed-id-któl, hogy a kettő dedup-ja sose
+  keresztezze egymást); minden szinkronnál a már ütemezett, de a friss
+  listában már nem szereplő (lezárt/törölt/skip-elt) emlékeztetőket törli
+  (`LocalNotifications.cancel`), a többit újra-ütemezi. LAN-hiányban csendes
+  no-op, nincs hibaüzenet/crash. **Exact-alarm:** `allowWhileIdle: true`-val
+  ütemezünk; a pontos (nem csak "kb. akkor") kézbesítéshez Android 12+-on a
+  `SCHEDULE_EXACT_ALARM` különleges engedély kell — ezt NEM kényszerítjük,
+  a **Beállítások → Személyes beállítások** oldalon (`preferences.page.ts`)
+  jelenik meg az állapot + egy gomb, ami a rendszer saját
+  "Pontos riasztások" képernyőjét nyitja meg
+  (`LocalNotifications.changeExactNotificationSetting()`). Enélkül a plugin
+  automatikusan egy inexact (pár perces csúszást megengedő) ütemezésre esik
+  vissza — ez dokumentált, elfogadott natív fallback, nem hiba.
+  **Tudatos korlát (backlog, NEM ebben a kártyában):** 6 óránkénti
+  háttér-WorkManager-szinkron nem készült — a `@capacitor/local-
+  notifications`-nek nincs WorkManager-API-ja, ehhez saját natív Kotlin-kód
+  (BroadcastReceiver/Worker) kellene, Capacitor-pluginon kívül. Emiatt a
+  "zárt app mellett is szól" ígéret csak a LEGUTÓBB (app-nyitáskor/előtérbe
+  kerüléskor) LAN-on szinkronizált emlékeztetőkre igaz.
+- **M5.3 — deep link** (`NotificationPollService.handleActionPerformed`,
+  egyetlen `localNotificationActionPerformed` listener mindkét forrásra):
+  koppintásra `router.navigateByUrl(actionUrl)`. A backend ténylegesen
+  kibocsátott `ActionUrl`-mintáit (`grep ActionUrl src/`) ellenőrizve
+  (`frontend/src/app/core/notifications/action-url-routes.spec.ts`):
+  - `/documents`, `/documents/{id}`, `/dashboard`, `/search?q=...&mode=Command`
+    — **valós route-ok**.
+  - **`/tasks/{id}` és `/deadlines/{id}` (DueReminderDispatcher.GetActionUrl)
+    NEM valós route-ok** — a `tasks.routes.ts`/`deadlines.routes.ts` csak egy
+    `""` path-ot definiál, nincs `:id` child; a Router ezért a `**`
+    catch-all-ra esik, és a gyökérre (dashboard) irányít a konkrét
+    feladat/határidő helyett. Ez a feed-oldal (`NotificationsPage.open()`)
+    weben/natívon egyaránt érintett, NEM M5-specifikus hiba — javítása
+    (`:id` detail-route + a `TasksPage`/`DeadlinesPage` paraméter-kezelése) a
+    tasks/deadlines feature-ök scope-ja, ezért ez a kártya csak
+    **dokumentálja**, nem javítja.
+- **M5.4 — ntfy/FCM:** szándékosan NEM készült — push-szolgáltató (FCM) vagy
+  önhosztolt ntfy bevezetése backend- és infra-változással járna (APNs/FCM-
+  kulcs, külön szerver-komponens), ami túlmutat ezen a mérföldkövön és
+  ellentmond a LAN-only/offline-first elvnek (ADR-0003). Backlog: **cr260712-05**.
+
+**Natív függőség:** `@capacitor/local-notifications@7.0.7` (pinnelt, a
+telepített `@capacitor/core@7.6.11`-gyel kompatibilis `>=7.0.0` peer-dep
+mellett).
+
+**Manifest (`frontend/android/app/src/main/AndroidManifest.xml`):**
+`POST_NOTIFICATIONS` és `SCHEDULE_EXACT_ALARM` explicit `<uses-permission>`
+sor (a `RECEIVE_BOOT_COMPLETED`/`WAKE_LOCK`-ot a plugin saját manifestje
+amúgy is hozzá-merge-eli a saját `LocalNotificationRestoreReceiver`-éhez).
+
 ## 2. Lokális build — SDK/eszköz NÉLKÜL (amit egy fejlesztő gép mindig tud)
 
 ```bash
@@ -176,7 +259,9 @@ npm test                 # vitest — PlatformService, base-url interceptor, "Sz
                           # first-run-wizard), back-button.service, heartbeat.service,
                           # natív Google-login (NativeGoogleAuthService, login.page
                           # signInNative — siker/cancelled/403/401), AuthService.logout
-                          # natív ága
+                          # natív ága, NotificationPollService (M5.1 poll-loop + engedély-
+                          # dedup), ReminderSyncService (M5.2 ütemezés-dedup), ActionUrl→
+                          # route leképezés (M5.3)
 npm run build:prod
 npx cap sync android      # Android SDK nélkül is fut (csak fájlokat másol/generál)
 ```

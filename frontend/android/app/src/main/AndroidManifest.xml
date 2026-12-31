@@ -39,6 +39,22 @@
 
     <!-- Permissions -->
 
+    <!-- M5.1: rendszer-értesítés megjelenítése (@capacitor/local-notifications). Android
+         13+ (API 33) óta futásidejű engedély - a NotificationPollService kéri el első
+         alkalommal, elutasítás esetén nem kérdez újra minden pollnál. A plugin saját
+         AndroidManifest.xml-je (node_modules/@capacitor/local-notifications/android)
+         amúgy is hozzá-merge-eli ezt + a RECEIVE_BOOT_COMPLETED/WAKE_LOCK-ot (saját
+         LocalNotificationRestoreReceiver-e éleszti újra az ütemezéseket újraindítás
+         után) - itt explicit is szerepel a dokumentáció kedvéért, külön boot-receivert
+         NEM adunk hozzá. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- M5.2: pontos időzítésű emlékeztető-ütemezés (AlarmManager exact alarm). Android
+         12+ (API 31) óta "különleges" engedély, Android 13+-on sideload mellett nem adódik
+         meg automatikusan - a felhasználó a Beállítások (Személyes beállítások) oldalon
+         engedélyezheti (changeExactNotificationSetting()). USE_EXACT_ALARM (Play Store-only,
+         ébresztőóra/naptár-kategória) itt nem alkalmazható. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- M3.5: @capacitor/network — azonnali offline-jelzéshez (networkStatusChange). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
