@@ -20,6 +20,15 @@ adb shell chmod 644 "/data/misc/user/0/cacerts-added/${HASH}.0"
 adb unroot || true
 wait_adb
 
+# CI-emulator zaj: a "Pixel Launcher isn't responding" ANR-dialogus a flow kozben az app fole
+# kerult es eltakarta az assert-elt szoveget (2027-01-01 futas). A rendszerszintu hiba-dialogusok
+# elrejtese (hide_error_dialogs) szabvanyos CI-beallitas; a nem valaszolo launcher nem erinti az appot.
+adb shell settings put global hide_error_dialogs 1 || true
+# Logcat: nagyobb puffer + torles, hogy a kimentett logban benne legyen az app teljes futasa
+# (korabban a ring-puffer mar felulirta az app inditasat, es a WebView konzol kimaradt).
+adb logcat -G 32M || true
+adb logcat -c || true
+
 echo "--- Installing the debug APK ---"
 adb install -r "$GITHUB_WORKSPACE/frontend/android/app/build/outputs/apk/debug/app-debug.apk"
 
@@ -34,7 +43,7 @@ maestro test \
 MAESTRO_RC=$?
 set -e
 adb logcat -d > "$RUNNER_TEMP/full-logcat.log" || true
-grep -E "chromium|Capacitor|CONSOLE" "$RUNNER_TEMP/full-logcat.log" > "$RUNNER_TEMP/webview-console.log" || true
+grep -E "chromium|Capacitor|CONSOLE|familyos|AndroidRuntime" "$RUNNER_TEMP/full-logcat.log" > "$RUNNER_TEMP/webview-console.log" || true
 echo "--- WebView console (utolso 80 sor) ---"
 tail -80 "$RUNNER_TEMP/webview-console.log" || true
 exit $MAESTRO_RC
