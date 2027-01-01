@@ -27,9 +27,10 @@ appId: hu.familyos.app
 - tapOn:
     id: "server-setup-check"
 # NativeSetupService.checkHealth() valódi HTTPS-hívást indít — adjunk neki időt.
-- assertVisible:
-    id: "server-setup-check-result"
-    text: "Kapcsolódva"
+- extendedWaitUntil:
+    visible:
+        id: "server-setup-check-result"
+        text: "Kapcsolódva"
     timeout: 15000
 - tapOn:
     id: "server-setup-save"

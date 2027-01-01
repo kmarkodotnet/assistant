@@ -17,7 +17,8 @@
 # (`PlatformService.isNative() === true`) látható — tehát az A+B próba zöld.
 appId: hu.familyos.app
 ---
-- assertVisible:
-    id: "login-google-native-btn"
+- extendedWaitUntil:
+    visible:
+        id: "login-google-native-btn"
     timeout: 15000
 - assertVisible: "Family OS"
