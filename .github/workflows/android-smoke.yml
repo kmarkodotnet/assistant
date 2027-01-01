@@ -84,12 +84,12 @@ jobs:
           LAN_IP=10.0.2.2 ./scripts/init-tls-ca.sh family-os.local 10.0.2.2
 
       - name: Build & start stack (postgres, api, workers, web)
-        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build postgres api workers web
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.smoke.yml up -d --build postgres api workers web
 
-      - name: Wait for readiness (https://localhost/healthz/ready)
+      - name: Wait for readiness (https://localhost:8443/healthz/ready)
         run: |
           for i in $(seq 1 60); do
-            code=$(curl -k -s -o /dev/null -w '%{http_code}' https://localhost/healthz/ready || true)
+            code=$(curl -k -s -o /dev/null -w '%{http_code}' https://localhost:8443/healthz/ready || true)
             if [ "$code" = "200" ]; then
               echo "Stack ready."
               exit 0
@@ -97,7 +97,7 @@ jobs:
             sleep 3
           done
           echo "::error::Stack did not become ready in time" >&2
-          docker compose logs api workers
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.smoke.yml logs api workers
           exit 1
 
       # --- Debug APK build (android.yml lépéseinek ismétlése — önálló workflow, hogy a
@@ -205,4 +205,4 @@ jobs:
 
       - name: Dump stack logs on failure
         if: failure()
-        run: docker compose logs api workers web
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.smoke.yml logs api workers web

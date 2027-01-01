@@ -155,7 +155,7 @@ android-apk: android-sync
 #      után `adb install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk`).
 # HATÓKÖR: csak a 01/02 flow (szerver-beállítás + bejelentkező oldal látható) — a 03
 # (offline-overlay) bejelentkezett állapotot igényel, lásd a YAML-ok fejlécét.
-android-smoke:
+android-smoke: ## emulator + Maestro smoke (web 8443-on, lasd docker-compose.smoke.yml)
 	maestro test frontend/android/maestro/01-setup-server.yaml frontend/android/maestro/02-test-login.yaml
 
 # ---- Raspberry Pi cross-build — lásd docs/deploy-raspberry-pi.md ----

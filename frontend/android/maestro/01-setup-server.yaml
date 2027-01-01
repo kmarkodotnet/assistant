@@ -22,7 +22,7 @@ appId: hu.familyos.app
 - tapOn:
     id: "server-setup-url-input"
 - eraseText
-- inputText: "https://10.0.2.2"
+- inputText: "https://10.0.2.2:8443"
 - hideKeyboard
 - tapOn:
     id: "server-setup-check"
