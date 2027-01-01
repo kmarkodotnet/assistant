@@ -19,7 +19,10 @@ import type { TaskListItemDto } from '../models/task.dto';
       class="rounded-xl border p-3 bg-[var(--color-bg)] transition-shadow hover:shadow-md"
       [class.border-primary-400]="isAi()"
       [class.border-[var(--color-border)]]="!isAi()"
-      data-testid="task-card"
+      [class.ring-2]="focused()"
+      [class.ring-primary-500]="focused()"
+      [class.ring-offset-2]="focused()"
+      [attr.data-testid]="focused() ? 'focused-item' : 'task-card'"
       [attr.data-task-id]="task().id"
     >
       <!-- AI badge + Priority badge -->
@@ -118,6 +121,8 @@ import type { TaskListItemDto } from '../models/task.dto';
 export class TaskCardComponent {
   task = input.required<TaskListItemDto>();
   acting = input(false);
+  /** BUG-15: true, ha ez a kártya a `/tasks/{id}` deep linkkel hivatkozott elem. */
+  focused = input(false);
 
   approve = output<string>();
   reject = output<string>();

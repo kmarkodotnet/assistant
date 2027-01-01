@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { signal } from '@angular/core';
 import { DeadlineCardComponent } from './components/deadline-card.component';
 import { DeadlineFormDialogComponent } from './components/deadline-form.dialog';
 import { DeadlinesFacade } from './services/deadlines.facade';
 import { DeadlinesApiService } from './services/deadlines.api';
 import { DeadlinesPage } from './deadlines.page';
+import deadlinesRoutes from './deadlines.routes';
 import type {
   DeadlineStatus,
   DeadlineCategory,
@@ -233,5 +235,165 @@ describe('DeadlinesPage — category filter', () => {
     const result = filterByCategory(sampleItems, 'Invoice');
     expect(result).toHaveLength(1);
     expect(result[0].origin).toBe('AiSuggested');
+  });
+});
+
+// ─── BUG-15: /deadlines/{id} deep link (notification ActionUrl) routing + focus ─
+// Regressziós lefedettség a bugs-2026-12-28.md BUG-15 tételéhez: a notification/
+// reminder ActionUrl `/deadlines/{id}` alakú, de korábban csak `path: ''` létezett
+// a deadlines.routes.ts-ben, ezért a Router a '**' wildcardra esett (kezdőlap).
+
+describe('deadlines.routes — BUG-15 :id gyermek-route', () => {
+  it('megtartja az eredeti lista route-ot (path: "")', () => {
+    expect(deadlinesRoutes.some(r => r.path === '')).toBe(true);
+  });
+
+  it('felveszi a :id gyermek-route-ot', () => {
+    const idRoute = deadlinesRoutes.find(r => r.path === ':id');
+    expect(idRoute).toBeDefined();
+    expect(typeof idRoute?.loadComponent).toBe('function');
+  });
+
+  it('a :id route ugyanazt a DeadlinesPage-et lazy-loadolja, mint a lista route', async () => {
+    const idRoute = deadlinesRoutes.find(r => r.path === ':id')!;
+    const loaded = await idRoute.loadComponent!();
+    expect(loaded).toBe(DeadlinesPage);
+  });
+});
+
+function ofValue<T>(value: T) {
+  return { subscribe: (observer: { next: (v: T) => void }) => observer.next(value) };
+}
+
+function ofError(status: number) {
+  return {
+    subscribe: (observer: { error: (e: unknown) => void }) => observer.error({ status }),
+  };
+}
+
+function makeDeadline(overrides: Partial<DeadlineListItemDto> = {}): DeadlineListItemDto {
+  return {
+    id: 'dead-1',
+    title: 'Teszt határidő',
+    status: 'Upcoming',
+    category: 'Other',
+    origin: 'Manual',
+    relatedFamilyMemberId: null,
+    dueDateUtc: '2099-01-01T00:00:00Z',
+    createdUtc: '2024-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeFacadeCtx(overrides: Partial<Record<string, unknown>> = {}) {
+  const ctx: Record<string, unknown> = {
+    api: { get: vi.fn() },
+    notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    items: () => [] as DeadlineListItemDto[],
+    ...overrides,
+  };
+  ctx['findOrFetch'] = DeadlinesFacade.prototype.findOrFetch.bind(ctx);
+  return ctx as unknown as {
+    api: { get: ReturnType<typeof vi.fn> };
+    notify: { error: ReturnType<typeof vi.fn> };
+    items: () => DeadlineListItemDto[];
+    findOrFetch: (id: string) => Promise<DeadlineListItemDto | null>;
+  };
+}
+
+describe('DeadlinesFacade.findOrFetch — BUG-15 deep link resolution', () => {
+  it('az id a betöltött listában van -> visszaadja onnan, GET hívás nélkül', async () => {
+    const existing = makeDeadline({ id: 'in-list' });
+    const ctx = makeFacadeCtx({ items: () => [existing] });
+
+    const result = await ctx.findOrFetch('in-list');
+
+    expect(result).toBe(existing);
+    expect(ctx.api.get).not.toHaveBeenCalled();
+  });
+
+  it('az id NINCS a listában -> egyedi GET /deadlines/{id} hívással lekéri', async () => {
+    const fetched = makeDeadline({ id: 'not-in-list' });
+    const ctx = makeFacadeCtx();
+    ctx.api.get.mockReturnValue(ofValue(fetched));
+
+    const result = await ctx.findOrFetch('not-in-list');
+
+    expect(ctx.api.get).toHaveBeenCalledWith('not-in-list');
+    expect(result).toBe(fetched);
+  });
+
+  it('404 -> null-t ad vissza, magyar hibatoast a hiányzó határidőről', async () => {
+    const ctx = makeFacadeCtx();
+    ctx.api.get.mockReturnValue(ofError(404));
+
+    const result = await ctx.findOrFetch('missing');
+
+    expect(result).toBeNull();
+    expect(ctx.notify.error).toHaveBeenCalledWith('A hivatkozott határidő nem található.');
+  });
+
+  it('egyéb hiba (pl. 500) -> null-t ad vissza, általános hibatoast', async () => {
+    const ctx = makeFacadeCtx();
+    ctx.api.get.mockReturnValue(ofError(500));
+
+    const result = await ctx.findOrFetch('boom');
+
+    expect(result).toBeNull();
+    expect(ctx.notify.error).toHaveBeenCalledWith('Nem sikerült betölteni a határidőt.');
+  });
+});
+
+function makePageCtx(overrides: Partial<Record<string, unknown>> = {}) {
+  const ctx: Record<string, unknown> = {
+    filterCategory: 'Medical',
+    filterStatus: 'upcoming',
+    facade: {
+      load: vi.fn().mockResolvedValue(undefined),
+      findOrFetch: vi.fn(),
+    },
+    editingDeadline: signal<DeadlineListItemDto | null>(null),
+    showDialog: signal(false),
+    resolvedOpen: signal(false),
+    ...overrides,
+  };
+  ctx['openEdit'] = DeadlinesPage.prototype.openEdit.bind(ctx);
+  ctx['focusOnDeadline'] = (DeadlinesPage.prototype as unknown as { focusOnDeadline: (id: string) => Promise<void> }).focusOnDeadline.bind(ctx);
+  return ctx as unknown as {
+    filterCategory: string;
+    filterStatus: string;
+    facade: { load: ReturnType<typeof vi.fn>; findOrFetch: ReturnType<typeof vi.fn> };
+    editingDeadline: ReturnType<typeof signal<DeadlineListItemDto | null>>;
+    showDialog: ReturnType<typeof signal<boolean>>;
+    resolvedOpen: ReturnType<typeof signal<boolean>>;
+    focusOnDeadline: (id: string) => Promise<void>;
+  };
+}
+
+describe('DeadlinesPage.focusOnDeadline — BUG-15 kiemelés/dialog-megnyitás', () => {
+  it('a talált határidőre megnyitja a szerkesztő dialógust, és törli a helyi szűrőket', async () => {
+    const found = makeDeadline({ id: 'focus-1' });
+    const ctx = makePageCtx();
+    ctx.facade.findOrFetch.mockResolvedValue(found);
+
+    await ctx.focusOnDeadline('focus-1');
+
+    expect(ctx.filterCategory).toBe('');
+    expect(ctx.filterStatus).toBe('all');
+    expect(ctx.resolvedOpen()).toBe(true);
+    expect(ctx.facade.load).toHaveBeenCalled();
+    expect(ctx.facade.findOrFetch).toHaveBeenCalledWith('focus-1');
+    expect(ctx.editingDeadline()).toBe(found);
+    expect(ctx.showDialog()).toBe(true);
+  });
+
+  it('ha a határidő nem található (404) -> nem nyit dialógust', async () => {
+    const ctx = makePageCtx();
+    ctx.facade.findOrFetch.mockResolvedValue(null);
+
+    await ctx.focusOnDeadline('missing');
+
+    expect(ctx.showDialog()).toBe(false);
+    expect(ctx.editingDeadline()).toBeNull();
   });
 });

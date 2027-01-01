@@ -43,6 +43,11 @@ const CATEGORY_LABEL: Record<DeadlineCategory, string> = {
       class="rounded-xl border p-3 bg-[var(--color-bg)] transition-shadow hover:shadow-md"
       [class.border-primary-400]="isAi()"
       [class.border-[var(--color-border)]]="!isAi()"
+      [class.ring-2]="focused()"
+      [class.ring-primary-500]="focused()"
+      [class.ring-offset-2]="focused()"
+      [attr.data-testid]="focused() ? 'focused-item' : 'deadline-card'"
+      [attr.data-deadline-id]="deadline().id"
     >
       <!-- AI badge + Category badge -->
       <div class="flex items-center gap-1.5 mb-2 flex-wrap">
@@ -105,6 +110,8 @@ const CATEGORY_LABEL: Record<DeadlineCategory, string> = {
 export class DeadlineCardComponent {
   deadline = input.required<DeadlineListItemDto>();
   acting = input(false);
+  /** BUG-15: true, ha ez a kártya a `/deadlines/{id}` deep linkkel hivatkozott elem. */
+  focused = input(false);
 
   approve = output<string>();
   resolve = output<string>();

@@ -53,6 +53,28 @@ export class DeadlinesFacade {
     }
   }
 
+  /**
+   * BUG-15: egy `/deadlines/{id}` deep link (notification/reminder ActionUrl) esetén a
+   * hivatkozott határidő a betöltött (szűretlen) listából kerül ki, ha ott van — ha nem
+   * (pl. más szűrő/lapozás miatt nincs betöltve), egyedileg lekérjük a meglévő
+   * `GET /api/v1/deadlines/{id}` végponttal. 404/egyéb hiba esetén magyar hibatoast, `null`.
+   */
+  async findOrFetch(id: string): Promise<DeadlineListItemDto | null> {
+    const existing = this.items().find(d => d.id === id);
+    if (existing) return existing;
+    try {
+      return await firstValueFrom(this.api.get(id));
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status;
+      this.notify.error(
+        status === 404
+          ? 'A hivatkozott határidő nem található.'
+          : 'Nem sikerült betölteni a határidőt.'
+      );
+      return null;
+    }
+  }
+
   async create(req: CreateDeadlineRequest, onDone?: () => void): Promise<void> {
     try {
       await firstValueFrom(this.api.create(req));

@@ -5,9 +5,12 @@ import {
   signal,
   computed,
   OnInit,
+  OnDestroy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import type { Subscription } from 'rxjs';
 import { TasksFacade } from './services/tasks.facade';
 import { FamilyApiService } from '../family/services/family.api';
 import { TaskCardComponent } from './components/task-card.component';
@@ -88,6 +91,7 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                 <app-task-card
                   [task]="task"
                   [acting]="facade.actingId() === task.id"
+                  [focused]="focusedId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
                   (started)="facade.start($event)"
@@ -115,6 +119,7 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                 <app-task-card
                   [task]="task"
                   [acting]="facade.actingId() === task.id"
+                  [focused]="focusedId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
                   (started)="facade.start($event)"
@@ -142,6 +147,7 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                 <app-task-card
                   [task]="task"
                   [acting]="facade.actingId() === task.id"
+                  [focused]="focusedId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
                   (started)="facade.start($event)"
@@ -169,6 +175,7 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
                 <app-task-card
                   [task]="task"
                   [acting]="facade.actingId() === task.id"
+                  [focused]="focusedId() === task.id"
                   (approve)="facade.approve($event)"
                   (reject)="facade.reject($event)"
                   (started)="facade.start($event)"
@@ -212,14 +219,18 @@ import type { TaskListItemDto, TaskListParams, CreateTaskRequest, PatchTaskReque
     }
   `,
 })
-export class TasksPage implements OnInit {
+export class TasksPage implements OnInit, OnDestroy {
   facade = inject(TasksFacade);
   private familyApi = inject(FamilyApiService);
+  private route = inject(ActivatedRoute);
+  private paramSub?: Subscription;
 
   familyMembers = signal<FamilyMemberDto[]>([]);
   showDialog = signal(false);
   editingTask = signal<TaskListItemDto | null>(null);
   dialogReadonly = signal(false);
+  /** BUG-15: a `/tasks/{id}` deep linkkel hivatkozott feladat azonosítója, ha van. */
+  focusedId = signal<string | null>(null);
 
   filterMemberId = '';
   filterPriority = '';
@@ -245,10 +256,40 @@ export class TasksPage implements OnInit {
   );
 
   ngOnInit(): void {
-    this.facade.load();
     this.familyApi.list().subscribe({
       next: members => this.familyMembers.set(members),
     });
+    this.paramSub = this.route.paramMap.subscribe(params => {
+      const id = params.get('id');
+      this.focusedId.set(id);
+      if (id) {
+        void this.focusOnTask(id);
+      } else {
+        this.facade.load();
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.paramSub?.unsubscribe();
+  }
+
+  /**
+   * BUG-15: `/tasks/{id}` deep link (notification/reminder ActionUrl) kiszolgálása.
+   * A listát friss (helyi szűrők nélküli) állapotban tölti be, hogy a hivatkozott
+   * feladat látható legyen, majd a `facade.findOrFetch` talál-e rá (a betöltött
+   * listában VAGY egyedi GET-tel) — ha igen, megnyitja a megtekintő dialógust
+   * (ugyanaz, amit a kártya "Megtekint" gombja nyit); ha nem (404), a
+   * `findOrFetch` már jelezte a hibát magyar toast-tal, a lista marad látható.
+   */
+  private async focusOnTask(id: string): Promise<void> {
+    this.filterMemberId = '';
+    this.filterPriority = '';
+    await this.facade.load();
+    const task = await this.facade.findOrFetch(id);
+    if (task) {
+      this.openView(task);
+    }
   }
 
   applyFilters(): void {

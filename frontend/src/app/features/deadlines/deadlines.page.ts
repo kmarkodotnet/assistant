@@ -5,9 +5,12 @@ import {
   signal,
   computed,
   OnInit,
+  OnDestroy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import type { Subscription } from 'rxjs';
 import { DeadlinesFacade } from './services/deadlines.facade';
 import { DeadlineCardComponent } from './components/deadline-card.component';
 import { DeadlineFormDialogComponent } from './components/deadline-form.dialog';
@@ -103,6 +106,7 @@ type StatusFilter = 'all' | 'upcoming' | 'passed' | 'resolved';
                 <app-deadline-card
                   [deadline]="d"
                   [acting]="facade.actingId() === d.id"
+                  [focused]="focusedId() === d.id"
                   (approve)="facade.approve($event)"
                   (resolve)="facade.resolve($event)"
                   (dismiss)="facade.dismiss($event)"
@@ -131,6 +135,7 @@ type StatusFilter = 'all' | 'upcoming' | 'passed' | 'resolved';
                 <app-deadline-card
                   [deadline]="d"
                   [acting]="facade.actingId() === d.id"
+                  [focused]="focusedId() === d.id"
                   (approve)="facade.approve($event)"
                   (resolve)="facade.resolve($event)"
                   (dismiss)="facade.dismiss($event)"
@@ -164,6 +169,7 @@ type StatusFilter = 'all' | 'upcoming' | 'passed' | 'resolved';
                   <app-deadline-card
                     [deadline]="d"
                     [acting]="facade.actingId() === d.id"
+                    [focused]="focusedId() === d.id"
                     (approve)="facade.approve($event)"
                     (resolve)="facade.resolve($event)"
                     (dismiss)="facade.dismiss($event)"
@@ -200,12 +206,16 @@ type StatusFilter = 'all' | 'upcoming' | 'passed' | 'resolved';
     }
   `,
 })
-export class DeadlinesPage implements OnInit {
+export class DeadlinesPage implements OnInit, OnDestroy {
   facade = inject(DeadlinesFacade);
+  private route = inject(ActivatedRoute);
+  private paramSub?: Subscription;
 
   showDialog = signal(false);
   editingDeadline = signal<DeadlineListItemDto | null>(null);
   resolvedOpen = signal(true);
+  /** BUG-15: a `/deadlines/{id}` deep linkkel hivatkozott határidő azonosítója, ha van. */
+  focusedId = signal<string | null>(null);
 
   filterCategory: DeadlineCategory | '' = '';
   filterStatus: StatusFilter = 'all';
@@ -232,7 +242,38 @@ export class DeadlinesPage implements OnInit {
   );
 
   ngOnInit(): void {
-    this.facade.load();
+    this.paramSub = this.route.paramMap.subscribe(params => {
+      const id = params.get('id');
+      this.focusedId.set(id);
+      if (id) {
+        void this.focusOnDeadline(id);
+      } else {
+        this.facade.load();
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.paramSub?.unsubscribe();
+  }
+
+  /**
+   * BUG-15: `/deadlines/{id}` deep link (notification/reminder ActionUrl) kiszolgálása.
+   * A listát friss (helyi szűrő nélküli) állapotban tölti be, hogy a hivatkozott
+   * határidő látható legyen, majd a `facade.findOrFetch` talál-e rá (a betöltött
+   * listában VAGY egyedi GET-tel) — ha igen, megnyitja a szerkesztő dialógust
+   * (nincs külön megtekintő mód a határidőknél); ha nem (404), a `findOrFetch`
+   * már jelezte a hibát magyar toast-tal, a lista marad látható.
+   */
+  private async focusOnDeadline(id: string): Promise<void> {
+    this.filterCategory = '';
+    this.filterStatus = 'all';
+    this.resolvedOpen.set(true);
+    await this.facade.load();
+    const deadline = await this.facade.findOrFetch(id);
+    if (deadline) {
+      this.openEdit(deadline);
+    }
   }
 
   applyFilters(): void {

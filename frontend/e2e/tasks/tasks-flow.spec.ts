@@ -134,4 +134,26 @@ test.describe('Feladatok (Tasks) @smoke', () => {
 
     await expect(page.getByText('Bevásárlás')).toBeVisible();
   });
+
+  // QA-T1-08 (BUG-15): a notification/reminder ActionUrl `/tasks/{id}` alakú deep
+  // linkje a hivatkozott feladatot kiemeli ÉS megnyitja a megtekintő dialógust,
+  // nem a kezdőlapra (dashboard) navigál.
+  test('QA-T1-08 /tasks/{id} deep link megnyitja és kiemeli a hivatkozott feladatot', async ({ page }) => {
+    const linkedTask = task({ id: 'task-deep-link', title: 'Mélylinkelt feladat', status: 'Open' });
+    await mockJson(page, '**/api/v1/tasks**', [linkedTask]);
+
+    await page.goto('/tasks/task-deep-link');
+
+    // Nem a dashboardra (kezdőlap) navigálunk — a feladatok oldal saját fejléce látszik
+    await expect(page.getByRole('heading', { name: 'Feladatok', level: 1 })).toBeVisible();
+
+    // A megtekintő dialógus automatikusan megnyílik a hivatkozott feladattal
+    await expect(page.getByRole('heading', { name: 'Feladat megtekintése', exact: true })).toBeVisible();
+    await expect(page.locator('[data-testid="task-title-input"]')).toHaveValue('Mélylinkelt feladat');
+
+    // Bezárás után a kártya vizuálisan kiemelt marad (data-testid="focused-item")
+    await page.locator('[data-testid="task-view-close"]').click();
+    await expect(page.locator('[data-testid="focused-item"]')).toBeVisible();
+    await expect(page.locator('[data-testid="focused-item"]')).toHaveAttribute('data-task-id', 'task-deep-link');
+  });
 });
