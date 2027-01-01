@@ -2,6 +2,7 @@
 	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
 	helm-lint deploy images images-local up-images \
 	android-sync android-apk android-smoke
+	android-sync android-apk android-publish android-publish-ca
 
 up:
 	docker compose up -d
@@ -157,6 +158,26 @@ android-apk: android-sync
 # (offline-overlay) bejelentkezett állapotot igényel, lásd a YAML-ok fejlécét.
 android-smoke: ## emulator + Maestro smoke (web 8443-on, lasd docker-compose.smoke.yml)
 	maestro test frontend/android/maestro/01-setup-server.yaml frontend/android/maestro/02-test-login.yaml
+# ---- M8.2 — Android APK/CA publikálás a /downloads/ statikus útvonalra ----
+# (08-android-port-terv-full.md, docker/nginx/family-os.conf /downloads/ location,
+# docs/android/README.md M8 szakasz.) A `web` service futó konténerébe másol a
+# `downloads` named volume-ba (`docker compose cp` — NEM igényel image-rebuildet, sem a
+# konténer leállítását). Kötelező: APK= a lemezen lévő .apk elérési útja (pl. a CI-ból
+# letöltött `app-release.apk` artifact, vagy helyi `make android-apk` debug-build).
+# Használat: make android-publish APK=frontend/android/app/build/outputs/apk/release/app-release.apk
+android-publish:
+	@test -n "$(APK)" || (echo "Hiba: add meg az APK valtozot, pl. make android-publish APK=frontend/android/app/build/outputs/apk/release/app-release.apk" && exit 1)
+	@test -f "$(APK)" || (echo "Hiba: nem talalhato fajl: $(APK)" && exit 1)
+	docker compose cp "$(APK)" web:/usr/share/nginx/html/downloads/family-os.apk
+	@echo "Publikalva: /downloads/family-os.apk"
+
+# A belső CA-tanúsítvány publikálása ugyanoda (docker/nginx/certs/ca.crt, lásd
+# scripts/init-tls-ca.sh) — a mobile-setup.page.ts és a downloads/index.html is erre a
+# fájlnévre hivatkozik. Csak akkor kell újra futtatni, ha a CA rotálódott.
+android-publish-ca:
+	@test -f docker/nginx/certs/ca.crt || (echo "Hiba: docker/nginx/certs/ca.crt nem talalhato - eloszor futtasd: make init-tls" && exit 1)
+	docker compose cp docker/nginx/certs/ca.crt web:/usr/share/nginx/html/downloads/family-os-ca.crt
+	@echo "Publikalva: /downloads/family-os-ca.crt"
 
 # ---- Raspberry Pi cross-build — lásd docs/deploy-raspberry-pi.md ----
 # RPI_PLATFORM/RPI_TAG együtt változtatandó a Pi architektúrája szerint:

@@ -38,6 +38,7 @@
 8. [Incidens válasz](#8-incidens-válasz)
 9. [Monitoring és logok](#9-monitoring-és-logok)
 10. [Troubleshooting](#10-troubleshooting)
+11. [Mobilalkalmazás (Android)](#11-mobilalkalmazás-android)
 
 ---
 
@@ -840,6 +841,71 @@ docker system df
 ```
 
 Ha a `documents` volume telik meg: ez a valódi dokumentumtárolás, itt nem törölhetsz automatikusan — az admin UI-ból kell dokumentumokat archiválni/törölni.
+
+---
+
+## 11. Mobilalkalmazás (Android)
+
+> Teljes terv: [08-android-port-terv-full.md](fable_review_sonnet_implement/08-android-port-terv-full.md)
+> (M0–M8 kártyák) · build/CA-telepítés részletei: [android/README.md](android/README.md) ·
+> release-keystore: [android/release-keystore.md](android/release-keystore.md) · Google
+> Console: [android/K2-google-console.md](android/K2-google-console.md).
+
+A Family OS natív Android-appja (Capacitor) ugyanazt a családi szervert éri el, mint a
+böngésző — nincs külön backend, nincs külön adatbázis. Telepítés előtt a szervernek
+futnia kell (lásd 2. fejezet), és elérhetőnek kell lennie a család LAN-ján.
+
+### 11.1 Családtag-telepítés lépésről lépésre
+
+1. **QR → APK letöltés.** A telefonon (ugyanazon a Wi-Fi-n, mint a szerver) nyisd meg a
+   `https://family-os.local/downloads/` oldalt, VAGY a webes Family OS-ben lépj a
+   **Beállítások → Mobil** fülre (csak böngészőből látszik) — mindkettő ugyanazt a
+   QR-kódot/linket mutatja. Olvasd be a QR-t, vagy koppints közvetlenül az "Alkalmazás
+   letöltése (APK)" linkre.
+2. **Ismeretlen forrás engedélyezése.** Az APK letöltésekor Android figyelmeztet, hogy
+   "ismeretlen forrásból" érkezik — ezt az adott letöltő alkalmazásra (pl. Chrome/
+   Fájlok) egyszer engedélyezni kell (**Beállítások → Alkalmazások → Speciális hozzáférés
+   → Ismeretlen alkalmazások telepítése**). Ezután koppints a letöltött `.apk`-ra a
+   telepítéshez.
+3. **CA-tanúsítvány telepítése user-certként.** A szerver önaláírt belső CA-t használ
+   (nincs publikus Let's Encrypt — LAN-only elv, ADR-0003); az app **kizárólag** a
+   `user`/`system` bizalmi utat fogadja el. Töltsd le a CA-t ugyanarról a
+   `/downloads/` oldalról ("Belső tanúsítvány letöltése"), majd: **Beállítások →
+   Biztonság → Titkosítás és hitelesítő adatok → Tanúsítvány telepítése →
+   CA-tanúsítvány** → válaszd ki a letöltött fájlt. (Gyártófüggő menüelnevezés — Samsung
+   pl. "Biometrikus adatok és biztonság" alatt.)
+4. **Szerver címe.** Nyisd meg az appot — első indításkor automatikusan a "Szerver
+   címe" képernyőre irányít. Írd be a LAN-IP-t vagy a `family-os.local` nevet
+   (előtöltve), nyomd meg a **"Keresés a hálózaton"**-t (mDNS-felderítés, opcionális) vagy
+   add meg kézzel, majd **"Kapcsolat ellenőrzése"** (zöld pipa = OK) és **"Mentés"**.
+   Később bármikor módosítható: **Beállítások → Szerver**.
+5. **Google-bejelentkezés.** Az appban a Google-fiók-választó jelenik meg (natív
+   Credential Manager) — válaszd ugyanazt a fiókot, amit a webes Family OS-nél is
+   használsz. Ha "access blocked" vagy "nincs engedélyezve" hibát kapsz, az e-mail
+   címednek szerepelnie kell a szerver `ALLOWED_EMAILS` listájában (lásd 3. fejezet) ÉS
+   (ha a Google OAuth consent screen még Testing állapotú) a Console Test users listáján.
+
+### 11.2 A négy emberi kapu állapota
+
+| Kapu | Mi | Státusz ebben a kiadásban |
+|---|---|---|
+| **K1** | [ADR-0016](decisions/ADR-0016-android-capacitor-port.md) elfogadása (a Capacitor-port architekturális döntése) | ⛔ DRAFT, emberi elfogadásra vár |
+| **K2** | Google Cloud Console — Android OAuth-kliens a **debug**-keystore SHA-1-gyel ([android/K2-google-console.md](android/K2-google-console.md)) | ⛔ folyamatban a felhasználónál — a kódoldal (natív Google-login) kódszinten kész |
+| **K3** | Release-keystore létrehozása + 4 GitHub secret feltöltése ([android/release-keystore.md](android/release-keystore.md)) | ⛔ folyamatban a felhasználónál — a `signingConfigs.release` + feltételes CI-job kódszinten kész, de secret nélkül a release-job SKIP |
+| **K4** | A release-keystore SHA-1-jének regisztrálása UGYANABBAN az Android OAuth-kliensben, mint K2-nél (második ujjlenyomatként) | ⛔ nem indulhat K3 előtt — enélkül a release-APK-n a bejelentkezés rejtélyesen bukna |
+
+Amíg K3/K4 nincs teljesítve, a családnak **csak a CI debug-APK** adható (`app-debug`
+artifact, `.github/workflows/android.yml`) — ez fejlesztési/belső tesztelési célra jó,
+de a fenti 4 lépéses útmutató a végleges, **release**-aláírt APK-t feltételezi
+(`app-release` artifact, miután K3/K4 megtörtént).
+
+### 11.3 Az appban: verzió-jelzés
+
+Az app induláskor és előtérbe kerüléskor összeveti a saját verzióját a szerverével
+(`GET /api/v1/system/version`) — eltérésnél egy nem-blokkoló "Új verzió érhető el"
+sáv jelenik meg a `/downloads/` oldalra mutató linkkel. Ez NEM automatikus frissítés
+(Android nincs Play Store-hoz kötve) — a családtagnak kézzel kell letöltenie és
+telepítenie az új APK-t (ugyanaz a 11.1 1–2. lépése).
 
 ---
 

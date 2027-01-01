@@ -451,8 +451,8 @@ telepíteni minden eszközre:
 |---|---|---|---|
 | **K1** | M0 után | [ADR-0016](../decisions/ADR-0016-android-capacitor-port.md) elfogadása — a spike-jegyzőkönyvek (M0.1–M0.4) fizikai eszközön futtatandók, utána ember dönt. | ⛔ **DRAFT, elfogadásra vár** |
 | **K2** | M0.3 előtt | Google Cloud Console — Android OAuth-kliens regisztrálása `hu.familyos.app` csomagnévvel + a debug-keystore SHA-1-gyel (`./gradlew signingReport`).  **Útmutató: [K2-google-console.md](K2-google-console.md), debug SHA-1 benne.** | ⛔ **folyamatban a felhasználónál** (a kódoldal, M2, kódszinten kész — lásd 1/c. szakasz) |
-| **K3** | M8.1 | Release-keystore létrehozása + CI-secretbe töltése. **Keystore-t SOHA ne tegyél repóba.** | ⛔ nem indult (M8 scope) |
-| **K4** | M8.1 után | A release-keystore SHA-1-jének regisztrálása ugyanabban az OAuth-kliensben (különben a release-build logina rejtélyesen bukik). | ⛔ nem indult (M8 scope) |
+| **K3** | M8.1 | Release-keystore létrehozása + CI-secretbe töltése. **Keystore-t SOHA ne tegyél repóba.** Útmutató: [release-keystore.md](release-keystore.md). | ⛔ **folyamatban a felhasználónál** (a kódoldal — `signingConfigs.release`, feltételes CI-job — kódszinten kész, lásd 7. szakasz) |
+| **K4** | M8.1 után | A release-keystore SHA-1-jének regisztrálása ugyanabban az OAuth-kliensben (különben a release-build logina rejtélyesen bukik). Ugyanott: [release-keystore.md](release-keystore.md#2-sha-1-kinyerése-k4-hez). | ⛔ **nem indulhat K3 előtt** |
 
 ## 6. Mi marad eszközre az M0-ból
 
@@ -463,3 +463,57 @@ hello-world, natív Google Sign-In, qa-stream SignalR-spike) **fizikai Android-
 eszközt és embert igényelnek** — ezeket ez a kártya nem tudta elvégezni. Az
 ADR-0016 "Spike-eredmények" szakasza tartalmazza a kitöltendő jegyzőkönyv-
 sablont; ennek kitöltése után léphet az ADR Elfogadva státuszba (K1).
+
+## 7. M8 — Kiadás és üzemeltetés (kódszinten kész, K3/K4 emberi kapura vár)
+
+A K3/K4 EMBERI kapukon kívüli rész (08-android-port-terv-full.md M8 kártya, M8.1–M8.4):
+
+- **M8.1 — release-signing.** `frontend/android/app/build.gradle`:
+  `signingConfigs.release` CSAK akkor jön létre, ha mind a négy
+  `FAMILYOS_RELEASE_KEYSTORE`/`_PASSWORD`/`_KEY_ALIAS`/`_KEY_PASSWORD` env be van
+  állítva (helyben vagy CI-ból) — lásd [release-keystore.md](release-keystore.md)
+  (keystore létrehozása, SHA-1 kinyerése, GitHub secretek, rotáció). `versionCode`/
+  `versionName` a `frontend/package.json` `version` mezőjéből generálódik
+  (felülírható `FAMILYOS_VERSION_NAME`/`FAMILYOS_VERSION_CODE`-dal). `minifyEnabled
+  false` marad (Capacitor-ajánlás — a kód 99%-a bundle-elt web-tartalom, az R8 csak a
+  natív réteget rövidítené, kockázattal). `.github/workflows/android.yml`
+  `android-release-apk` job-ja feltételes: amíg a négy CI-secret hiányzik, minden
+  lépése SKIP és a futás summary-jában megjelenik egy "K3 hiányzik" figyelmeztetés;
+  meglétük esetén `assembleRelease` + `apksigner verify` + `app-release` artifact.
+- **M8.2 — `/downloads/` disztribúció.** `docker/nginx/family-os.conf` `location
+  /downloads/` (statikus fájlok, `application/vnd.android.package-archive` MIME az
+  `.apk`-hoz) egy `downloads` named Docker-volume-ból szolgál ki
+  (`docker-compose.yml`) — a kép build-idejű `docker/nginx/downloads/index.html`-je
+  (magyar nyelvű letöltő-oldal, beágyazott, előre generált SVG QR-kód a
+  `https://family-os.local/downloads/family-os.apk` címre, NINCS külső CDN/kliens-JS)
+  az ELSŐ konténerindításkor automatikusan átmásolódik az üres volume-ba (Docker
+  named-volume-seed). Az APK/CA tényleges publikálása: `make android-publish
+  APK=<út>` / `make android-publish-ca` (lásd a gyökér `Makefile`-t) —
+  `docker compose cp`-vel írja a futó `web` konténerbe, NEM igényel image-rebuildet.
+  A webes Beállítások → "Mobil" fül (`mobile-setup.page.ts`, M3.4-ből örökölt QR+link
+  oldal) innentől valódi tartalmat szolgál ki; a fül natívon el van rejtve
+  (`settings.page.ts`, `@if (!isNative())`) — a telefonon, már az appban ülve nincs
+  értelme a "párosítsd a telefonodat" oldalnak.
+  **Nincs korábbi 09-es terv erre** (a `09-hordozhato-telepitokeszlet.md` egy MÁSIK,
+  Tauri-alapú desktop-telepítő terve, nem az APK-disztribúcióé) — ez a minimális
+  nginx+volume+Makefile-megoldás ennek a kártyának a saját, önálló döntése.
+- **M8.3 — verzió-banner.** `frontend/src/app/core/version/` (`SystemVersionApiService`,
+  `VersionCheckService`, `UpdateBannerComponent`, `version-compare.util.ts`) — a MÁR
+  LÉTEZŐ `GET /api/v1/system/version`-t (auth kell) fogyasztja, NEM implementálja újra.
+  `VersionCheckService.init()`-et a `ShellComponent.ngOnInit()` hívja (a
+  `HeartbeatService.start()` mintájára) — ez a "auth után" kikötés gyakorlati
+  megvalósítása, mert a Shell kizárólag a bejelentkezett nézet mögött mountolódik.
+  Induláskor + minden előtérbe kerüléskor (`@capacitor/app` `appStateChange`) újra
+  ellenőriz; eltérő verziónál egy nem-blokkoló, bezárható banner jelenik meg a
+  `/downloads/`-ra mutató linkkel. Weben a service minden metódusa no-op
+  (`PlatformService.isNative()` mögött) — nincs banner. Commit-embedding (build-időben
+  beégetett git SHA) NEM készült — nincs hozzá meglévő build-lépés, és új bevezetése
+  túlmutatna ezen a kártyán; az összevetés kizárólag a `version` mezőt nézi.
+- **M8.4 — DELIVERY.md.** Lásd [DELIVERY.md](../DELIVERY.md) "11. Mobilalkalmazás
+  (Android)" szakaszát — családtag-telepítés lépésről lépésre, a négy emberi kapu
+  állapota.
+
+**Amit ez a kártya NEM tett meg** (emberi vagy eszközös feladat, lásd fent): a
+release-keystore tényleges létrehozása (K3), a release SHA-1 Console-regisztrációja
+(K4), és a release-aláírt APK-n a natív Google-login fizikai eszközön való igazolása
+(ami a DoD szerint K4 UTÁN esedékes — a debug-login nem helyettesíti).

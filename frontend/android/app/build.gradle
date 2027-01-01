@@ -2,6 +2,39 @@ apply plugin: 'com.android.application'
 // M3.3: Kotlin-toolchain a NetworkDiscoveryPlugin (NsdManager) miatt.
 apply plugin: 'kotlin-android'
 
+import groovy.json.JsonSlurper
+
+// M8.1 (08-android-port-terv-full.md) — versionCode/versionName a `frontend/package.json`
+// `version` mezőjéből (a `VersionCheckService` (M8.3) és a gradle-verzió ugyanabból a
+// fájlból olvas, így a natív app sosem "hazudhat" a saját verziójáról). Felülírható
+// env-ből (CI release-job vagy helyi teszt), ha a kettőt szándékosan el kell választani.
+def packageJson = new JsonSlurper().parse(file('../../package.json'))
+def familyOsVersionName = (System.getenv('FAMILYOS_VERSION_NAME') ?: packageJson.version) as String
+
+// Egyszerű, monoton semver→versionCode leképezés (major*10000 + minor*100 + patch) — az
+// Android Play/APK-telepítő csak a MONOTON növekedést követeli meg build-ről buildre,
+// nem egy konkrét képletet. Nem-semver verziószám esetén a hiányzó részek 0-ra esnek.
+def versionCodeFromSemver(String version) {
+    def parts = (version =~ /\d+/).collect { it as Integer }
+    while (parts.size() < 3) {
+        parts << 0
+    }
+    return parts[0] * 10000 + parts[1] * 100 + parts[2]
+}
+def familyOsVersionCode = (System.getenv('FAMILYOS_VERSION_CODE') ?: versionCodeFromSemver(familyOsVersionName).toString()) as Integer
+
+// M8.1 (K3/K4 emberi kapuk, docs/android/release-keystore.md): a release-kulcs SOHA nincs
+// a repóban — a `signingConfigs.release` CSAK akkor jön létre, ha mind a négy
+// FAMILYOS_RELEASE_* env be van állítva (CI-secretből visszaállított keystore-fájl, lásd
+// .github/workflows/android.yml `android-release-apk` jobja). Hiányukban a
+// `buildTypes.release` aláíratlan marad (a release-job ilyenkor SKIP-eli az
+// assembleRelease-t) — lásd lent a `hasReleaseSigning` felhasználását.
+def releaseKeystorePath = System.getenv('FAMILYOS_RELEASE_KEYSTORE')
+def releaseKeystorePassword = System.getenv('FAMILYOS_RELEASE_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('FAMILYOS_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('FAMILYOS_RELEASE_KEY_PASSWORD')
+def hasReleaseSigning = releaseKeystorePath && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
+
 android {
     namespace "hu.familyos.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -9,8 +42,8 @@ android {
         applicationId "hu.familyos.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode familyOsVersionCode
+        versionName familyOsVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -21,6 +54,7 @@ android {
     // Stabil debug-alairas (K2 Google Console SHA-1): ha a FAMILYOS_DEBUG_KEYSTORE env be van
     // allitva (CI: GitHub secretbol visszaallitott kulcs), azt hasznaljuk; kulonben az AGP
     // alapertelmezett ~/.android/debug.keystore-jat (helyi fejlesztes). Jelszo/alias szabvanyos.
+    // A release-config feltétele (`hasReleaseSigning`) a fájl tetején dől el.
     signingConfigs {
         debug {
             def ks = System.getenv("FAMILYOS_DEBUG_KEYSTORE")
@@ -31,11 +65,26 @@ android {
                 keyPassword "android"
             }
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
     buildTypes {
         release {
+            // Capacitor-ajánlás (08-android-port-terv-full.md §4): a WebView-alapú appnál a
+            // kód 99%-a a bundle-elt JS/HTML/CSS, a minifyEnabled/R8 csak a natív Kotlin/Java
+            // réteget rövidítené, kockázattal (reflection-alapú Capacitor-plugin-regisztráció)
+            // és minimális haszonnal — szándékosan kikapcsolva, NE kapcsold be csendben.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     // JDK 21 (a Capacitor 7 capacitor.build.gradle is VERSION_21-et allit; a Kotlin jvmTarget-nek

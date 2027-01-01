@@ -1,9 +1,11 @@
-name: Android (debug APK)
+name: Android (debug + release APK)
 
-# M1.4 (08-android-port-terv-full.md): CI-ból letölthető DEBUG-aláírt APK.
-# A release-aláírás (K3/K4 emberi kapu) ennek a workflow-nak NEM feladata —
-# lásd M8.1. Keystore-t a REPÓBA soha nem teszünk; a debug-aláírókulcs GitHub secretből
-# (ANDROID_DEBUG_KEYSTORE_B64) áll vissza, hogy a CI-APK SHA-1-e stabil legyen (K2 kapu).
+# M1.4 (08-android-port-terv-full.md): CI-ból letölthető DEBUG-aláírt APK (android-debug-apk
+# job) + M8.1: feltételes RELEASE-aláírt APK (android-release-apk job, K3/K4 emberi kapuk).
+# Keystore-t a REPÓBA soha nem teszünk; mindkét kulcs GitHub secretből áll vissza — a
+# debug-kulcs (ANDROID_DEBUG_KEYSTORE_B64) hogy a CI-APK SHA-1-e stabil legyen (K2 kapu), a
+# release-kulcs (ANDROID_RELEASE_KEYSTORE_B64 + jelszavak) hogy a boltba/családnak szánt
+# APK a K4-nél regisztrált SHA-1-gyel legyen aláírva. Részletek: docs/android/release-keystore.md.
 
 on:
   push:
@@ -101,4 +103,116 @@ jobs:
         with:
           name: app-debug
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  # M8.1 (08-android-port-terv-full.md, K3/K4 emberi kapuk) — a release-keystore
+  # (docs/android/release-keystore.md) NEM repó-titok, hanem egy a felhasználó gépén
+  # létrehozott fájl, amit ő tölt fel GitHub secretbe. Amíg ez nem történt meg, a job
+  # minden lépése SKIP (a job maga lefut, zöld marad, csak a tényleges build marad el) —
+  # ez a "job-szintű env flag" minta a debug-job HAS_DEBUG_KEYSTORE megoldásának párja.
+  android-release-apk:
+    name: Build release APK (K3/K4)
+    runs-on: ubuntu-latest
+    env:
+      # A secrets kontextus lepes-szintu if-ben nem hasznalhato -> job-szintu env-be
+      # forditjuk. Mind a negy release-secret kell (keystore + 3 jelszo/alias), kulonben
+      # a gradle signingConfigs.release nem jon letre (lasd app/build.gradle).
+      HAS_RELEASE_KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 != '' && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD != '' && secrets.ANDROID_RELEASE_KEY_ALIAS != '' && secrets.ANDROID_RELEASE_KEY_PASSWORD != '' }}
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: K3 hianyzik - SKIP notice
+        if: env.HAS_RELEASE_KEYSTORE != 'true'
+        run: |
+          echo "### :warning: Release APK SKIP" >> "$GITHUB_STEP_SUMMARY"
+          echo "A K3 emberi kapu (release-keystore + CI-secret) meg nincs teljesitve -" >> "$GITHUB_STEP_SUMMARY"
+          echo "az \`ANDROID_RELEASE_KEYSTORE_B64\`/\`ANDROID_RELEASE_KEYSTORE_PASSWORD\`/" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`ANDROID_RELEASE_KEY_ALIAS\`/\`ANDROID_RELEASE_KEY_PASSWORD\` secretek kozul" >> "$GITHUB_STEP_SUMMARY"
+          echo "legalabb egy hianyzik. Lasd: docs/android/release-keystore.md." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup JDK
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Node
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        run: npm ci --legacy-peer-deps
+
+      - name: Angular build (prod)
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        run: npm run build:prod
+
+      - name: Capacitor sync (android)
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        run: npx cap sync android
+
+      - name: Cache Gradle
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/**/*.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Make gradlew executable
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        run: chmod +x android/gradlew
+
+      # A release-keystore-fajlt (NEM a jelszavakat) GITHUB_ENV-be tesszuk, hogy a
+      # kesobbi gradlew-lepes is lassa (app/build.gradle FAMILYOS_RELEASE_KEYSTORE-t olvas) —
+      # ugyanaz a minta, mint a debug-jobban.
+      - name: Restore release keystore
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        env:
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+        run: |
+          KS="$RUNNER_TEMP/familyos-release.keystore"
+          echo "$ANDROID_RELEASE_KEYSTORE_B64" | base64 -d > "$KS"
+          echo "FAMILYOS_RELEASE_KEYSTORE=$KS" >> "$GITHUB_ENV"
+
+      - name: Assemble release APK
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        working-directory: frontend/android
+        env:
+          FAMILYOS_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          FAMILYOS_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          FAMILYOS_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      # Nincs fix, elvart SHA-1 (a K2 debug-jobbal ellentetben) - a release-kulcs
+      # ujjlenyomata eppen hogy EZUTAN kerul regisztralasra a Google Console-ban (K4).
+      # Itt csak azt igazoljuk, hogy az APK TENYLEGESEN alairt (nem maradt meg parolazatlan).
+      - name: Verify APK signing certificate
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee /tmp/release-certs.txt
+          SHA1=$(grep -i "SHA-1 digest:" /tmp/release-certs.txt | head -1)
+          [ -n "$SHA1" ] || { echo "::error::Az APK nincs (ervenyesen) alairva - ellenorizd a release-keystore secreteket"; exit 1; }
+          echo "::notice::Release APK alairva. Ha ez egy UJ release-keystore elso buildje, a $SHA1 ujjlenyomatot regisztrald a Google Cloud Console Android OAuth-kliensben (K4, lasd docs/android/release-keystore.md) - kulonben a release-APK bejelentkezese rejtelyesen bukik."
+
+      - name: Upload release APK
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: frontend/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
