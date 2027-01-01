@@ -8,3 +8,8 @@
 {"ts":"2026-12-31T11:13:19Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M5 ertesitesek","outcome":"success","rounds":1,"note":""}
 {"ts":"2026-12-31T11:18:36Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M4 nativ dokumentum-bevitel","outcome":"success","rounds":1,"note":""}
 {"ts":"2026-12-31T11:49:48Z","run":"run-2026-12-29-android-m1","agent":"orchestrator","model":"opus","task":"M4+M5 integracio (konfliktusok, Node20 realm fix, JvmStatic), APK zold","outcome":"success","rounds":4,"note":""}
+{"ts":"2027-01-01T13:10:03Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"BUG-15 ertesites deep link route-ok","outcome":"success","rounds":1,"note":""}
+{"ts":"2027-01-01T13:20:36Z","run":"run-2026-12-29-android-m1","agent":"qa-playwright","model":"sonnet","task":"Android M7 tesztkor + emulatoros smoke workflow","outcome":"success","rounds":1,"note":""}
+{"ts":"2027-01-01T13:23:23Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M8 kiadas-elokeszites","outcome":"success","rounds":1,"note":""}
+{"ts":"2027-01-01T13:43:13Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android review blokkolok javitasa (B1-B3, S4-S6)","outcome":"success","rounds":1,"note":""}
+{"ts":"2027-01-01T15:24:14Z","run":"run-2026-12-29-android-m1","agent":"orchestrator","model":"opus","task":"M7+M8 integracio, review 2. kor javitasok, emulatoros smoke zold, merge code-review-fix-be","outcome":"success","rounds":6,"note":""}
