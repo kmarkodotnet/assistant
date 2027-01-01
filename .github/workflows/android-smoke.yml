@@ -179,6 +179,8 @@ jobs:
           name: maestro-smoke-report
           path: |
             ~/.maestro/tests/**
+            ${{ runner.temp }}/webview-console.log
+            ${{ runner.temp }}/full-logcat.log
           retention-days: 14
           if-no-files-found: ignore
 

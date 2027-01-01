@@ -24,7 +24,18 @@ echo "--- Installing the debug APK ---"
 adb install -r "$GITHUB_WORKSPACE/frontend/android/app/build/outputs/apk/debug/app-debug.apk"
 
 echo "--- Running Maestro flows 01 + 02 (A+B scope only — see workflow header) ---"
+# Diagnosztika: a Maestro saját logcat-mentése nem tartalmazza a WebView konzolt, ezért a
+# flow-k után (sikertelenség esetén is) kimentjük a chromium/Capacitor sorokat és a teljes
+# logcatot — az upload-artifact lépés felveszi őket.
+set +e
 maestro test \
   "$GITHUB_WORKSPACE/frontend/android/maestro/01-setup-server.yaml" \
   "$GITHUB_WORKSPACE/frontend/android/maestro/02-test-login.yaml"
+MAESTRO_RC=$?
+set -e
+adb logcat -d > "$RUNNER_TEMP/full-logcat.log" || true
+grep -E "chromium|Capacitor|CONSOLE" "$RUNNER_TEMP/full-logcat.log" > "$RUNNER_TEMP/webview-console.log" || true
+echo "--- WebView console (utolso 80 sor) ---"
+tail -80 "$RUNNER_TEMP/webview-console.log" || true
+exit $MAESTRO_RC
 
