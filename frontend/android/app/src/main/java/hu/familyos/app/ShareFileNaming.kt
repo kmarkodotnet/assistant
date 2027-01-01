@@ -16,7 +16,8 @@ object ShareFileNaming {
 
     /** A megosztáshoz elfogadott dokumentum-/képtípusok — ugyanaz a kör, amit az
      * `AndroidManifest.xml` SEND/SEND_MULTIPLE intent-filtere hirdet
-     * (`application/pdf`, `image/*`), kiegészítve a dokumentum-feltöltésnél elfogadott
+     * (`application/pdf` és az összes `image/…` típus — a Kotlin kommentekben a
+     * per-csillag sorozat beágyazott kommentet nyitna, ezért itt nem írjuk ki), kiegészítve a dokumentum-feltöltésnél elfogadott
      * szöveg/Word típusokkal. Minden más MIME-típusú megosztást a hívó ELUTASÍT, MÉG A
      * MÁSOLÁS ELŐTT. */
     private val MIME_TO_EXTENSION: Map<String, String> = mapOf(
