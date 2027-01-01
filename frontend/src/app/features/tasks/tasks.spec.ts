@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { signal } from '@angular/core';
 import { TaskCardComponent } from './components/task-card.component';
 import { TaskFormDialogComponent } from './components/task-form.dialog';
 import { TasksFacade } from './services/tasks.facade';
 import { TasksApiService } from './services/tasks.api';
 import { TasksPage } from './tasks.page';
+import tasksRoutes from './tasks.routes';
 import type { TaskStatus, TaskPriority, TaskOrigin, TaskListItemDto } from './models/task.dto';
 
 // Pure logic helpers extracted from components (no Angular DI needed)
@@ -234,5 +236,169 @@ function sourceDocHref(sourceDocumentId: string): string {
 describe('TaskFormDialogComponent — source document link', () => {
   it('builds the /documents/:id href from sourceDocumentId', () => {
     expect(sourceDocHref('abc-123')).toBe('/documents/abc-123');
+  });
+});
+
+// ─── BUG-15: /tasks/{id} deep link (notification ActionUrl) routing + focus ──
+// Regressziós lefedettség a bugs-2026-12-28.md BUG-15 tételéhez: a notification/
+// reminder ActionUrl `/tasks/{id}` alakú, de korábban csak `path: ''` létezett a
+// tasks.routes.ts-ben, ezért a Router a '**' wildcardra esett (kezdőlap).
+
+describe('tasks.routes — BUG-15 :id gyermek-route', () => {
+  it('megtartja az eredeti lista route-ot (path: "")', () => {
+    expect(tasksRoutes.some(r => r.path === '')).toBe(true);
+  });
+
+  it('felveszi a :id gyermek-route-ot', () => {
+    const idRoute = tasksRoutes.find(r => r.path === ':id');
+    expect(idRoute).toBeDefined();
+    expect(typeof idRoute?.loadComponent).toBe('function');
+  });
+
+  it('a :id route ugyanazt a TasksPage-et lazy-loadolja, mint a lista route', async () => {
+    const idRoute = tasksRoutes.find(r => r.path === ':id')!;
+    const loaded = await idRoute.loadComponent!();
+    expect(loaded).toBe(TasksPage);
+  });
+});
+
+function ofValue<T>(value: T) {
+  return { subscribe: (observer: { next: (v: T) => void }) => observer.next(value) };
+}
+
+function ofError(status: number) {
+  return {
+    subscribe: (observer: { error: (e: unknown) => void }) => observer.error({ status }),
+  };
+}
+
+function makeTask(overrides: Partial<TaskListItemDto> = {}): TaskListItemDto {
+  return {
+    id: 'task-1',
+    title: 'Teszt feladat',
+    status: 'Open',
+    priority: 'Normal',
+    origin: 'Manual',
+    assignedToFamilyMemberId: null,
+    dueDateUtc: null,
+    createdUtc: '2024-01-01T00:00:00Z',
+    description: null,
+    sourceDocumentId: null,
+    sourceDocumentTitle: null,
+    cardSummary: null,
+    ...overrides,
+  };
+}
+
+function makeFacadeCtx(overrides: Partial<Record<string, unknown>> = {}) {
+  const ctx: Record<string, unknown> = {
+    api: { get: vi.fn() },
+    notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    tasks: () => [] as TaskListItemDto[],
+    ...overrides,
+  };
+  ctx['findOrFetch'] = TasksFacade.prototype.findOrFetch.bind(ctx);
+  return ctx as unknown as {
+    api: { get: ReturnType<typeof vi.fn> };
+    notify: { error: ReturnType<typeof vi.fn> };
+    tasks: () => TaskListItemDto[];
+    findOrFetch: (id: string) => Promise<TaskListItemDto | null>;
+  };
+}
+
+describe('TasksFacade.findOrFetch — BUG-15 deep link resolution', () => {
+  it('az id a betöltött listában van -> visszaadja onnan, GET hívás nélkül', async () => {
+    const existing = makeTask({ id: 'in-list' });
+    const ctx = makeFacadeCtx({ tasks: () => [existing] });
+
+    const result = await ctx.findOrFetch('in-list');
+
+    expect(result).toBe(existing);
+    expect(ctx.api.get).not.toHaveBeenCalled();
+  });
+
+  it('az id NINCS a listában -> egyedi GET /tasks/{id} hívással lekéri', async () => {
+    const fetched = makeTask({ id: 'not-in-list' });
+    const ctx = makeFacadeCtx();
+    ctx.api.get.mockReturnValue(ofValue(fetched));
+
+    const result = await ctx.findOrFetch('not-in-list');
+
+    expect(ctx.api.get).toHaveBeenCalledWith('not-in-list');
+    expect(result).toBe(fetched);
+  });
+
+  it('404 -> null-t ad vissza, magyar hibatoast a hiányzó feladatról', async () => {
+    const ctx = makeFacadeCtx();
+    ctx.api.get.mockReturnValue(ofError(404));
+
+    const result = await ctx.findOrFetch('missing');
+
+    expect(result).toBeNull();
+    expect(ctx.notify.error).toHaveBeenCalledWith('A hivatkozott feladat nem található.');
+  });
+
+  it('egyéb hiba (pl. 500) -> null-t ad vissza, általános hibatoast', async () => {
+    const ctx = makeFacadeCtx();
+    ctx.api.get.mockReturnValue(ofError(500));
+
+    const result = await ctx.findOrFetch('boom');
+
+    expect(result).toBeNull();
+    expect(ctx.notify.error).toHaveBeenCalledWith('Nem sikerült betölteni a feladatot.');
+  });
+});
+
+function makePageCtx(overrides: Partial<Record<string, unknown>> = {}) {
+  const ctx: Record<string, unknown> = {
+    filterMemberId: 'member-1',
+    filterPriority: 'High',
+    facade: {
+      load: vi.fn().mockResolvedValue(undefined),
+      findOrFetch: vi.fn(),
+    },
+    editingTask: signal<TaskListItemDto | null>(null),
+    dialogReadonly: signal(false),
+    showDialog: signal(false),
+    ...overrides,
+  };
+  ctx['openView'] = TasksPage.prototype.openView.bind(ctx);
+  ctx['focusOnTask'] = (TasksPage.prototype as unknown as { focusOnTask: (id: string) => Promise<void> }).focusOnTask.bind(ctx);
+  return ctx as unknown as {
+    filterMemberId: string;
+    filterPriority: string;
+    facade: { load: ReturnType<typeof vi.fn>; findOrFetch: ReturnType<typeof vi.fn> };
+    editingTask: ReturnType<typeof signal<TaskListItemDto | null>>;
+    dialogReadonly: ReturnType<typeof signal<boolean>>;
+    showDialog: ReturnType<typeof signal<boolean>>;
+    focusOnTask: (id: string) => Promise<void>;
+  };
+}
+
+describe('TasksPage.focusOnTask — BUG-15 kiemelés/dialog-megnyitás', () => {
+  it('a talált feladatra megnyitja a megtekintő dialógust, és törli a helyi szűrőket', async () => {
+    const found = makeTask({ id: 'focus-1' });
+    const ctx = makePageCtx();
+    ctx.facade.findOrFetch.mockResolvedValue(found);
+
+    await ctx.focusOnTask('focus-1');
+
+    expect(ctx.filterMemberId).toBe('');
+    expect(ctx.filterPriority).toBe('');
+    expect(ctx.facade.load).toHaveBeenCalled();
+    expect(ctx.facade.findOrFetch).toHaveBeenCalledWith('focus-1');
+    expect(ctx.editingTask()).toBe(found);
+    expect(ctx.dialogReadonly()).toBe(true);
+    expect(ctx.showDialog()).toBe(true);
+  });
+
+  it('ha a feladat nem található (404) -> nem nyit dialógust', async () => {
+    const ctx = makePageCtx();
+    ctx.facade.findOrFetch.mockResolvedValue(null);
+
+    await ctx.focusOnTask('missing');
+
+    expect(ctx.showDialog()).toBe(false);
+    expect(ctx.editingTask()).toBeNull();
   });
 });

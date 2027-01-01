@@ -152,4 +152,26 @@ test.describe('Határidők (Deadlines) @smoke', () => {
 
     await expect(page.getByText('Iskolai beiratkozás')).toBeVisible();
   });
+
+  // QA-D1-09 (BUG-15): a notification/reminder ActionUrl `/deadlines/{id}` alakú deep
+  // linkje a hivatkozott határidőt kiemeli ÉS megnyitja a szerkesztő dialógust,
+  // nem a kezdőlapra (dashboard) navigál.
+  test('QA-D1-09 /deadlines/{id} deep link megnyitja és kiemeli a hivatkozott határidőt', async ({ page }) => {
+    const linkedDeadline = deadline({ id: 'dead-deep-link', title: 'Mélylinkelt határidő', status: 'Upcoming' });
+    await mockJson(page, '**/api/v1/deadlines**', [linkedDeadline]);
+
+    await page.goto('/deadlines/dead-deep-link');
+
+    // Nem a dashboardra (kezdőlap) navigálunk — a határidők oldal saját fejléce látszik
+    await expect(page.getByRole('heading', { name: 'Határidők', level: 1 })).toBeVisible();
+
+    // A szerkesztő dialógus automatikusan megnyílik a hivatkozott határidővel
+    await expect(page.getByRole('heading', { name: 'Határidő szerkesztése', exact: true })).toBeVisible();
+    await expect(page.locator('[data-testid="deadline-form-title"]')).toHaveValue('Mélylinkelt határidő');
+
+    // Bezárás után a kártya vizuálisan kiemelt marad (data-testid="focused-item")
+    await page.getByRole('button', { name: 'Mégse' }).click();
+    await expect(page.locator('[data-testid="focused-item"]')).toBeVisible();
+    await expect(page.locator('[data-testid="focused-item"]')).toHaveAttribute('data-deadline-id', 'dead-deep-link');
+  });
 });

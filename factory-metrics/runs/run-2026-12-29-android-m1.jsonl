@@ -1,1 +1,10 @@
 {"ts":"2026-12-29T10:12:15Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M0 autonom + M1 scaffold","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-29T12:30:46Z","run":"run-2026-12-29-android-m1","agent":"orchestrator","model":"opus","task":"Stabil debug keystore + apksigner K2 ellenorzes, ADR-0016 elfogadva, K2/eszkozos doksik","outcome":"success","rounds":3,"note":""}
+{"ts":"2026-12-29T17:17:29Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M3 halozat (szerver cime, offline, back)","outcome":"success","rounds":2,"note":""}
+{"ts":"2026-12-29T17:29:07Z","run":"run-2026-12-29-android-m1","agent":"orchestrator","model":"opus","task":"M3 CI zold (Kotlin jvmTarget 21), APK alairas OK","outcome":"success","rounds":2,"note":""}
+{"ts":"2026-12-29T22:19:40Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M6 mobil UX","outcome":"success","rounds":2,"note":""}
+{"ts":"2026-12-29T22:30:25Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M2 nativ Google-login","outcome":"success","rounds":2,"note":""}
+{"ts":"2026-12-29T22:47:18Z","run":"run-2026-12-29-android-m1","agent":"orchestrator","model":"opus","task":"M2 Kotlin 2.4.21 fix, M6 rebase M2-re (integracios ag)","outcome":"success","rounds":3,"note":""}
+{"ts":"2026-12-31T11:13:19Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M5 ertesitesek","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-31T11:18:36Z","run":"run-2026-12-29-android-m1","agent":"frontend-dev","model":"sonnet","task":"Android M4 nativ dokumentum-bevitel","outcome":"success","rounds":1,"note":""}
+{"ts":"2026-12-31T11:49:48Z","run":"run-2026-12-29-android-m1","agent":"orchestrator","model":"opus","task":"M4+M5 integracio (konfliktusok, Node20 realm fix, JvmStatic), APK zold","outcome":"success","rounds":4,"note":""}
