@@ -24,7 +24,8 @@ export function createTranslateLoader(http: HttpClient) {
 }
 
 export function translateAssetsPrefix(baseUri: string = document.baseURI): string {
-  return new URL('assets/i18n/', baseUri).toString();
+  // Gyoker-abszolut utvonal: a base path-tol (pl. /documents/upload) fuggetlenul mindig origin + /assets/i18n/
+  return new URL('/assets/i18n/', baseUri).toString();
 }
 
 export const appConfig: ApplicationConfig = {
