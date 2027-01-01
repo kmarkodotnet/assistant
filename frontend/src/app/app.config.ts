@@ -10,8 +10,21 @@ import { httpErrorInterceptor } from './core/api/http-error.interceptor';
 import { baseUrlInterceptor } from './core/api/base-url.interceptor';
 import { NativeBootstrapService } from './core/platform/native-bootstrap.service';
 
+/**
+ * Fordításbetöltő. Az URL SZÁNDÉKOSAN abszolút (same-origin): natívon a `CapacitorHttp`
+ * (capacitor.config.ts) minden HttpClient-hívást a natív rétegre terel, ami a relatív
+ * `./assets/i18n/hu.json`-t nem tudja feloldani — az emulátoros smoke ezt fogta meg
+ * (üres feliratok a bejelentkező oldalon). A `document.baseURI`-ra épített abszolút URL
+ * weben ugyanaz marad (`https://family-os.lan/assets/i18n/`), natívon pedig a WebView
+ * saját originje (`https://localhost/assets/i18n/`), amit a CapacitorHttp same-origin
+ * kérésként a webes fetch-nek enged át.
+ */
 export function createTranslateLoader(http: HttpClient) {
-  return new TranslateHttpLoader(http, './assets/i18n/', '.json');
+  return new TranslateHttpLoader(http, translateAssetsPrefix(), '.json');
+}
+
+export function translateAssetsPrefix(baseUri: string = document.baseURI): string {
+  return new URL('assets/i18n/', baseUri).toString();
 }
 
 export const appConfig: ApplicationConfig = {

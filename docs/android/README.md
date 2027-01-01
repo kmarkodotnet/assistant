@@ -517,3 +517,13 @@ A K3/K4 EMBERI kapukon kívüli rész (08-android-port-terv-full.md M8 kártya, 
 release-keystore tényleges létrehozása (K3), a release SHA-1 Console-regisztrációja
 (K4), és a release-aláírt APK-n a natív Google-login fizikai eszközön való igazolása
 (ami a DoD szerint K4 UTÁN esedékes — a debug-login nem helyettesíti).
+
+
+## Ismert natív csapda — CapacitorHttp és relatív URL-ek
+
+A `CapacitorHttp` (M2.4) minden `HttpClient`-hívást a natív rétegre terel; RELATÍV URL-t
+(`./assets/i18n/hu.json`) a natív oldal nem tud feloldani, ezért a fordítások üresen
+maradtak (az emulátoros smoke fogta meg, 2027-01-01). Szabály: app-saját assetet csak
+abszolút, same-origin URL-lel kérj (`new URL('assets/…', document.baseURI)`), lásd
+`translateAssetsPrefix()` az `app.config.ts`-ben. API-hívásoknál ezt a base-url interceptor
+végzi.
