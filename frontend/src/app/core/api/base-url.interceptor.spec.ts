@@ -12,7 +12,7 @@ import { of, throwError } from 'rxjs';
 import { traceIdInterceptor } from './trace-id.interceptor';
 import { withCredentialsInterceptor } from './with-credentials.interceptor';
 import { httpErrorInterceptor } from './http-error.interceptor';
-import { baseUrlInterceptor } from './base-url.interceptor';
+import { isBackendPath, baseUrlInterceptor } from './base-url.interceptor';
 import { PlatformService } from '../platform/platform.service';
 import { NotificationService } from '../notifications/notification.service';
 
@@ -173,5 +173,16 @@ describe('X5 interceptor-sorrend — teljes lánc httpErrorInterceptorral (app.c
     runErrorRequest(401, '/api/v1/documents');
 
     expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/search' } });
+  });
+});
+
+describe('isBackendPath — csak backend-útvonalak abszolutizálódnak', () => {
+  it('/api/, /hubs/, /healthz igen; assets és egyéb relatív nem', () => {
+    expect(isBackendPath('/api/v1/documents')).toBe(true);
+    expect(isBackendPath('/hubs/qa-stream')).toBe(true);
+    expect(isBackendPath('/healthz/ready')).toBe(true);
+    expect(isBackendPath('/assets/i18n/hu.json')).toBe(false);
+    expect(isBackendPath('assets/i18n/hu.json')).toBe(false);
+    expect(isBackendPath('./assets/i18n/hu.json')).toBe(false);
   });
 });

@@ -523,7 +523,6 @@ release-keystore tényleges létrehozása (K3), a release SHA-1 Console-regisztr
 
 A `CapacitorHttp` (M2.4) minden `HttpClient`-hívást a natív rétegre terel; RELATÍV URL-t
 (`./assets/i18n/hu.json`) a natív oldal nem tud feloldani, ezért a fordítások üresen
-maradtak (az emulátoros smoke fogta meg, 2027-01-01). Szabály: app-saját assetet csak
-abszolút, same-origin URL-lel kérj (`new URL('assets/…', document.baseURI)`), lásd
-`translateAssetsPrefix()` az `app.config.ts`-ben. API-hívásoknál ezt a base-url interceptor
-végzi.
+maradtak (az emulátoros smoke fogta meg, 2027-01-01). Megoldás: a fordítás build-időben beágyazva (`StaticTranslateLoader`, `app.config.ts`), nincs
+HTTP-betöltés; a base-url interceptor pedig csak a `/api/`, `/hubs/`, `/healthz` útvonalakat
+abszolutizálja, az app saját assetjeit nem.

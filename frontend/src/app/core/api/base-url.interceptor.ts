@@ -18,14 +18,21 @@ import { PlatformService } from '../platform/platform.service';
  * Weben `PlatformService.getApiBaseUrl()` mindig '' → ez az interceptor no-op, a meglévő
  * relatív URL-ek változatlanul mennek (nulla web-regresszió).
  */
+/** Csak a backend felé menő útvonalakat abszolutizáljuk; az app saját assetjei
+ * (`assets/…`, relatív útvonalak) a WebView saját originjéről jönnek, azokhoz nem nyúlunk
+ * (emulátoros smoke, 2027-01-01: az `assets/i18n` kérés a LAN-szerverre irányítva bukott). */
+const BACKEND_PREFIXES = ['/api/', '/hubs/', '/healthz'];
+const ABSOLUTE_URL = new RegExp('^[a-z][a-z0-9+.-]*://', 'i');
+
+export function isBackendPath(url: string): boolean {
+  return BACKEND_PREFIXES.some(prefix => url.startsWith(prefix));
+}
+
 export const baseUrlInterceptor: HttpInterceptorFn = (req, next) => {
   const platform = inject(PlatformService);
   const baseUrl = platform.getApiBaseUrl();
-
-  if (!baseUrl || /^[a-z][a-z0-9+.-]*:\/\//i.test(req.url)) {
-    // Nincs natív base-URL (web), vagy a kérés már abszolút URL — nincs mit tenni.
+  if (!baseUrl || ABSOLUTE_URL.test(req.url) || !isBackendPath(req.url)) {
     return next(req);
   }
-
   return next(req.clone({ url: `${baseUrl}${req.url}` }));
 };

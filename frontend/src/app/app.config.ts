@@ -1,8 +1,9 @@
 import { ApplicationConfig, provideZoneChangeDetection, importProvidersFrom, provideAppInitializer, inject } from '@angular/core';
 import { provideRouter, withEnabledBlockingInitialNavigation, withComponentInputBinding } from '@angular/router';
-import { provideHttpClient, withInterceptors, HttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
-import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+import { Observable, of } from 'rxjs';
+import huTranslations from '../assets/i18n/hu.json';
 import { APP_ROUTES } from './app.routes';
 import { traceIdInterceptor } from './core/api/trace-id.interceptor';
 import { withCredentialsInterceptor } from './core/api/with-credentials.interceptor';
@@ -11,21 +12,21 @@ import { baseUrlInterceptor } from './core/api/base-url.interceptor';
 import { NativeBootstrapService } from './core/platform/native-bootstrap.service';
 
 /**
- * Fordításbetöltő. Az URL SZÁNDÉKOSAN abszolút (same-origin): natívon a `CapacitorHttp`
- * (capacitor.config.ts) minden HttpClient-hívást a natív rétegre terel, ami a relatív
- * `./assets/i18n/hu.json`-t nem tudja feloldani — az emulátoros smoke ezt fogta meg
- * (üres feliratok a bejelentkező oldalon). A `document.baseURI`-ra épített abszolút URL
- * weben ugyanaz marad (`https://family-os.lan/assets/i18n/`), natívon pedig a WebView
- * saját originje (`https://localhost/assets/i18n/`), amit a CapacitorHttp same-origin
- * kérésként a webes fetch-nek enged át.
+ * Fordításbetöltő — a fordítás BUILD-IDŐBEN beágyazva (statikus JSON-import), nem HTTP-n.
+ * Ok (emulátoros smoke, 2027-01-01): natívon a `CapacitorHttp` réteg + a base-URL
+ * interceptor együtt megbízhatatlanná tette az `assets/i18n/hu.json` HTTP-betöltését
+ * (üres feliratok a bejelentkező oldalon), miközben a fordítás az app saját csomagjának
+ * része, így semmi ok hálózaton kérni. Weben is gyorsabb (nincs extra kérés). Egyetlen
+ * nyelv van (hu); ha több lesz, ugyanitt bővíthető a térkép.
  */
-export function createTranslateLoader(http: HttpClient) {
-  return new TranslateHttpLoader(http, translateAssetsPrefix(), '.json');
+export class StaticTranslateLoader implements TranslateLoader {
+  getTranslation(lang: string): Observable<Record<string, unknown>> {
+    return of(lang === 'hu' ? (huTranslations as Record<string, unknown>) : {});
+  }
 }
 
-export function translateAssetsPrefix(baseUri: string = document.baseURI): string {
-  // Gyoker-abszolut utvonal: a base path-tol (pl. /documents/upload) fuggetlenul mindig origin + /assets/i18n/
-  return new URL('/assets/i18n/', baseUri).toString();
+export function createTranslateLoader(): TranslateLoader {
+  return new StaticTranslateLoader();
 }
 
 export const appConfig: ApplicationConfig = {
@@ -52,7 +53,6 @@ export const appConfig: ApplicationConfig = {
         loader: {
           provide: TranslateLoader,
           useFactory: createTranslateLoader,
-          deps: [HttpClient],
         },
       })
     ),

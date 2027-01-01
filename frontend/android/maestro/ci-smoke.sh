@@ -26,8 +26,10 @@ wait_adb
 adb shell settings put global hide_error_dialogs 1 || true
 # Logcat: nagyobb puffer + torles, hogy a kimentett logban benne legyen az app teljes futasa
 # (korabban a ring-puffer mar felulirta az app inditasat, es a WebView konzol kimaradt).
-adb logcat -G 32M || true
 adb logcat -c || true
+# Folyamatos logcat-rogzites hatterben (a -d dump ring-puffere csak ~15 s-t fedett le)
+adb logcat -v threadtime > "$RUNNER_TEMP/full-logcat.log" 2>/dev/null &
+LOGCAT_PID=$!
 
 echo "--- Installing the debug APK ---"
 adb install -r "$GITHUB_WORKSPACE/frontend/android/app/build/outputs/apk/debug/app-debug.apk"
@@ -42,7 +44,7 @@ maestro test \
   "$GITHUB_WORKSPACE/frontend/android/maestro/02-test-login.yaml"
 MAESTRO_RC=$?
 set -e
-adb logcat -d > "$RUNNER_TEMP/full-logcat.log" || true
+sleep 2; kill $LOGCAT_PID 2>/dev/null || true
 grep -E "chromium|Capacitor|CONSOLE|familyos|AndroidRuntime" "$RUNNER_TEMP/full-logcat.log" > "$RUNNER_TEMP/webview-console.log" || true
 echo "--- WebView console (utolso 80 sor) ---"
 tail -80 "$RUNNER_TEMP/webview-console.log" || true
