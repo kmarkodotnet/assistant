@@ -1,0 +1,12 @@
+# Párja a 03-offline-overlay.yaml-nak: a wifi VISSZAkapcsolása UTÁN futtatandó (adb shell
+# svc wifi enable), ugyanabban a bejelentkezett munkamenetben — igazolja, hogy a
+# `HeartbeatService` `networkStatusChange`/retry-ciklusa eltünteti az overlay-t hálózat
+# visszatérésekor, explicit "Próbáld újra" koppintás NÉLKÜL is (lásd
+# `heartbeat.service.ts` — a Network-plugin eseménye AZONNAL jelez, nem kell a 60s-es
+# ping-fallbackra várni). Ugyanaz az előfeltétel/korlát érvényes, mint a
+# 03-offline-overlay.yaml fejlécében — NEM fut automatikusan az `android-smoke.yml`-ben.
+appId: hu.familyos.app
+---
+- assertNotVisible:
+    id: "offline-overlay"
+    timeout: 20000

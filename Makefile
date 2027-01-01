@@ -1,7 +1,7 @@
 .PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
 	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
 	helm-lint deploy images images-local up-images \
-	android-sync android-apk
+	android-sync android-apk android-smoke
 
 up:
 	docker compose up -d
@@ -138,6 +138,25 @@ android-sync: fe-build
 android-apk: android-sync
 	cd frontend/android && ./gradlew assembleDebug
 	@echo "Debug APK: frontend/android/app/build/outputs/apk/debug/app-debug.apk"
+
+# ---- Android emulátoros smoke (Maestro) — M7.2, lásd 08-android-port-terv-full.md M7 ----
+# Helyi futtatás ELŐFELTÉTELEI (a CI-ben a .github/workflows/android-smoke.yml intézi
+# mindezt automatikusan — ez a target a helyi megismétléshez/hibakereséshez való):
+#   1. Futó Android emulátor (API 34, `google_apis` image — NEM `google_apis_playstore`,
+#      mert a CA-telepítés `adb root`-ot igényel), pl.:
+#        $ANDROID_HOME/emulator/emulator -avd <avd-name> -no-snapshot-save
+#   2. Maestro CLI telepítve és a PATH-on (`curl -Ls "https://get.maestro.mobile.dev" | bash`).
+#   3. A compose-stack fut, HTTPS-en, a teszt-CA-val, amely tartalmazza az emulátor
+#      host-loopback címét (10.0.2.2) a SAN-ban:
+#        LAN_IP=10.0.2.2 ./scripts/init-tls-ca.sh family-os.local 10.0.2.2
+#        docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build postgres api workers web
+#   4. A CA telepítve az emulátorra (adb root + /data/misc/user/0/cacerts-added/ — lásd
+#      a CI-workflow "Install CA" lépését), és a debug APK telepítve (`make android-apk`
+#      után `adb install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk`).
+# HATÓKÖR: csak a 01/02 flow (szerver-beállítás + bejelentkező oldal látható) — a 03
+# (offline-overlay) bejelentkezett állapotot igényel, lásd a YAML-ok fejlécét.
+android-smoke:
+	maestro test frontend/android/maestro/01-setup-server.yaml frontend/android/maestro/02-test-login.yaml
 
 # ---- Raspberry Pi cross-build — lásd docs/deploy-raspberry-pi.md ----
 # RPI_PLATFORM/RPI_TAG együtt változtatandó a Pi architektúrája szerint:

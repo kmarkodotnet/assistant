@@ -1,0 +1,35 @@
+# M7.2 (08-android-port-terv-full.md M7 kártya) — "A" próba: névfeloldás/TLS az emulátorból.
+#
+# Előfeltétel (a CI-workflow / `make android-smoke` állítja be, NEM ez a flow):
+#   - a Family OS compose-stack fut a CI-runner hostján, HTTPS-en;
+#   - a teszt-CA (LAN_IP=10.0.2.2 SAN-nal generálva, lásd scripts/init-tls-ca.sh) már
+#     telepítve van az emulátor user-cert tárolójába (adb push + /data/misc/user/0/
+#     cacerts-added/, lásd android-smoke.yml "Install CA" lépése);
+#   - az app friss telepítés (nincs korábban elmentett base-URL) — a natív
+#     `nativeSetupGuard` ezért a "Szerver címe" (`server-setup-page`) képernyőre navigál
+#     első indításkor.
+#
+# Cím: az emulátor a CI-runner hostot `10.0.2.2`-n éri el (Android emulátor host-loopback
+# álcíme) — ezt írjuk be közvetlenül, NEM a `family-os.local` hosztnevet, mert az emulátor
+# virtuális hálózatán nincs mDNS-feloldás a host felé. A teszt-CA SAN-ja emiatt az
+# `IP:10.0.2.2` bejegyzést tartalmazza (nem a hosztnevet).
+appId: hu.familyos.app
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "server-setup-page"
+- tapOn:
+    id: "server-setup-url-input"
+- eraseText
+- inputText: "https://10.0.2.2"
+- hideKeyboard
+- tapOn:
+    id: "server-setup-check"
+# NativeSetupService.checkHealth() valódi HTTPS-hívást indít — adjunk neki időt.
+- assertVisible:
+    id: "server-setup-check-result"
+    text: "Kapcsolódva"
+    timeout: 15000
+- tapOn:
+    id: "server-setup-save"

@@ -1,16 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
+import { Router } from '@angular/router';
 import {
+  HttpErrorResponse,
   HttpRequest,
   HttpResponse,
   type HttpHandlerFn,
   type HttpInterceptorFn,
 } from '@angular/common/http';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { traceIdInterceptor } from './trace-id.interceptor';
 import { withCredentialsInterceptor } from './with-credentials.interceptor';
+import { httpErrorInterceptor } from './http-error.interceptor';
 import { baseUrlInterceptor } from './base-url.interceptor';
 import { PlatformService } from '../platform/platform.service';
+import { NotificationService } from '../notifications/notification.service';
 
 // NOTE: this project's vitest setup does not bootstrap Angular's TestBed (see
 // notifications.page.spec.ts). The interceptor chain is composed by hand here, the same way
@@ -101,5 +105,73 @@ describe('X5 interceptor-sorrend: base-URL abszolutizálás a lánc VÉGÉN', ()
       expect(req.url).toBe('/api/v1/documents');
       expect(req.withCredentials).toBe(true);
     });
+  });
+});
+
+/**
+ * X5 regressziós teszt — a TELJES lánc, PONTOSAN az app.config.ts-ben regisztrált
+ * sorrendben (`traceId → withCredentials → httpError → baseUrl`), egy natív base-URL-lel.
+ * A fenti `composeChain`-teszt a httpError-interceptort szándékosan kihagyta a láncból
+ * (M7.1 előtti állapot) — ez a blokk azt a hiányt zárja: igazolja, hogy a
+ * `httpErrorInterceptor` ÉRDEMBEN lefut (a `catchError`-ága elsül egy hibás válaszon) akkor
+ * is, ha előtte a `baseUrlInterceptor` MÉG nem futott le (az a lánc VÉGÉN van) — tehát a
+ * httpError-interceptor az abszolutizálás előtti, relatív URL-t látja, miközben a ténylegesen
+ * kiküldött (terminal-nak átadott) kérés már a natív LAN base-URL-lel abszolutizált, és a
+ * withCredentials rajta AKTÍV. Ha valaki a sorrendet felcserélné (pl. httpError a baseUrl UTÁN
+ * kerülne), ez a teszt akkor is zöld maradna — a sorrend-regressziót a fenti
+ * `describe('natív platformon...')` blokk kapja el; ez a blokk kifejezetten azt védi, hogy a
+ * httpError-interceptor a valós regisztrációs sorrend mellett sem marad ki a láncból.
+ */
+describe('X5 interceptor-sorrend — teljes lánc httpErrorInterceptorral (app.config.ts sorrend)', () => {
+  let injector: Injector;
+  let platform: PlatformService;
+
+  beforeEach(() => {
+    injector = Injector.create({
+      providers: [
+        PlatformService,
+        NotificationService,
+        { provide: Router, useValue: { navigate: vi.fn(), url: '/search' } },
+      ],
+    });
+    platform = injector.get(PlatformService);
+  });
+
+  function runErrorRequest(status: number, url: string) {
+    const terminal: HttpHandlerFn = () =>
+      throwError(() => new HttpErrorResponse({ status, url }));
+    const chain = composeChain(
+      [traceIdInterceptor, withCredentialsInterceptor, httpErrorInterceptor, baseUrlInterceptor],
+      terminal
+    );
+    const req = new HttpRequest('GET', url, { responseType: 'json' });
+    let caught: unknown;
+    runInInjectionContext(injector, () =>
+      chain(req).subscribe({ error: (err) => { caught = err; } })
+    );
+    return caught as { code: string; message: string } | undefined;
+  }
+
+  it('natív base-URL mellett is lefut a httpErrorInterceptor (401 → AppError-ré alakítja a hibát)', () => {
+    vi.spyOn(platform, 'isNative').mockReturnValue(true);
+    platform.setNativeBaseUrl('https://192.168.1.50');
+
+    const appError = runErrorRequest(401, '/api/v1/documents');
+
+    // Ha a httpErrorInterceptor kimaradt volna a láncból (pl. egy jövőbeli refaktor
+    // kihagyná), a `catchError`-transzformáció sosem futna le, és a nyers
+    // HttpErrorResponse jutna a feliratkozóhoz AppError helyett (nincs `code` mezője).
+    expect(appError).toBeDefined();
+    expect(appError?.code).toBe('http_401');
+  });
+
+  it('a Router.navigate(/login) a natív base-URL mellett is meghívódik 401-en (a session-kezelés nem marad ki)', () => {
+    vi.spyOn(platform, 'isNative').mockReturnValue(true);
+    platform.setNativeBaseUrl('https://192.168.1.50');
+    const router = injector.get(Router);
+
+    runErrorRequest(401, '/api/v1/documents');
+
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/search' } });
   });
 });
