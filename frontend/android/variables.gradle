@@ -1,0 +1,29 @@
+ext {
+    // Pinnelt (08-android-port-terv-full.md §4): minSdk 29 (Android 10) / target+compile 35 (Android 15).
+    minSdkVersion = 29
+    compileSdkVersion = 35
+    targetSdkVersion = 35
+    androidxActivityVersion = '1.9.2'
+    androidxAppCompatVersion = '1.7.0'
+    androidxCoordinatorLayoutVersion = '1.2.0'
+    androidxCoreVersion = '1.15.0'
+    androidxFragmentVersion = '1.8.4'
+    coreSplashScreenVersion = '1.0.1'
+    androidxWebkitVersion = '1.12.1'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.2.1'
+    androidxEspressoCoreVersion = '3.6.1'
+    cordovaAndroidVersion = '10.1.1'
+    // Android-port M2.2 (08-android-port-terv-full.md, M2 kártya) — Credential Manager a
+    // GoogleAuthPlugin-hoz. Ellenőrizve a Google Maven-indexen (dl.google.com/android/maven2),
+    // hogy léteznek és AGP 8.7.2 / Kotlin 2.4.21 / JDK 21 / compileSdk 35 mellett stabil,
+    // nem alpha/beta/rc kiadások (a kommentben korábban tévesen "1.9.24" szerepelt — a
+    // ténylegesen pinnelt verzió app/build.gradle:60 szerint 2.4.21):
+    androidxCredentialsVersion = '1.6.0'
+    androidxCredentialsPlayServicesAuthVersion = '1.6.0'
+    googleIdVersion = '1.2.1'
+    // A Credential Manager suspend-függvényeit (getCredential/clearCredentialState) a
+    // plugin egy saját CoroutineScope-ból hívja (Dispatchers.Main) — ehhez kell az android
+    // dispatcher-implementáció. Ellenőrizve a Maven Centralon (repo1.maven.org).
+    kotlinxCoroutinesAndroidVersion = '1.8.1'
+}

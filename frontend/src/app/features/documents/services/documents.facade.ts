@@ -3,14 +3,18 @@ import { firstValueFrom } from 'rxjs';
 import { HttpEventType } from '@angular/common/http';
 import { createStore } from '../../../core/state/create-store';
 import { DocumentsApiService } from './documents.api';
+import { UploadQueueService } from './upload-queue.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { PlatformService } from '../../../core/platform/platform.service';
+import type { AppError } from '../../../core/api/app-error.model';
+import { isNetworkError } from '../../../core/api/network-error.util';
 import type { DocumentDto, DocumentDetailDto } from '../models/document.dto';
 import { emptyFilter, type DocumentFilter } from '../models/document-filter.model';
 
 interface UploadItem {
   file: File;
   progress: number;
-  status: 'pending' | 'uploading' | 'done' | 'error' | 'duplicate';
+  status: 'pending' | 'uploading' | 'done' | 'error' | 'duplicate' | 'queued';
   error?: string;
   existingId?: string;
   resultId?: string;
@@ -31,6 +35,8 @@ interface DocsState {
 export class DocumentsFacade {
   private api = inject(DocumentsApiService);
   private notify = inject(NotificationService);
+  private uploadQueue = inject(UploadQueueService);
+  private platform = inject(PlatformService);
 
   private store = createStore<DocsState>({
     items: [], detail: null, filters: emptyFilter(),
@@ -99,13 +105,20 @@ export class DocumentsFacade {
           });
         });
       } catch (e: unknown) {
-        const appErr = e as { code?: string; message?: string };
+        const appErr = e as Partial<AppError>;
         if (appErr?.code?.includes('conflict')) {
           const msg = appErr.message ?? '';
           const match = msg.match(/[0-9a-f-]{36}/)?.[0];
           const dupPatch: Partial<UploadItem> = { status: 'duplicate' };
           if (match) dupPatch.existingId = match;
           this.updateUpload(idxInState, dupPatch);
+        } else if (isNetworkError(appErr) && this.platform.isNative()) {
+          // M4.4 (08-android-port-terv-full.md, "M4-a" döntés) — hálózati szintű hiba
+          // (status 0: nincs útvonal a szerverhez) NATÍVON a feltöltési sorba kerül, NEM
+          // azonnali hibaként jelenik meg. Weben (ahol nincs offline-sor-UI) ez az ág NEM
+          // fut, a hívó a megszokott 'error' állapotot látja.
+          await this.uploadQueue.enqueue(file, key);
+          this.updateUpload(idxInState, { status: 'queued' });
         } else {
           this.updateUpload(idxInState, { status: 'error', error: appErr?.message ?? 'Ismeretlen hiba' });
         }

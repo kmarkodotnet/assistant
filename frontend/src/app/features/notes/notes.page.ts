@@ -17,7 +17,7 @@ import { isAdmin, isAdult } from '../../core/auth/auth.store';
         <h1 class="text-2xl font-bold">Feljegyzések</h1>
         @if (isAdult()) {
           <button (click)="openCreateDialog()" data-testid="notes-create-btn"
-            class="px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700">
+            class="tap-target px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700">
             + Új feljegyzés
           </button>
         }
@@ -63,9 +63,9 @@ import { isAdmin, isAdult } from '../../core/auth/auth.store';
                 @if (isAdult()) {
                   <div class="flex gap-1 shrink-0">
                     <button (click)="openEditDialog(note.id)" data-testid="note-edit-btn"
-                      class="text-xs text-[var(--color-text-muted)] hover:underline">Szerk.</button>
+                      class="tap-target text-xs text-[var(--color-text-muted)] hover:underline">Szerk.</button>
                     <button (click)="deleteNote(note)" data-testid="note-delete-btn"
-                      class="text-xs text-danger-600 hover:underline">Törl.</button>
+                      class="tap-target text-xs text-danger-600 hover:underline">Törl.</button>
                   </div>
                 }
               </div>

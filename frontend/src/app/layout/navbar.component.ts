@@ -1,9 +1,11 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, effect, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { AuthService } from '../core/auth/auth.service';
 import { NotificationsApiService } from '../features/notifications/notifications.api';
+import { PlatformService } from '../core/platform/platform.service';
+import { NotificationPollService } from '../core/notifications/notification-poll.service';
 
 @Component({
   selector: 'app-navbar',
@@ -11,7 +13,11 @@ import { NotificationsApiService } from '../features/notifications/notifications
   imports: [RouterLink, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="h-14 border-b border-[var(--color-border)] flex items-center px-4 gap-3 bg-[var(--color-bg)]">
+    <!-- M6.2 (08-android-port-terv-full.md): safe-area-inset paddingok - h-14 helyett
+         min-h-14, hogy a notch/kijelzo-kivagas alatti sav NE vagja le a tartalmat, hanem
+         a fejlec non magassaga. Vizszintesen max(1rem, inset) - sosem kisebb, mint az
+         eredeti px-4. -->
+    <header class="min-h-14 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] border-b border-[var(--color-border)] flex items-center gap-3 bg-[var(--color-bg)]">
       <span class="font-bold text-primary-600 text-lg shrink-0">Family OS</span>
 
       <!-- Global search -->
@@ -40,7 +46,7 @@ import { NotificationsApiService } from '../features/notifications/notifications
       <a
         routerLink="/notifications"
         data-testid="navbar-bell"
-        class="relative p-2 rounded-lg hover:bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+        class="tap-target relative p-2 rounded-lg hover:bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
         title="Értesítések"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -58,7 +64,7 @@ import { NotificationsApiService } from '../features/notifications/notifications
       <span class="text-sm text-[var(--color-text-muted)] shrink-0">{{ auth.currentUser()?.displayName }}</span>
       <button
         data-testid="navbar-logout"
-        class="text-sm text-danger-600 hover:underline shrink-0"
+        class="tap-target text-sm text-danger-600 hover:underline shrink-0"
         (click)="auth.logout()"
       >{{ 'nav.logout' | translate }}</button>
     </header>
@@ -68,9 +74,26 @@ export class NavbarComponent implements OnInit {
   auth = inject(AuthService);
   private router = inject(Router);
   private notificationsApi = inject(NotificationsApiService);
+  private platform = inject(PlatformService);
+  private notificationPoll = inject(NotificationPollService);
 
   unreadCount = signal(0);
   searchQuery = signal('');
+
+  constructor() {
+    // Android-port M5.1 (08-android-port-terv-full.md): natívon a badge a 60s-es
+    // előtér-poll eredményét tükrözi (NotificationPollService.unreadCount), NEM csak az
+    // induláskori lekérdezést — weben a poll sosem fut, a signal `null` marad, tehát ez az
+    // effect webes viselkedést nem változtat (a lenti `ngOnInit`-es init-kori fetch marad
+    // az egyetlen forrás).
+    effect(() => {
+      if (!this.platform.isNative()) return;
+      const polled = this.notificationPoll.unreadCount();
+      if (polled !== null) {
+        this.unreadCount.set(polled);
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.refreshUnread();

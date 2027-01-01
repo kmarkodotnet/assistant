@@ -17,4 +17,9 @@ RUN npm run build:prod
 FROM nginx:1.25-alpine AS runtime
 COPY --from=build /app/dist/family-os/browser /usr/share/nginx/html
 COPY docker/nginx/family-os.conf /etc/nginx/conf.d/default.conf
+# M8.2 (08-android-port-terv-full.md): a letöltő-oldal (index.html) a képbe épül; az üres
+# `downloads` named volume ELSŐ indításkor Docker által automatikusan átmásolja ide (lásd
+# docker-compose.yml megjegyzése) — az APK/CA a volume-ba `make android-publish`-sal kerül,
+# nem image-rebuilddel.
+COPY docker/nginx/downloads /usr/share/nginx/html/downloads
 EXPOSE 80 443

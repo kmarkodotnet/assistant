@@ -1,0 +1,9 @@
+# Emulátoros smoke (android-smoke.yml): a CI-runneren a 443-as host-port foglalt volt
+# ("failed to bind host port 0.0.0.0:443/tcp: address already in use"), ezért a web
+# konténert alternatív host-portokra kötjük. Az emulátor a hostot 10.0.2.2-n éri el,
+# így az app szerver-címe: https://10.0.2.2:8443 (a cert SAN-ja IP-alapú, port-független).
+services:
+  web:
+    ports: !override
+      - "8080:80"
+      - "8443:443"

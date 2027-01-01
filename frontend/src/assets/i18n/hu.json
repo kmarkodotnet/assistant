@@ -16,7 +16,9 @@
   },
   "login": {
     "subtitle": "Bejelentkezés a Family OS-be",
-    "privacy": "Az adataid kizárólag a saját otthoni szerveredre kerülnek. Semmi sem kerül külső felhőbe."
+    "privacy": "Az adataid kizárólag a saját otthoni szerveredre kerülnek. Semmi sem kerül külső felhőbe.",
+    "googleNative": "Bejelentkezés Google-fiókkal",
+    "googleNativeInProgress": "Bejelentkezés..."
   },
   "dashboard": {
     "title": "Irányítópult"

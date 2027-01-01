@@ -1,6 +1,8 @@
 .PHONY: up down build test test-all test-integration lint migrate-up init-tls backup restore test-privacy ci zap-scan eval \
 	rpi-buildx-setup rpi-build rpi-save rpi-push rpi-up rpi-up-all rpi-down strong-pc-up strong-pc-down \
-	helm-lint deploy images images-local up-images
+	helm-lint deploy images images-local up-images \
+	android-sync android-apk android-smoke
+	android-sync android-apk android-publish android-publish-ca
 
 up:
 	docker compose up -d
@@ -123,6 +125,59 @@ zap-scan:
 	@docker run --rm -t zaproxy/zap-stable zap-baseline.py \
 	  -t http://localhost:8080 \
 	  -r zap-report.html || true
+
+# ---- Android (Capacitor) — lásd docs/fable_review_sonnet_implement/08-android-port-terv-full.md, M1 ----
+# Előfeltétel a CI-gépen: JDK 21 (Temurin — lásd android.yml:35 és app/build.gradle
+# sourceCompatibility/targetCompatibility), Android SDK (compileSdk/targetSdk 35, minSdk 29
+# a frontend/android/variables.gradle-ben pinnelve) — lásd a terv 4. szakaszát.
+# `assembleDebug` az AGP alapértelmezett, automatikusan generált debug-keystore-jával írja
+# alá az APK-t (nincs repóba tett keystore — az release-aláírás csak M8.1-ben jön, K3/K4
+# emberi kapuval).
+android-sync: fe-build
+	cd frontend && npx cap sync android
+
+android-apk: android-sync
+	cd frontend/android && ./gradlew assembleDebug
+	@echo "Debug APK: frontend/android/app/build/outputs/apk/debug/app-debug.apk"
+
+# ---- Android emulátoros smoke (Maestro) — M7.2, lásd 08-android-port-terv-full.md M7 ----
+# Helyi futtatás ELŐFELTÉTELEI (a CI-ben a .github/workflows/android-smoke.yml intézi
+# mindezt automatikusan — ez a target a helyi megismétléshez/hibakereséshez való):
+#   1. Futó Android emulátor (API 34, `google_apis` image — NEM `google_apis_playstore`,
+#      mert a CA-telepítés `adb root`-ot igényel), pl.:
+#        $ANDROID_HOME/emulator/emulator -avd <avd-name> -no-snapshot-save
+#   2. Maestro CLI telepítve és a PATH-on (`curl -Ls "https://get.maestro.mobile.dev" | bash`).
+#   3. A compose-stack fut, HTTPS-en, a teszt-CA-val, amely tartalmazza az emulátor
+#      host-loopback címét (10.0.2.2) a SAN-ban:
+#        LAN_IP=10.0.2.2 ./scripts/init-tls-ca.sh family-os.local 10.0.2.2
+#        docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build postgres api workers web
+#   4. A CA telepítve az emulátorra (adb root + /data/misc/user/0/cacerts-added/ — lásd
+#      a CI-workflow "Install CA" lépését), és a debug APK telepítve (`make android-apk`
+#      után `adb install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk`).
+# HATÓKÖR: csak a 01/02 flow (szerver-beállítás + bejelentkező oldal látható) — a 03
+# (offline-overlay) bejelentkezett állapotot igényel, lásd a YAML-ok fejlécét.
+android-smoke: ## emulator + Maestro smoke (web 8443-on, lasd docker-compose.smoke.yml)
+	maestro test frontend/android/maestro/01-setup-server.yaml frontend/android/maestro/02-test-login.yaml
+# ---- M8.2 — Android APK/CA publikálás a /downloads/ statikus útvonalra ----
+# (08-android-port-terv-full.md, docker/nginx/family-os.conf /downloads/ location,
+# docs/android/README.md M8 szakasz.) A `web` service futó konténerébe másol a
+# `downloads` named volume-ba (`docker compose cp` — NEM igényel image-rebuildet, sem a
+# konténer leállítását). Kötelező: APK= a lemezen lévő .apk elérési útja (pl. a CI-ból
+# letöltött `app-release.apk` artifact, vagy helyi `make android-apk` debug-build).
+# Használat: make android-publish APK=frontend/android/app/build/outputs/apk/release/app-release.apk
+android-publish:
+	@test -n "$(APK)" || (echo "Hiba: add meg az APK valtozot, pl. make android-publish APK=frontend/android/app/build/outputs/apk/release/app-release.apk" && exit 1)
+	@test -f "$(APK)" || (echo "Hiba: nem talalhato fajl: $(APK)" && exit 1)
+	docker compose cp "$(APK)" web:/usr/share/nginx/html/downloads/family-os.apk
+	@echo "Publikalva: /downloads/family-os.apk"
+
+# A belső CA-tanúsítvány publikálása ugyanoda (docker/nginx/certs/ca.crt, lásd
+# scripts/init-tls-ca.sh) — a mobile-setup.page.ts és a downloads/index.html is erre a
+# fájlnévre hivatkozik. Csak akkor kell újra futtatni, ha a CA rotálódott.
+android-publish-ca:
+	@test -f docker/nginx/certs/ca.crt || (echo "Hiba: docker/nginx/certs/ca.crt nem talalhato - eloszor futtasd: make init-tls" && exit 1)
+	docker compose cp docker/nginx/certs/ca.crt web:/usr/share/nginx/html/downloads/family-os-ca.crt
+	@echo "Publikalva: /downloads/family-os-ca.crt"
 
 # ---- Raspberry Pi cross-build — lásd docs/deploy-raspberry-pi.md ----
 # RPI_PLATFORM/RPI_TAG együtt változtatandó a Pi architektúrája szerint:

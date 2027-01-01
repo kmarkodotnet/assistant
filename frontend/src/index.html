@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <title>Family OS</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- M6.2 (08-android-port-terv-full.md): viewport-fit=cover - a WebView igy a teljes
+       kijelzot (notch/kijelzo-kivagas alatti teruletet is) a layoutnak adja at; a tenyleges
+       biztonsagos teruletet a shell env(safe-area-inset-*) paddingjei kezelik. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-text)] font-sans">

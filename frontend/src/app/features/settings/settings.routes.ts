@@ -31,6 +31,13 @@ export default [
         loadComponent: () => import('./pages/backup.page').then(m => m.BackupPage),
         title: 'Biztonsági mentések — Family OS',
       },
+      {
+        // M3.4 (08-android-port-terv-full.md): QR-onboarding az Android-app első-indítás
+        // varázslójához (M3.3) — szerver-URL QR + CA/APK letöltési linkek.
+        path: 'mobile',
+        loadComponent: () => import('./pages/mobile-setup.page').then(m => m.MobileSetupPage),
+        title: 'Mobil — Family OS',
+      },
     ],
   },
 ] satisfies Routes;

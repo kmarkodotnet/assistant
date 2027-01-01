@@ -1,0 +1,22 @@
+# M7.2 — "B" próba: a natív felület betölt, és a bejelentkező oldal látható.
+#
+# HATÓKÖR-KORLÁT (szándékos, lásd 08-android-port-terv-full.md M7 kártya): a natív
+# Google-bejelentkezés (Credential Manager) emulátoron, CI-fiók NÉLKÜL nem végigvihető —
+# nincs az emulátorhoz kötött valós Google-fiók, és a `POST /api/v1/auth/test-login`
+# (ADR-0018, Development-only + opt-in + secret) a WebView-ba sem injektálható egyszerűen
+# (a session-cookie a natív `CapacitorHttp` saját cookie-jarjában élne). A TELJES natív
+# login (a "C" próba) ezért a `docs/android/eszkozos-proba.md` M0.3 szakaszában marad.
+#
+# Futtatás: a ci-smoke.sh a 01 és 02 flow-t UGYANABBAN az app-munkamenetben futtatja
+# (nincs `launchApp` itt) — a 01-es flow "Mentés" gombja már a bejelentkező oldalra
+# navigált. Ez a flow azt igazolja, hogy a WebView-tartalom betöltött, és a natív
+# bejelentkezés-ág (`PlatformService.isNative() === true`) gombja látható.
+#
+# Szelektorok: csak látható szöveg (WebView-ban a webes id/data-testid nem látszik).
+appId: hu.familyos.app
+---
+- extendedWaitUntil:
+    visible: "Bejelentkezés.*"
+    timeout: 30000
+- assertVisible: "Family OS"
+- assertVisible: "Bejelentkezés Google-fiókkal"

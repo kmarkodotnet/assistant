@@ -37,18 +37,35 @@ Google-fiók nélkül. Ezért két réteget különböztetünk meg:
    konténert. A `@smoke` cimkés részhalmaza fut CI-ban minden PR-en (lásd
    7. szakasz és `.github/workflows/ci.yml` `playwright-smoke` job-ja —
    03-doksik-vs-tesztek TD5 kártya).
-2. **Full-stack E2E-réteg — megvalósult (`full_tests/`)** — a teljes
-   `docker-compose` stack ellen fut (valós API, valós DB). A böngészőben
-   futó Playwright-teszt a `POST /api/v1/auth/test-login` dev-only
-   végponttal szerez valódi session-cookie-t Google OAuth nélkül
-   (`full_tests/global-setup.ts`) — ez a végpont Production-ben feltétel
-   nélkül 404-et ad, allowlist-hez kötött, és nem engedi Admin role
-   közvetlen kérését; a részletes szabályokat az **ADR-0018** rögzíti
-   (01-es doksi T3 kártya hozta létre). Ez a réteg **nincs** CI-ba kötve
-   (külön, backend-stacket igénylő job lenne — backlog).
+2. **Full-stack E2E-réteg — megvalósult ÉS CI-ba kötve (`full_tests/`)** — a
+   teljes `docker-compose` stack ellen fut (valós API, valós DB, valós
+   migrációk). A böngészőben futó Playwright-teszt a
+   `POST /api/v1/auth/test-login` végponttal szerez valódi session-cookie-t
+   Google OAuth nélkül (`full_tests/global-setup.ts`). A végpont csak akkor él
+   EGYÁLTALÁN, ha MIND a három feltétel teljesül (**ADR-0018**, 2026-12-28-i
+   kiegészítés — a 01-es doksi T3 kártya hozta létre, a CRITICAL review-finding
+   után szigorítva):
+   - `IWebHostEnvironment.IsDevelopment()` igaz — **nem csak** "nem Production"
+     (egy Staging is 404-et kap);
+   - explicit **opt-in**: `Auth:TestLogin:Enabled`/`TEST_LOGIN_ENABLED=true`
+     (alapértelmezett `false`, Developmentben is);
+   - helyes `X-Test-Login-Secret` fejléc, ami konstans idejű összehasonlítással
+     egyezik a ≥32 karakteres `Auth:TestLogin:Secret`/`TEST_LOGIN_SECRET`-tel.
 
-A jelen dokumentum és a hozzá tartozó spec-ek kizárólag az **1. (UI) réteget**
-fedik le.
+   Emellett ugyanaz az allowlist-ellenőrzés fut, mint a valódi Google-loginnál,
+   Admin role közvetlenül nem kérhető, és egy meglévő Admin fiókra csak a
+   konfigurált `Auth:BootstrapAdmin` e-mail esetén sikerül a belépés (minden más
+   esetben 403). Bármelyik feltétel hiánya → 404, megkülönböztethetetlenül a nem
+   létező végponttól. Ez a réteg a `.github/workflows/ci.yml`
+   `playwright-fullstack` job-jában fut minden PR-en (a CI generálja a
+   `TEST_LOGIN_SECRET`-et és állítja `TEST_LOGIN_ENABLED=true`-ra,
+   `ASPNETCORE_ENVIRONMENT=Development`-re) — **nem** backlog-tétel, a korábbi
+   "nincs CI-ba kötve" állapot lezárult.
+
+A jelen dokumentum és a hozzá tartozó `frontend/e2e/` spec-ek kizárólag az
+**1. (UI, mockolt) réteget** fedik le; a 2. (full-stack) réteg forgatókönyveit
+a `full_tests/specs/` tartalmazza (külön dokumentálva a CI `playwright-fullstack`
+lépésben, nem ismételve ebben a fájlban).
 
 ## 3. Implementációs állapot — mit lehet ma tesztelni
 
@@ -79,12 +96,13 @@ A frontend forráskód alapján (2026-07-02):
 
 `tasks.page.ts`, `deadlines.page.ts`, `search.page.ts` a korábbi
 "`common.comingSoon`" stub-ok helyett mára teljes, spec-elt oldalak — a 6.
-szakasz E és F epicje ennek megfelelően frissült. **Ismert tesztadósság**
-(a TD5 kártya CI-ba kötéskor derült ki, nem a jelen doksi-frissítés
-tárgya): a `--grep @smoke` futtatás 8/54 tesztet buktat Playwright
-strict-mode `getByText(...)` locator-ütközéssel (a keresett szöveg
-időközben több helyen is megjelenik a DOM-ban) — lásd `docs/backlog.md`
-„Playwright @smoke — 8/54 teszt bukik" tétel a pontos lista miatt.
+szakasz E és F epicje ennek megfelelően frissült. **✅ Lezárva (2026-12-28):**
+a TD5 kártya CI-ba kötésekor derült "Playwright @smoke — 8/54 teszt bukik"
+tesztadósság (`docs/backlog.md`, Playwright strict-mode `getByText(...)`
+locator-ütközés) a `test(e2e): elavult UI-lokatorok javitasa, stabil
+data-testid-k, BUG-14 javitas` commit-tal javítva — a pontosabb
+`getByRole(...)`/stabil `data-testid` lokátorokkal mind a mockolt
+(`frontend/e2e/`) `@smoke`, mind a full-stack (`full_tests/`) réteg zöld.
 Dokumentum-részletek AI-összefoglaló/tag-blokk marad 🚫 placeholder.
 
 ### 3.1 UC-lefedési tábla (`product-vision.md` use case-ei)
@@ -371,9 +389,9 @@ mélyebbre mennek, külön kártya.
 | QA-T1-06 | üres állapot szöveg megjelenítése |
 | QA-T1-07 | nyitott feladat megjelenik a Nyitott oszlopban |
 
-> Ismert tesztadósság: QA-T1-01, -02, -04 jelenleg Playwright strict-mode
-> locator-ütközéssel bukik (lásd `docs/backlog.md`) — a funkció kész, a
-> spec-asszerció pontatlan.
+> ✅ Javítva (2026-12-28): a QA-T1-01, -02, -04 korábbi Playwright strict-mode
+> locator-ütközése (lásd `docs/backlog.md` archív bejegyzése) stabil
+> `getByRole(...)`/`data-testid` lokátorra cserélve — mind zöld.
 
 **QA-D1 — Határidők oldal ✅** — `frontend/e2e/deadlines/deadlines-flow.spec.ts` (`@smoke`):
 
@@ -388,9 +406,9 @@ mélyebbre mennek, külön kártya.
 | QA-D1-07 | szűrők láthatók az oldalon |
 | QA-D1-08 | határidő létrehozása dialógon keresztül |
 
-> Ismert tesztadósság: QA-D1-01, -02, -03 jelenleg Playwright strict-mode
-> locator-ütközéssel bukik (lásd `docs/backlog.md`) — a funkció kész, a
-> spec-asszerció pontatlan.
+> ✅ Javítva (2026-12-28): a QA-D1-01, -02, -03 korábbi Playwright strict-mode
+> locator-ütközése (lásd `docs/backlog.md` archív bejegyzése) stabil
+> `getByRole(...)`/`data-testid` lokátorra cserélve — mind zöld.
 
 **QA-N — Értesítések / napi összefoglaló ✅** — `frontend/e2e/notifications/notifications-flow.spec.ts` (`@smoke`):
 
@@ -635,12 +653,92 @@ cd frontend && npm run e2e:ui
    törékenyek lehetnek fordítási (i18n) kulcsváltozásra.
 3. **SignalR valós idejű frissítések** (`QA-D11-01`) nincsenek Playwright
    route-mockkal egyszerűen szimulálva — a full-stack E2E rétegbe tartozik.
-4. **E és F epic UI-ja nincs megépítve** (`/search`, `/tasks`, `/deadlines`)
-   — a hozzájuk tartozó, jelenleg 🚫-al jelölt forgatókönyvek a backlog
-   `mvp-backlog.md` E1–E6, F1–F2 story-inak elfogadási kritériumaiból lettek
-   levezetve, és készen állnak, amint a FE elkészül.
+4. **✅ Lezárva:** a korábban itt jelzett "E és F epic UI-ja nincs megépítve"
+   állapot elavult — `/search`, `/tasks`, `/deadlines` elkészült és spec-elt
+   (lásd 3. szakasz táblázata, 6. szakasz Epic E/F: `QA-S1`, `QA-T1`, `QA-D1`,
+   mind `@smoke`). Az `mvp-backlog.md` mélyebb E1–E6/F1–F2 forgatókönyvei
+   (FTS/szemantikus/hibrid keresés stb.) továbbra sem automatizáltak — lásd a
+   6. szakasz Epic E megjegyzését.
 5. **Natív `confirm()` a Notes/Topics oldalon** inkonzisztens a
    `ui-confirm-dialog` komponenssel — UX-egységesítési backlog-item
    javasolt, ami egyúttal a tesztelhetőséget is javítaná.
 6. **`QA-C4-BUG`**: ✅ javítva (2026-07-02) — a Szöveg tab aktiváláskor
    betölti a szöveget; a `QA-C4-01` golden path forgatókönyv megírható.
+
+## 9. Android (natív Capacitor-kliens) — tesztelési hatókör
+
+> M7.4 (`docs/fable_review_sonnet_implement/08-android-port-terv-full.md`,
+> M7 kártya). A fenti 1–8. szakasz a **webes** kliensre vonatkozik
+> (`frontend/e2e/` + `full_tests/`) — ez a szakasz azt rögzíti, hogy a natív
+> Android-shell (Capacitor) mely rétege melyik tesztelési móddal van lefedve,
+> és mi marad szándékosan kézi. A natív platform-elágazások maguk (ha egy
+> `init()` hibásan hívna Capacitor-plugint weben) a vitest-rétegben vannak
+> védve — lásd 9.1.
+
+### 9.1 Vitest (unit) — platform-elágazások és az X5 interceptor-sorrend
+
+A `frontend/` vitest-készlete (`npm test`, ugyanaz a kapu, mint a webes
+egységteszteké — nincs Android-specifikus CI-lépés ehhez, a meglévő
+`android.yml` "Unit tests (vitest)" lépése már lefedi) igazolja:
+
+| Mit | Hol | Megjegyzés |
+|---|---|---|
+| X5 interceptor-sorrend: natív base-URL mellett `withCredentials` aktív marad | `core/api/base-url.interceptor.spec.ts` | a teljes `traceId → withCredentials → httpError → baseUrl` láncot az app.config.ts-beli sorrendben teszteli, beleértve a `httpErrorInterceptor` tényleges lefutását (401 → AppError + `/login` navigáció) is natív base-URL mellett (M7.1) |
+| `qa-stream` hub-URL a `PlatformService.getApiBaseUrl()` mögött | `core/realtime/qa-stream.service.spec.ts` | weben relatív `/hubs/qa-stream`, natívon a LAN base-URL-lel abszolutizálva |
+| Minden platform-elágazás (login, upload, back, base-URL, status-bar, notifications, share) weben no-op | `core/platform/web-noop.summary.spec.ts` | összefoglaló regresszió: `PlatformService.isNative() === false` mellett egyetlen `init()` sem hív Capacitor-plugint — az egyedi service-specek (`back-button.service.spec.ts` stb.) mellett egy helyen tartja ezt védve |
+
+### 9.2 Emulátoros smoke (CI, `android-smoke.yml`) — mit fed le
+
+`.github/workflows/android-smoke.yml` (workflow_dispatch + heti ütemezés +
+push `test/android-**`-ra) — **nem kötelező minőségi kapu**, külön workflow.
+Hatóköre a fenti eszközös próbák (9.3) **A+B** lépésére korlátozódik:
+
+- **A** — a "Szerver címe" képernyőn TLS-kapcsolat sikeresen felépül az
+  emulátor host-loopback címére (`10.0.2.2`), a teszt-CA-val
+  (`frontend/android/maestro/01-setup-server.yaml`).
+- **B** — a WebView-tartalom ténylegesen betölt, a bejelentkező oldal és a
+  natív login-gomb látható (`02-test-login.yaml`).
+
+**NEM fedi le** (szándékosan, dokumentált korlátként — lásd a YAML-ok saját
+fejlécét):
+- **C** (tényleges Google-bejelentkezés) — nincs emulátorhoz köthető valós
+  Google-fiók, és a `test-login` (ADR-0018, Development-only + opt-in +
+  secret) sessionje a natív `CapacitorHttp` cookie-jarjába nem injektálható
+  adb/curl-lal.
+- Az offline-overlay próba (`03-offline-overlay.yaml` /
+  `03b-online-recovery.yaml`) — bejelentkezett állapotot igényelne (az
+  overlay csak az authentikált `ShellComponent` alatt renderelődik), ezért a
+  CI-job NEM hívja őket; a fájlok a 9.3 eszközös jegyzőkönyvhöz és egy
+  jövőbeli, session-seedelt CI-iterációhoz készültek.
+- D (streamelt Q&A), E (fotó/megosztás/offline-sor), F (értesítések/
+  emlékeztetők) — lásd 9.3.
+
+Helyi megismétlés: `make android-smoke` (előfeltételekkel a Makefile
+célban dokumentálva).
+
+### 9.3 Eszközös jegyzőkönyv (kézi, fizikai eszköz) — mit fed le
+
+`docs/android/eszkozos-proba.md` — a natív login (Credential Manager) és a
+hálózat-/hardver-függő ágak miatt **fizikai eszközön** marad, emulátorral
+nem helyettesíthető:
+
+| Próba | Mit igazol | Miért nem emulátoros/CI |
+|---|---|---|
+| M0.1 (A) | névfeloldás + TLS az appból | lefedi a 9.2 is (CI) |
+| M0.2 (B) | Capacitor hello-world, Vissza gomb | lefedi a 9.2 is (CI) |
+| M0.3 (C) | teljes natív Google-bejelentkezés, session túléli újraindítást | valós Google-fiók + Credential Manager kell |
+| M0.4 (D) | streamelt Q&A (`qa-stream` SignalR LongPolling/SSE vagy REST-fallback) | valódi Ollama-modell + valós dokumentum-korpusz kell |
+| E.1–E.4 | kamera-feltöltés, Sha256-dedup, share-target (SEND/SEND_MULTIPLE), offline feltöltési sor | valódi kamera/fájlkezelő intent, repülő üzemmód |
+| F.1–F.4 | új értesítés 60 mp-en belül, háttér/előtér poll, zárt app + ütemezett emlékeztető, koppintás-navigáció | natív értesítés-engedély-dialógus, `AlarmManager`, app teljes bezárása |
+
+### 9.4 Mi marad teljesen kézi (nincs és nem is tervezett automatizálás)
+
+- **M7.3 kézi tesztmátrix** (`docs/qa/android-tesztmatrix.md`) — gyártó ×
+  Android-verzió × CA-út kombinációk; a valós eszközpark a felhasználó
+  inputja, ezért sablon marad, amíg ki nem töltik.
+- **Exact-alarm engedély, Play Protect "Telepítés mindenképp", Settings-UI
+  CA-telepítés UX-e** — ezek maguk a natív rendszer-UI-k, Maestro/Playwright
+  nem helyettesíti őket értelmesen (lásd `eszkozos-proba.md` 2. szakasza).
+- **Gyártó-specifikus energiagazdálkodási agresszivitás** (pl. Xiaomi MIUI
+  "autostart"-tiltás hatása a háttér-pollra/alarmokra) — csak valós
+  eszközön figyelhető meg, lásd a tesztmátrix "Megjegyzés" oszlopát.

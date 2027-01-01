@@ -98,7 +98,10 @@ const ACTIONS = [
             {{ 'admin.audit.noResults' | translate }}
           </div>
         } @else {
-          <div class="overflow-x-auto bg-white border border-[var(--color-border)] rounded-xl">
+          <!-- M6.3 (08-android-port-terv-full.md): 640px alatt kartyanezet, felette a
+               VALTOZATLAN tablazat - az oldal soha nem gorgethet vizszintesen, a tablazat
+               sajat overflow-x-auto konteneret csak >=640px-en latja a felhasznalo. -->
+          <div class="hidden sm:block overflow-x-auto bg-white border border-[var(--color-border)] rounded-xl">
             <table class="min-w-full text-sm">
               <thead class="bg-gray-50 border-b border-[var(--color-border)]">
                 <tr>
@@ -145,7 +148,7 @@ const ACTIONS = [
                     <td class="px-4 py-3 text-xs">
                       @if (item.detailsJson) {
                         <button (click)="toggleRow(item.id)"
-                          class="text-primary-600 underline text-xs">
+                          class="tap-target text-primary-600 underline text-xs">
                           {{ expandedRows().has(item.id) ? 'Bezárás' : 'Megjelenítés' }}
                         </button>
                         @if (expandedRows().has(item.id)) {
@@ -159,6 +162,54 @@ const ACTIONS = [
                 }
               </tbody>
             </table>
+          </div>
+
+          <!-- Mobil kártyanézet (<640px) - ugyanaz az adat, oszlopok helyett címkézett sorok -->
+          <div class="sm:hidden flex flex-col gap-2" data-testid="audit-log-cards">
+            @for (item of result()!.items; track item.id) {
+              <div class="bg-white border border-[var(--color-border)] rounded-xl p-3" data-testid="audit-log-card">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                    {{ item.action }}
+                  </span>
+                  <span class="text-xs text-[var(--color-text-muted)] whitespace-nowrap">
+                    {{ item.occurredUtc | date:'yyyy-MM-dd HH:mm:ss' }}
+                  </span>
+                </div>
+                <dl class="mt-2 text-xs space-y-1">
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-[var(--color-text-muted)]">Felhasználó</dt>
+                    <dd class="font-mono truncate">{{ item.userAccountId ? (item.userAccountId | slice:0:8) + '…' : '—' }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-[var(--color-text-muted)]">Entitás típus</dt>
+                    <dd>{{ item.entityType ?? '—' }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-[var(--color-text-muted)]">Entitás ID</dt>
+                    <dd class="font-mono truncate">
+                      @if (item.entityId) {
+                        @if (entityLink(item.entityType, item.entityId); as link) {
+                          <a [routerLink]="link" class="tap-target text-primary-600 hover:underline" title="{{ item.entityId }}">
+                            {{ item.entityId | slice:0:8 }}…
+                          </a>
+                        } @else {
+                          <span title="{{ item.entityId }}">{{ item.entityId | slice:0:8 }}…</span>
+                        }
+                      } @else { — }
+                    </dd>
+                  </div>
+                </dl>
+                @if (item.detailsJson) {
+                  <button (click)="toggleRow(item.id)" class="tap-target mt-1 text-primary-600 underline text-xs">
+                    {{ expandedRows().has(item.id) ? 'Bezárás' : 'Részletek megjelenítése' }}
+                  </button>
+                  @if (expandedRows().has(item.id)) {
+                    <pre class="mt-1 text-xs bg-gray-50 rounded p-2 overflow-auto whitespace-pre-wrap break-all">{{ item.detailsJson }}</pre>
+                  }
+                }
+              </div>
+            }
           </div>
 
           <!-- Pagination -->

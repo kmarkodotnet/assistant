@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
 import type { QaStreamDoneEvent } from '../../features/search/models/search.dto';
+import { PlatformService } from '../platform/platform.service';
 
 /**
  * Client for the qa-stream SignalR hub (07-llm-melyebb-integracio A2) — the first SignalR
@@ -10,6 +11,7 @@ import type { QaStreamDoneEvent } from '../../features/search/models/search.dto'
  */
 @Injectable({ providedIn: 'root' })
 export class QaStreamService {
+  private readonly platform = inject(PlatformService);
   private connection: signalR.HubConnection | null = null;
   private startPromise: Promise<void> | null = null;
 
@@ -19,8 +21,13 @@ export class QaStreamService {
    * non-streamed request. */
   async ensureConnected(): Promise<string> {
     if (!this.connection) {
+      // M1.3 (X5-döntés): a hub-URL-t is a PlatformService.getApiBaseUrl() mögé kötjük —
+      // weben '' (same-origin relatív URL, változatlan), natívon a szerver LAN-alap-URL-je.
+      // Az HttpClient-lánc baseUrlInterceptor-a ide nem ér el (ez a SignalR-kliens saját
+      // URL-je, nem HttpClient-kérés), ezért itt közvetlenül a PlatformService-t hívjuk.
+      const baseUrl = this.platform.getApiBaseUrl();
       this.connection = new signalR.HubConnectionBuilder()
-        .withUrl('/hubs/qa-stream')
+        .withUrl(`${baseUrl}/hubs/qa-stream`)
         .withAutomaticReconnect()
         .build();
     }

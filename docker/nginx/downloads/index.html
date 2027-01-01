@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Family OS — Android-alkalmazás letöltése</title>
+<!--
+  M8.2 (08-android-port-terv-full.md) — statikus letöltő-oldal. NEM az Angular-appból
+  generálódik: szándékosan egy önálló, build nélküli statikus fájl (docker/nginx/downloads/,
+  a web.Dockerfile másolja be /usr/share/nginx/html/downloads/ alá, lásd ott a megjegyzést),
+  hogy akkor is elérhető legyen, ha a telefon még EGYÁLTALÁN nincs párosítva az Angular
+  app-pal/az offline-első flow-val. A QR-kód ELŐRE GENERÁLT, inline SVG (a `qrcode` npm
+  csomaggal, lásd a generáló parancsot lent) — NINCS kliens-oldali JS-futás, nincs külső CDN.
+  A kódolt cím FIX: https://family-os.local/downloads/family-os.apk — ez a termék
+  kanonikus LAN-hosztneve (avahi/mDNS, docker/avahi/family-os.service + a Android-kliens
+  network_security_config.xml-je is ezt várja). Ha a család más néven/IP-n éri el a
+  szervert, a lenti közvetlen linkek (relatív útvonalak) ugyanúgy működnek — csak a QR-kép
+  feltételezi a kanonikus nevet.
+
+  Újragenerálás (ha a kódolt URL valaha változna):
+    cd frontend && node -e "require('qrcode').toString('https://family-os.local/downloads/family-os.apk', { type: 'svg', errorCorrectionLevel: 'M', margin: 1 }, (e, svg) => console.log(svg))"
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --text: #1f2933;
+    --muted: #5b6472;
+    --border: #e1e4e8;
+    --primary: #2563eb;
+    --primary-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c;
+      --surface: #1c2128;
+      --text: #f0f2f5;
+      --muted: #9aa4b2;
+      --border: #2d333b;
+      --primary: #3b82f6;
+      --primary-ink: #0b1220;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding-block: 2rem;
+    padding-inline: 1rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  main {
+    max-width: 32rem;
+    width: 100%;
+  }
+  h1 {
+    font-size: 1.3rem;
+    margin: 0 0 0.25rem;
+  }
+  p.lead {
+    color: var(--muted);
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .qr-wrap {
+    text-align: center;
+  }
+  .qr-wrap svg {
+    width: 14rem;
+    height: 14rem;
+    max-width: 100%;
+  }
+  .qr-url {
+    font-size: 0.75rem;
+    color: var(--muted);
+    word-break: break-all;
+    margin-top: 0.75rem;
+  }
+  .links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .links a {
+    display: block;
+    text-align: center;
+    padding: 0.65rem 1rem;
+    border-radius: 0.5rem;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .links a.primary {
+    background: var(--primary);
+    color: var(--primary-ink);
+  }
+  .links a.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  ol {
+    padding-left: 1.2rem;
+    margin: 0;
+    color: var(--text);
+  }
+  li {
+    margin-bottom: 0.6rem;
+    line-height: 1.4;
+  }
+  li:last-child { margin-bottom: 0; }
+  h2 {
+    font-size: 1rem;
+    margin: 0 0 0.75rem;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Family OS — Android-alkalmazás</h1>
+  <p class="lead">Telepítsd a családi szerver natív Android-appját a telefonodra.</p>
+
+  <div class="card qr-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 35" shape-rendering="crispEdges" role="img" aria-label="QR-kód a Family OS APK letöltéséhez">
+      <title>https://family-os.local/downloads/family-os.apk</title>
+      <path fill="#ffffff" d="M0 0h35v35H0z"/>
+      <path stroke="#000000" d="M1 1.5h7m2 0h3m4 0h1m1 0h6m2 0h7M1 2.5h1m5 0h1m3 0h1m4 0h1m2 0h1m1 0h2m2 0h1m1 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h3m2 0h1m1 0h2m3 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h2m8 0h1m3 0h3m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h5m3 0h1m1 0h2m2 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h3m1 0h3m3 0h2m1 0h1m2 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h1m2 0h1m2 0h1m1 0h1m2 0h5M1 9.5h1m1 0h5m3 0h1m2 0h2m2 0h1m1 0h1m3 0h2m1 0h5M3 10.5h1m1 0h2m1 0h2m1 0h1m1 0h2m2 0h6m1 0h1m2 0h2m1 0h2m1 0h1M1 11.5h3m3 0h1m1 0h1m4 0h3m1 0h1m2 0h2m3 0h2m1 0h1m1 0h1M1 12.5h1m2 0h1m3 0h1m1 0h5m2 0h6m2 0h1m3 0h5M5 13.5h4m1 0h1m1 0h1m2 0h1m1 0h1m2 0h2m1 0h4m1 0h3M2 14.5h4m3 0h1m2 0h3m1 0h1m1 0h2m4 0h4m2 0h1m1 0h2M1 15.5h2m1 0h1m2 0h2m2 0h1m1 0h5m3 0h3m2 0h2m2 0h1m1 0h1M1 16.5h3m5 0h1m4 0h3m2 0h1m2 0h10M4 17.5h1m1 0h2m1 0h3m2 0h1m1 0h1m1 0h2m3 0h1m1 0h2m1 0h2m3 0h1M2 18.5h2m1 0h1m2 0h1m2 0h3m1 0h1m1 0h1m1 0h3m2 0h1m2 0h2m1 0h4M1 19.5h1m5 0h2m1 0h4m2 0h2m1 0h1m7 0h3m1 0h2M3 20.5h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m3 0h3m2 0h1m1 0h4M2 21.5h3m2 0h1m2 0h3m1 0h3m2 0h2m1 0h1m1 0h1m3 0h3m1 0h1M1 22.5h3m1 0h2m2 0h4m1 0h1m1 0h3m2 0h1m2 0h1m2 0h1m2 0h2m1 0h1M1 23.5h1m1 0h1m3 0h1m1 0h1m1 0h3m4 0h1m1 0h1m2 0h1m2 0h1m5 0h1M1 24.5h1m1 0h2m4 0h1m1 0h3m1 0h1m1 0h1m2 0h5m2 0h1m1 0h5M1 25.5h1m3 0h1m1 0h1m3 0h1m2 0h2m1 0h2m1 0h1m2 0h7m2 0h2M9 26.5h3m2 0h2m1 0h5m1 0h1m1 0h1m3 0h1m1 0h1m1 0h1M1 27.5h7m2 0h3m3 0h3m4 0h3m1 0h1m1 0h1m1 0h2M1 28.5h1m5 0h1m1 0h1m1 0h3m3 0h5m2 0h2m3 0h4M1 29.5h1m1 0h3m1 0h1m1 0h1m2 0h4m1 0h1m2 0h4m1 0h6M1 30.5h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h1m2 0h1m2 0h1m1 0h3m2 0h1m1 0h1m1 0h1M1 31.5h1m1 0h3m1 0h1m1 0h1m4 0h1m1 0h2m3 0h1m3 0h1m1 0h2m1 0h2M1 32.5h1m5 0h1m3 0h2m1 0h3m2 0h1m2 0h2m2 0h2m1 0h3M1 33.5h7m1 0h2m4 0h2m1 0h1m5 0h3m1 0h1m3 0h1"/>
+    </svg>
+    <p class="qr-url">https://family-os.local/downloads/family-os.apk</p>
+  </div>
+
+  <div class="card links">
+    <a class="primary" href="family-os.apk" data-testid="downloads-apk-link">Alkalmazás letöltése (APK)</a>
+    <a class="secondary" href="family-os-ca.crt" data-testid="downloads-ca-link">Belső tanúsítvány letöltése (CA)</a>
+  </div>
+
+  <div class="card">
+    <h2>Telepítés lépésről lépésre</h2>
+    <ol>
+      <li>Olvasd be a fenti QR-kódot a telefon kameráival, vagy nyisd meg ezt az oldalt közvetlenül a telefonon (ugyanazon a Wi-Fi-n/LAN-on, mint a családi szerver).</li>
+      <li>Töltsd le az <strong>APK</strong>-t. Android megkérdezi, hogy engedélyezed-e az „ismeretlen forrásból” történő telepítést — ezt egyszer kell jóváhagyni.</li>
+      <li>Töltsd le és telepítsd a <strong>CA-tanúsítványt</strong> felhasználói hitelesítésként (Beállítások → Biztonság → Tanúsítvány telepítése) — enélkül az app nem bízik meg a szerver belső HTTPS-tanúsítványában.</li>
+      <li>Nyisd meg az appot — első indításkor a „Szerver címe” varázsló kéri a szerver LAN-címét (előtöltve: <code>family-os.local</code>).</li>
+      <li>Jelentkezz be ugyanazzal a Google-fiókkal, amit a webes Family OS-nél is használsz.</li>
+    </ol>
+  </div>
+</main>
+</body>
+</html>

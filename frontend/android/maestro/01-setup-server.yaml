@@ -1,0 +1,41 @@
+# M7.2 (08-android-port-terv-full.md M7 kártya) — "A" próba: névfeloldás/TLS az emulátorból.
+#
+# Előfeltétel (a CI-workflow / `make android-smoke` állítja be, NEM ez a flow):
+#   - a Family OS compose-stack fut a CI-runner hostján, HTTPS-en (docker-compose.smoke.yml: 8443);
+#   - a teszt-CA (LAN_IP=10.0.2.2 SAN-nal generálva, lásd scripts/init-tls-ca.sh) már
+#     telepítve van az emulátor user-cert tárolójába (ci-smoke.sh);
+#   - az app friss telepítés (nincs korábban elmentett base-URL) — a natív
+#     `nativeSetupGuard` ezért a "Szerver címe" képernyőre navigál első indításkor.
+#
+# Cím: az emulátor a CI-runner hostot `10.0.2.2`-n éri el (Android emulátor host-loopback
+# álcíme) — ezt írjuk be közvetlenül, NEM a `family-os.local` hosztnevet, mert az emulátor
+# virtuális hálózatán nincs mDNS-feloldás a host felé. A teszt-CA SAN-ja emiatt az
+# `IP:10.0.2.2` bejegyzést tartalmazza (nem a hosztnevet).
+#
+# SZELEKTOROK: az app Angular WebView-ban fut; a webes `id`/`data-testid` attribútumok NEM
+# jelennek meg az Android akadálymentességi fán (az első CI-futás "id … is visible"
+# assertion-je ezért bukott, miközben a képernyőkép a helyes oldalt mutatta), ezért
+# KIZÁRÓLAG látható szöveg alapján keresünk. Regex megengedett.
+appId: hu.familyos.app
+---
+- launchApp:
+    clearState: true
+# A WebView első betöltése emulátoron lassú lehet — hosszabb várakozás.
+- extendedWaitUntil:
+    visible: "Szerver címe"
+    timeout: 60000
+# Az URL-mező előtöltött értéke a látható szövege.
+- tapOn: "https://family-os.local"
+- eraseText: 60
+- inputText: "https://10.0.2.2:8443"
+- hideKeyboard
+- tapOn: "Kapcsolat ellenőrzése"
+# NativeSetupService.checkHealth() valódi HTTPS-hívás a stackre (TLS a user-CA-val).
+- extendedWaitUntil:
+    visible: ".*Kapcsolódva.*"
+    timeout: 30000
+- tapOn: "Mentés"
+# Mentés után a bejelentkező oldal jön (02-test-login ellenőrzi részletesen).
+- extendedWaitUntil:
+    visible: "Bejelentkezés.*"
+    timeout: 30000

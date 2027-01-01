@@ -1,0 +1,189 @@
+name: Android emulator smoke (Maestro)
+
+# M7.2 (docs/fable_review_sonnet_implement/08-android-port-terv-full.md, M7 kártya) —
+# emulátoros füst-teszt a teljes compose-stack ellen. EZ MÉG NEM kötelező minőségi kapu
+# (nincs `needs:`-szel bekötve a `ci.yml`-be, és ez a workflow sem blokkol PR-t) — külön
+# workflow, hogy a fő CI-t ne lassítsa/ne tegye bizonytalanná egy emulátor-flakiness. A
+# lépések belül SZÁNDÉKOSAN nincsenek `continue-on-error: true`-val elnémítva — ha elbukik,
+# az látható maradjon (ne hamis-zöld).
+#
+# HATÓKÖR (dokumentált korlát — lásd docs/qa/ui-test-scenarios.md "Android" szakasza és
+# frontend/android/maestro/*.yaml fejlécei):
+#   - A próba: "Szerver címe" képernyő → kapcsolat-ellenőrzés → Mentés (01-setup-server.yaml)
+#   - B próba: a bejelentkező oldal ténylegesen betölt, natív login-gomb látható
+#     (02-test-login.yaml)
+#   - C próba (a TÉNYLEGES Google-bejelentkezés) NEM ehhez a workflow-hoz tartozik — valós
+#     Google-fiók nélkül emulátoron nem vihető végig; lásd docs/android/eszkozos-proba.md.
+#   - Az offline-overlay próba (03-offline-overlay.yaml / 03b-online-recovery.yaml) szintén
+#     bejelentkezett állapotot igényelne — ezért ez a job ŐKET NEM futtatja; a fájlok a
+#     device-protokollhoz/egy jövőbeli session-seedelt iterációhoz készültek (lásd a
+#     YAML-ok saját fejléce).
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    # Heti, hétfő 03:00 UTC — alacsony forgalmú időpont, nem esik egybe a
+    # playwright-fullstack / ci.yml más ütemezett futásaival.
+    - cron: '0 3 * * 1'
+  push:
+    branches: ['test/android-**']
+
+jobs:
+  android-emulator-smoke:
+    name: Emulator smoke (API 34, google_apis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- KVM engedélyezés (a reactivecircus/android-emulator-runner hardveres
+      # gyorsítást igényel, enélkül az API 34 x86_64 image percek helyett órákig bootolna
+      # GitHub-hosted runneren) — a projekt hivatalos udev-szabálya.
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      # --- Backend compose-stack (playwright-fullstack job receptje, ci.yml) ---
+      - name: Generate CI-only secrets
+        run: |
+          PG_PW=$(openssl rand -hex 24); APP_PW=$(openssl rand -hex 24)
+          echo "::add-mask::$PG_PW"; echo "::add-mask::$APP_PW"
+          {
+            echo "POSTGRES_PASSWORD=$PG_PW"
+            echo "APP_DB_PASSWORD=$APP_PW"
+          } >> "$GITHUB_ENV"
+
+      - name: Create .env for the compose stack
+        # ASPNETCORE_ENVIRONMENT=Development + ALLOWED_EMAILS/BOOTSTRAP_ADMIN_EMAIL: csak a
+        # jövőbeli, session-seedelt login-próbához előkészítve (ADR-0018 — a test-login
+        # Development-only + TEST_LOGIN_ENABLED opt-in + secret nélkül ugyanúgy 404 marad).
+        # Ez a job MA nem hívja a test-login végpontot (lásd fejléc "HATÓKÖR") — a kulcsok
+        # jelenléte ártalmatlan, és előkészíti a terepet, ha a C próba valaha CI-képes lesz.
+        run: |
+          cat > .env <<EOF
+          POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+          APP_DB_PASSWORD=${APP_DB_PASSWORD}
+          BOOTSTRAP_ADMIN_EMAIL=android-smoke@test.local
+          ALLOWED_EMAILS=android-smoke@test.local
+          ASPNETCORE_ENVIRONMENT=Development
+          AI_VISION_ENABLED=false
+          GOOGLE_CLIENT_ID=ci-dummy-web-client-id.apps.googleusercontent.com
+          RATE_LIMITING_ENABLED=false
+          EOF
+
+      - name: Generate test-CA with the emulator host-loopback IP in the SAN
+        # Az Android-emulátor a CI-runner hostot `10.0.2.2`-n éri el (host-loopback
+        # álcím) — a 08-terv 4. szakasza szerint a cert SAN-jának ezt az IP-t kell
+        # tartalmaznia, különben a TLS-kézfogás elbukik, amikor az app erre a címre
+        # csatlakozik (lásd a 01-setup-server.yaml fejlécét).
+        run: |
+          chmod +x scripts/init-tls-ca.sh
+          LAN_IP=10.0.2.2 ./scripts/init-tls-ca.sh family-os.local 10.0.2.2
+
+      - name: Build & start stack (postgres, api, workers, web)
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.smoke.yml up -d --build postgres api workers web
+
+      - name: Wait for readiness (https://localhost:8443/healthz/ready)
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -k -s -o /dev/null -w '%{http_code}' https://localhost:8443/healthz/ready || true)
+            if [ "$code" = "200" ]; then
+              echo "Stack ready."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Stack did not become ready in time" >&2
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.smoke.yml logs api workers
+          exit 1
+
+      # --- Debug APK build (android.yml lépéseinek ismétlése — önálló workflow, hogy a
+      # fő CI debug-APK job-ja ne függjön az emulátoros lépésektől) ---
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Angular build (prod)
+        working-directory: frontend
+        run: npm run build:prod
+
+      - name: Capacitor sync (android)
+        working-directory: frontend
+        run: npx cap sync android
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-smoke-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/**/*.gradle') }}
+          restore-keys: |
+            gradle-smoke-${{ runner.os }}-
+
+      - name: Make gradlew executable
+        run: chmod +x frontend/android/gradlew
+
+      - name: Assemble debug APK
+        working-directory: frontend/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Install Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # --- Emulátor + a tényleges smoke a futó emulátoron belül ---
+      #
+      # Image-választás (08-terv 4. szakasza "google_apis VAGY google_apis_playstore"):
+      # ez a job a NEM-Play-Store `google_apis` image-et használja, NEM a
+      # `google_apis_playstore`-t. Indok: a CA-telepítést `adb root` + közvetlen fájlírással
+      # végezzük a `/data/misc/user/0/cacerts-added/` alá (lásd alább) — ez a gyors, UI-
+      # automatizálás NÉLKÜLI, megbízható módszer CI-ban, de a Play Store-tanúsítvánnyal
+      # aláírt (production-szerű, nem gyökérjogú) image-eken NEM működik. A `google_apis`
+      # image ugyanúgy tartalmazza a Google Play szolgáltatásokat (Credential Manager API-k
+      # jelen vannak), csak a Play Store alkalmazás hiányzik — mivel ez a job a C (valódi
+      # Google-login) próbát explicit NEM futtatja, ez a különbség itt irreleváns.
+      - name: "Run emulator + Maestro smoke (A+B: server setup, login page)"
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash "$GITHUB_WORKSPACE/frontend/android/maestro/ci-smoke.sh"
+
+      - name: Upload Maestro artifacts (screenshots/logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-smoke-report
+          path: |
+            ~/.maestro/tests/**
+            ${{ runner.temp }}/webview-console.log
+            ${{ runner.temp }}/full-logcat.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Dump stack logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.smoke.yml logs api workers web

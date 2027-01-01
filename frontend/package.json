@@ -1,6 +1,6 @@
 {
   "name": "family-os-frontend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "start": "ng serve --port 4200",
@@ -12,7 +12,8 @@
     "e2e:smoke": "playwright test --grep @smoke",
     "e2e:ui": "playwright test --ui",
     "lint": "eslint src --ext .ts,.html",
-    "gen:api": "openapi-generator-cli generate -i http://localhost:5000/openapi/v1.json -g typescript-angular -o src/app/api-client --skip-validate-spec"
+    "gen:api": "openapi-generator-cli generate -i http://localhost:5000/openapi/v1.json -g typescript-angular -o src/app/api-client --skip-validate-spec",
+    "cap:sync": "cap sync android"
   },
   "dependencies": {
     "@angular/animations": "^20.0.0",
@@ -23,10 +24,21 @@
     "@angular/platform-browser": "^20.0.0",
     "@angular/platform-browser-dynamic": "^20.0.0",
     "@angular/router": "^20.0.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.0",
+    "@capacitor/camera": "^7.0.5",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/network": "^7.0.4",
+    "@capacitor/preferences": "^7.0.4",
+    "@capacitor/status-bar": "^7.0.6",
     "@fontsource/inter": "^6.0.1",
     "@microsoft/signalr": "^8.0.17",
     "@ngx-translate/core": "^16.0.0",
     "@ngx-translate/http-loader": "^16.0.0",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
     "rxjs": "^7.8.0",
     "tslib": "^2.7.0",
     "zone.js": "^0.15.0"
@@ -38,9 +50,11 @@
     "@angular-eslint/template-parser": "^18.0.0",
     "@angular/cli": "^20.0.0",
     "@angular/compiler-cli": "^20.0.0",
+    "@capacitor/cli": "^7.6.11",
     "@openapitools/openapi-generator-cli": "^2.13.0",
     "@playwright/test": "^1.47.0",
     "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.6",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
     "@vitest/coverage-v8": "^2.0.0",

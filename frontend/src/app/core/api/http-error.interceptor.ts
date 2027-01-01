@@ -41,6 +41,7 @@ export const httpErrorInterceptor: HttpInterceptorFn = (req, next) => {
         message: body?.detail ?? 'Ismeretlen hiba történt.',
         traceId: body?.traceId ?? '',
         fieldErrors: body?.fieldErrors ?? null,
+        status: err.status,
       };
 
       if (err.status === 401 && isSessionAuth401(req)) {

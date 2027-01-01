@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Family OS brand-szín (M1.5) — a webes theme.css "color-primary" CSS-tokenjéből átvéve
+      (frontend/src/styles/theme.css), a natív héj (státuszsor, splash, adaptív ikon háttér)
+      vizuális konzisztenciájáért.
+
+      Megj.: ez a fájl HIÁNYZOTT a Capacitor 7.6.8 `cap add android` alap-sablonjából, noha a
+      generált values/styles.xml a colorPrimary/colorPrimaryDark/colorAccent erőforrásokra
+      hivatkozik — enélkül a resource-linkelés hibázna gradle build alatt. Pótolva.
+    -->
+    <color name="colorPrimary">#3B82F6</color>
+    <color name="colorPrimaryDark">#1D4ED8</color>
+    <color name="colorAccent">#3B82F6</color>
+</resources>

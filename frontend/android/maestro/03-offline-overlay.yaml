@@ -1,0 +1,24 @@
+# M7.2 — offline-overlay próba (FLOW-NAK ELŐFELTÉTELE A BEJELENTKEZETT ÁLLAPOT).
+#
+# ⚠️ ISMERT KORLÁT (dokumentált, NEM automatizált a `android-smoke.yml`-ben): az
+# `offline-overlay` (`frontend/src/app/layout/offline-overlay.component.ts`) a
+# `ShellComponent` (lásd `app.component.ts` → `ShellComponent`) alatt, tehát KIZÁRÓLAG
+# bejelentkezett állapotban renderelődik — a `/login` oldalon nincs ilyen overlay. Mivel a
+# natív Google-login emulátoron, valós fiók nélkül nem vihető végig (lásd
+# `02-test-login.yaml` fejléce), ez a flow ÖNMAGÁBAN a `android-smoke.yml` CI-jobban NEM
+# fut le (lásd a workflow "Maestro smoke (A+B, login-oldal)" lépését — csak a
+# 01/02 flow-kat hívja). Ez a fájl a `docs/android/eszkozos-proba.md` jegyzőkönyvhöz és egy
+# jövőbeli, session-seedelt CI-iterációhoz készült — FUTTATÁSI ELŐFELTÉTELE, hogy az app már
+# be legyen jelentkezve (pl. fizikai eszközön, az eszközös próba F. szakasza előtt/után).
+#
+# A hálózat ki/bekapcsolása NEM Maestro-parancs (a Maestro YAML-DSL-nek nincs
+# wifi/airplane-mode lépése) — ezt a HÍVÓ (CI-workflow vagy kézi `adb shell svc wifi
+# disable`) végzi, EZEN FLOW FUTTATÁSA ELŐTT. Lásd a páros `03b-online-recovery.yaml`-t a
+# "visszatér → eltűnik" ág ellenőrzéséhez (wifi visszakapcsolása UTÁN futtatandó).
+appId: hu.familyos.app
+---
+- assertVisible:
+    id: "offline-overlay"
+    timeout: 20000
+- assertVisible:
+    id: "offline-retry"
