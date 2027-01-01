@@ -126,7 +126,8 @@ zap-scan:
 	  -r zap-report.html || true
 
 # ---- Android (Capacitor) — lásd docs/fable_review_sonnet_implement/08-android-port-terv-full.md, M1 ----
-# Előfeltétel a CI-gépen: JDK 17 (Temurin), Android SDK (compileSdk/targetSdk 35, minSdk 29
+# Előfeltétel a CI-gépen: JDK 21 (Temurin — lásd android.yml:35 és app/build.gradle
+# sourceCompatibility/targetCompatibility), Android SDK (compileSdk/targetSdk 35, minSdk 29
 # a frontend/android/variables.gradle-ben pinnelve) — lásd a terv 4. szakaszát.
 # `assembleDebug` az AGP alapértelmezett, automatikusan generált debug-keystore-jával írja
 # alá az APK-t (nincs repóba tett keystore — az release-aláírás csak M8.1-ben jön, K3/K4

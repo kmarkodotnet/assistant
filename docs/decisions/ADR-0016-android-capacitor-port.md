@@ -71,7 +71,11 @@ kell azt.
 
 A terjesztett APK **nem tartalmaz beégetett (`@raw`) CA-tanúsítványt.** A
 `network_security_config.xml` kizárólag `src="user"` és `src="system"`
-trust-anchort enged, `family-os.local` (és aldomain) domainre szűkítve. Indok:
+trust-anchort enged — ezt a `<base-config>` írja elő, tehát MINDEN
+kapcsolatra érvényes, nem csak a `family-os.local` (és aldomain) domainre:
+a fő útvonal a feloldott LAN-IP-re kötő kapcsolat (mDNS→IP, kézi IP,
+QR-flow), amire domain-config önmagában nem vonatkozna, a felhasználó által
+telepített CA mégis érvényes kell legyen. Indok:
 egyetlen CI-ból épülő APK nem tartalmazhatná minden háztartás saját,
 `init-tls-ca.sh`-sal generált CA-ját — egy beégetett, közös CA hamis
 biztonságérzetet adna (bármelyik APK-példány bármelyik család szerverét

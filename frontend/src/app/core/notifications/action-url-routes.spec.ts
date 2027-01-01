@@ -56,14 +56,14 @@ describe('Backend ActionUrl-minták → valós route? (grep ActionUrl src/)', ()
     expect(hasEmptyPathChild(dashboardRoutes)).toBe(true);
   });
 
-  // ─── NEM valós route-ok — jelentve a záróriportban ───────────────────────────
-  it('"/tasks/{id}" (DueReminderDispatcher.GetActionUrl, taskId-ág) — NINCS valós route: a tasks.routes.ts csak "" path-ot definiál, nincs ":id" child → a Router a "**" catch-all-ra esik és a gyökérre irányít, a feladat NEM nyílik meg', () => {
+  // ─── BUG-15 javítva (code-review-fix ág, merge ide 2027-01-01) ────────────────
+  it('"/tasks/{id}" (DueReminderDispatcher.GetActionUrl, taskId-ág) — MOST MÁR valós route: a tasks.routes.ts ":id" childje a BUG-15 javítás óta létezik (ugyanaz a TasksPage, fókuszálja a feladatot)', () => {
     expect(hasEmptyPathChild(tasksRoutes)).toBe(true);
-    expect(hasParamChild(tasksRoutes)).toBe(false);
+    expect(hasParamChild(tasksRoutes)).toBe(true);
   });
 
-  it('"/deadlines/{id}" (DueReminderDispatcher.GetActionUrl, deadlineId-ág) — NINCS valós route, ugyanaz a hiányosság, mint a tasks-nál', () => {
+  it('"/deadlines/{id}" (DueReminderDispatcher.GetActionUrl, deadlineId-ág) — MOST MÁR valós route, ugyanaz a BUG-15 javítás, mint a tasks-nál', () => {
     expect(hasEmptyPathChild(deadlinesRoutes)).toBe(true);
-    expect(hasParamChild(deadlinesRoutes)).toBe(false);
+    expect(hasParamChild(deadlinesRoutes)).toBe(true);
   });
 });

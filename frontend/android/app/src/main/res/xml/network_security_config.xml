@@ -1,19 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Android-port M1.1 (08-android-port-terv-full.md 2. szakasz "TLS bizalmi lánc" + D2
-  feloldás, részletezve M3.1-ben).
+  feloldás, részletezve M3.1-ben). Code review 2027-01-01, BLOKKOLÓ #1 javítása.
 
   Zárt döntés: a terjesztett APK NEM tartalmaz beégetett CA-t (@raw/family_ca ELHAGYVA).
   Minden család a saját, scripts/init-tls-ca.sh-sal generált CA-ját telepíti a user-cert
   úton (Beállítások → Biztonság → Tanúsítvány telepítése). Ezért a trust-anchors
   KIZÁRÓLAG "user" és "system" — nincs custom-anchor, nincs hamis biztonságérzet.
 
-  A domain PONTOSAN a kanonikus hosztnév (2. szakasz "Kanonikus hosztnév"): family-os.local.
-  includeSubdomains="true", mert az avahi/mDNS-publikálás (M3.2) aldomain-mintákat is
-  szülhet, és a subdomain-lezárás semmilyen jelenlegi flow-t nem sért.
+  A base-config a user+system anchort ALAPÉRTELMEZETTEN is érvényesíti, mert a fő
+  útvonal a feloldott LAN-IP-re kötő kapcsolat (NetworkDiscoveryPlugin mDNS→IP,
+  kézi IP-megadás a first-run-wizardon, QR-flow a mobile-setup oldalon) — ezekre
+  domain-config NEM vonatkozik, csak a base-config. Enélkül minSdk 29+ alapértelmezés
+  szerint kizárólag "system" anchort bízna meg, és minden IP-alapú TLS-kapcsolat
+  elbukna. Cleartext sehol nincs engedélyezve (cleartextTrafficPermitted="false").
+
+  A domain-config a kanonikus hosztnévre (2. szakasz "Kanonikus hosztnév") marad:
+  family-os.local. includeSubdomains="true", mert az avahi/mDNS-publikálás (M3.2)
+  aldomain-mintákat is szülhet, és a subdomain-lezárás semmilyen jelenlegi flow-t nem
+  sért. A domain-config a base-configgal megegyező (user+system) trust-anchort ad —
+  nem szigorúbb, nem lazább —, csak a hosztnév-alapú útvonalat dokumentálja explicit
+  módon.
 -->
 <network-security-config>
-  <domain-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="user"/>
+      <certificates src="system"/>
+    </trust-anchors>
+  </base-config>
+  <domain-config cleartextTrafficPermitted="false">
     <domain includeSubdomains="true">family-os.local</domain>
     <trust-anchors>
       <certificates src="user"/>

@@ -50,8 +50,20 @@ import { ShareIntentService } from '../../../core/platform/share-intent.service'
         <div class="mt-3 flex flex-col gap-2">
           @for (q of uploadQueue.queue(); track q.id) {
             <div class="flex items-center justify-between border border-[var(--color-border)] rounded-lg px-4 py-2" data-testid="upload-queue-item">
-              <span class="text-sm truncate">{{ q.fileName }}</span>
-              <button class="text-xs text-danger-600 underline" (click)="removeQueued(q.id)" data-testid="upload-queue-remove-btn">Törlés</button>
+              <div class="min-w-0">
+                <span class="text-sm truncate block">{{ q.fileName }}</span>
+                @if (q.status === 'failed') {
+                  <!-- SÚLYOS #6 (code review 2027-01-01): 5 sikertelen próbálkozás után az
+                       automatikus retry leáll — a felhasználó dönt. -->
+                  <span class="text-xs text-danger-600" data-testid="upload-queue-failed-label">Sikertelen</span>
+                }
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                @if (q.status === 'failed') {
+                  <button class="text-xs text-primary-600 underline" (click)="retryQueued(q.id)" data-testid="upload-queue-retry-btn">Újra</button>
+                }
+                <button class="text-xs text-danger-600 underline" (click)="removeQueued(q.id)" data-testid="upload-queue-remove-btn">Törlés</button>
+              </div>
             </div>
           }
         </div>
@@ -134,6 +146,11 @@ export class DocumentUploadPage {
 
   removeQueued(id: string): void {
     void this.uploadQueue.removeFromQueue(id);
+  }
+
+  /** SÚLYOS #6 (code review 2027-01-01) — a `failed` sorelem "Újra" gombja. */
+  retryQueued(id: string): void {
+    void this.uploadQueue.retryNow(id);
   }
 
   uploadLabel(status: string): string {

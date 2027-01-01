@@ -113,6 +113,25 @@ describe('UploadQueueService — M4.4 offline feltöltési sor', () => {
       // Perzisztálva van, hogy app-újraindítás után is megmaradjon.
       expect(preferencesStore.has('familyos.upload-queue.v1')).toBe(true);
     });
+
+    // BLOKKOLÓ #3 (code review 2027-01-01): a cache-fájlnév MINDIG generált (uuid/
+    // idempotencyKey), SOHA nem a felhasználó által adott `file.name` — ugyanaz a
+    // path-traversal hibaosztály, mint a Kotlin-oldali ShareIntentPlugin.kt-ben.
+    it('a Filesystem-útvonal a generált idempotencyKey, SOHA nem a (akár kártékony) file.name', async () => {
+      const { service } = createService();
+      const maliciousFile = makeFile('../../../shared_prefs/CapacitorStorage.xml');
+      await service.enqueue(maliciousFile, 'key-uuid-1');
+
+      const writeCall = writeFileMock.mock.calls[0]![0] as { path: string };
+      expect(writeCall.path).toBe('upload-queue/key-uuid-1');
+      expect(writeCall.path).not.toContain('..');
+      expect(writeCall.path).not.toContain('shared_prefs');
+
+      // Az eredeti (kártékony) név csak METAADATKÉNT él tovább, fájlrendszer-útvonalba
+      // sosem kerül.
+      expect(service.queue()[0]!.fileName).toBe('../../../shared_prefs/CapacitorStorage.xml');
+      expect(service.queue()[0]!.cachePath).toBe('upload-queue/key-uuid-1');
+    });
   });
 
   describe('drainQueue / retry', () => {
@@ -175,6 +194,100 @@ describe('UploadQueueService — M4.4 offline feltöltési sor', () => {
       await Promise.resolve();
 
       expect(second.service.queue()).toHaveLength(0);
+    });
+
+    // SÚLYOS #6 (code review 2027-01-01): exponenciális backoff + max. próbálkozás.
+    // NOTE: `enqueue()` (FileReader-alapú `blobToBase64`/`computeSha256Hex`) jsdom alatt
+    // egy makrotaszkon (setTimeout-szerű) keresztül oldja fel a "load" eseményt — ezért a
+    // `vi.useFakeTimers()`-t csak az `enqueue()` UTÁN kapcsoljuk be minden tesztben, nem
+    // `beforeEach`-ben (különben a FileReader sosem "futna le" és a teszt timeoutolna).
+    describe('exponenciális backoff + max. próbálkozás (SÚLYOS #6)', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('sikertelen próbálkozás után a drainQueue() a backoff-ablakban NEM próbálja újra', async () => {
+        const uploadImpl = () => throwError(() => ({ code: 'http_0', message: 'offline' }));
+        const { service } = createService(uploadImpl);
+        await service.enqueue(makeFile(), 'key-1');
+        vi.useFakeTimers();
+
+        await service.drainQueue(); // 1. próbálkozás — hibás, nextRetryAt = +30s
+        expect(service.queue()[0]!.attempts).toBe(1);
+        expect(service.queue()[0]!.status).toBe('queued');
+
+        // 10s múlva még a 30s-os backoff-ablakban vagyunk — NEM próbálkozik újra.
+        await vi.advanceTimersByTimeAsync(10_000);
+        await service.drainQueue();
+        expect(service.queue()[0]!.attempts).toBe(1);
+
+        // 30s (plusz egy kis ráhagyás) múlva a backoff lejárt — újra próbálkozik.
+        await vi.advanceTimersByTimeAsync(21_000);
+        await service.drainQueue();
+        expect(service.queue()[0]!.attempts).toBe(2);
+      });
+
+      it('5. sikertelen próbálkozás után `failed` állapotba kerül és leáll az automatikus retry', async () => {
+        const uploadImpl = () => throwError(() => ({ code: 'http_0', message: 'offline' }));
+        const { service } = createService(uploadImpl);
+        await service.enqueue(makeFile(), 'key-1');
+        vi.useFakeTimers();
+
+        const backoffScheduleMs = [30_000, 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
+        for (let i = 0; i < backoffScheduleMs.length; i++) {
+          await service.drainQueue();
+          await vi.advanceTimersByTimeAsync(backoffScheduleMs[i]! + 1_000);
+        }
+
+        expect(service.queue()[0]!.attempts).toBe(5);
+        expect(service.queue()[0]!.status).toBe('failed');
+
+        // Egy további drainQueue() (pl. appindítás) a `failed` elemet NEM próbálja újra.
+        await service.drainQueue();
+        expect(service.queue()[0]!.attempts).toBe(5);
+      });
+
+      it('retryNow() egy `failed` elemet visszaállít `queued`-re és azonnal újra megpróbálja', async () => {
+        const uploadFail = vi.fn(() => throwError(() => ({ code: 'http_0', message: 'offline' })));
+        const { service } = createService(uploadFail);
+        await service.enqueue(makeFile(), 'key-1');
+        vi.useFakeTimers();
+
+        const backoffScheduleMs = [30_000, 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
+        for (let i = 0; i < backoffScheduleMs.length; i++) {
+          await service.drainQueue();
+          await vi.advanceTimersByTimeAsync(backoffScheduleMs[i]! + 1_000);
+        }
+        expect(service.queue()[0]!.status).toBe('failed');
+
+        uploadFail.mockImplementation(() => of({ type: HttpEventType.Response, body: { id: 'doc-1' } }));
+        await service.retryNow('key-1');
+
+        expect(service.queue()).toHaveLength(0);
+      });
+
+      it('hálózat-visszatéréskor a backoff-ablakban lévő (de nem failed) elemet is azonnal újrapróbálja', async () => {
+        const uploadImpl = vi.fn(() => throwError(() => ({ code: 'http_0', message: 'offline' })));
+        let networkCallback: ((status: { connected: boolean }) => void) | undefined;
+        networkAddListenerMock.mockImplementation(async (_event: string, cb: (s: { connected: boolean }) => void) => {
+          networkCallback = cb;
+          return { remove: vi.fn() };
+        });
+        const { service } = createService(uploadImpl);
+        await service.init();
+        await service.enqueue(makeFile(), 'key-1');
+        await service.drainQueue(); // 1. próbálkozás — hibás, nextRetryAt = +30s
+
+        // A backoff-ablakban vagyunk (nem telt el 30s), de a hálózat visszatért —
+        // ezt a próbát a backoff NEM akadályozhatja.
+        uploadImpl.mockImplementation(() => of({ type: HttpEventType.Response, body: { id: 'doc-1' } }));
+        networkCallback?.({ connected: true });
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(service.queue()).toHaveLength(0);
+      });
     });
   });
 

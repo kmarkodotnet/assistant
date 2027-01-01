@@ -35,6 +35,11 @@ class NetworkDiscoveryPlugin : Plugin() {
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var timeoutHandler: Handler? = null
     private var pendingCall: PluginCall? = null
+    // KÖZEPES #17 (code review 2027-01-01): a `resolved`-et az NsdManager saját
+    // callback-szála írja/olvassa (onServiceFound/onServiceResolved), a `discover()`/
+    // timeout-Handler pedig a main szálon — @Volatile nélkül egy szál nem feltétlenül
+    // látná azonnal a másik írását.
+    @Volatile
     private var resolved = false
 
     companion object {
@@ -52,6 +57,11 @@ class NetworkDiscoveryPlugin : Plugin() {
     @PluginMethod
     fun discover(call: PluginCall) {
         stopInternal()
+        // KÖZEPES #17 (code review 2027-01-01): egy korábbi, még le nem zárt `pendingCall`-t
+        // (pl. ha a hívó `discover()`-t hív újra, mielőtt az előző timeout/resolve
+        // lezárult volna) EXPLICIT elutasítunk, mielőtt felülírnánk — különben az a
+        // JS-promise sosem settle-elne ("elhagyott JS-promise").
+        pendingCall?.reject("superseded by a newer discover() call", "superseded")
         resolved = false
         pendingCall = call
 

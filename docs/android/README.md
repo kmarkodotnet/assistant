@@ -32,7 +32,9 @@ eszköz, Google Cloud Console, keystore).
   kézzel előállított PNG-k vannak, eszköz nélküli generáláshoz ez az ajánlott út.
 - `frontend/android/app/src/main/res/xml/network_security_config.xml` +
   `AndroidManifest.xml` hivatkozás — kizárólag `src="user"`/`src="system"`
-  trust-anchor a `family-os.local` domainre (nincs beégetett CA).
+  trust-anchor, `<base-config>`-ban (tehát MINDEN kapcsolatra, IP-címre
+  menő LAN-kapcsolatot is beleértve) és a `family-os.local` domain-configban
+  is (nincs beégetett CA, cleartext sehol nincs engedélyezve).
 - `scripts/init-tls-ca.sh` SAN-bővítés: a generált cert SAN-ja mindig
   tartalmazza a `family-os.local` ÉS `family-os.lan` neveket, `localhost`-ot,
   `127.0.0.1`-et, és opcionálisan (`LAN_IP` env) a szerver LAN-IP-jét.

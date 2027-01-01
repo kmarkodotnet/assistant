@@ -7,6 +7,7 @@ import { UploadQueueService } from './upload-queue.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { PlatformService } from '../../../core/platform/platform.service';
 import type { AppError } from '../../../core/api/app-error.model';
+import { isNetworkError } from '../../../core/api/network-error.util';
 import type { DocumentDto, DocumentDetailDto } from '../models/document.dto';
 import { emptyFilter, type DocumentFilter } from '../models/document-filter.model';
 
@@ -111,7 +112,7 @@ export class DocumentsFacade {
           const dupPatch: Partial<UploadItem> = { status: 'duplicate' };
           if (match) dupPatch.existingId = match;
           this.updateUpload(idxInState, dupPatch);
-        } else if (appErr?.code === 'http_0' && this.platform.isNative()) {
+        } else if (isNetworkError(appErr) && this.platform.isNative()) {
           // M4.4 (08-android-port-terv-full.md, "M4-a" döntés) — hálózati szintű hiba
           // (status 0: nincs útvonal a szerverhez) NATÍVON a feltöltési sorba kerül, NEM
           // azonnali hibaként jelenik meg. Weben (ahol nincs offline-sor-UI) ez az ág NEM
