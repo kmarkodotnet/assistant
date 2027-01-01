@@ -86,6 +86,12 @@ jobs:
           keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey | grep -E "SHA1|Keystore type"
           echo "FAMILYOS_DEBUG_KEYSTORE=$KS" >> "$GITHUB_ENV"
 
+      # JVM unit tesztek (pl. ShareFileNamingTest - a B3 path-traversal regresszioja) - korabban
+      # sehol nem futottak (review 2. kor, N2).
+      - name: Android JVM unit tests
+        working-directory: frontend/android
+        run: ./gradlew testDebugUnitTest --no-daemon
+
       - name: Assemble debug APK
         working-directory: frontend/android
         run: ./gradlew assembleDebug --no-daemon
