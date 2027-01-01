@@ -34,14 +34,9 @@ function parseSemver(value: string): [number, number, number] | null {
   if (!m) {
     return null;
   }
-  return [Number(m[1]), Number(m[2]), Number(m[3] ?? '0')];
+  return [Number(m[1] ?? '0'), Number(m[2] ?? '0'), Number(m[3] ?? '0')];
 }
 
 function compare(a: [number, number, number], b: [number, number, number]): number {
-  for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) {
-      return a[i] - b[i];
-    }
-  }
-  return 0;
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }

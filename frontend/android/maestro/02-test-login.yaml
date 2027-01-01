@@ -19,4 +19,4 @@ appId: hu.familyos.app
     visible: "Bejelentkezés.*"
     timeout: 30000
 - assertVisible: "Family OS"
-- assertVisible: ".*Google.*"
+- assertVisible: "Bejelentkezés Google-fiókkal"
